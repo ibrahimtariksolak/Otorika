@@ -1,0 +1,107 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+
+interface AutocompleteProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  suggestions: string[];
+  placeholder?: string;
+  required?: boolean;
+}
+
+export function Autocomplete({
+  label,
+  value,
+  onChange,
+  suggestions,
+  placeholder,
+  required,
+}: AutocompleteProps) {
+  const [open, setOpen] = useState(false);
+  const [highlight, setHighlight] = useState(0);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  const filtered = useMemo(() => {
+    const q = value.trim().toLocaleLowerCase("tr");
+    if (!q) return suggestions.slice(0, 8);
+    return suggestions
+      .filter((s) => s.toLocaleLowerCase("tr").includes(q))
+      .sort((a, b) => {
+        const aStarts = a.toLocaleLowerCase("tr").startsWith(q) ? 0 : 1;
+        const bStarts = b.toLocaleLowerCase("tr").startsWith(q) ? 0 : 1;
+        return aStarts - bStarts;
+      })
+      .slice(0, 8);
+  }, [value, suggestions]);
+
+  useEffect(() => {
+    function onClickOutside(e: MouseEvent) {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, []);
+
+  function select(v: string) {
+    onChange(v);
+    setOpen(false);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (!open || filtered.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setHighlight((h) => Math.min(h + 1, filtered.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setHighlight((h) => Math.max(h - 1, 0));
+    } else if (e.key === "Enter" && open) {
+      e.preventDefault();
+      select(filtered[highlight]);
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  }
+
+  return (
+    <div className="relative flex flex-col gap-1.5" ref={wrapperRef}>
+      <label className="text-sm font-medium text-foreground">{label}</label>
+      <input
+        value={value}
+        required={required}
+        placeholder={placeholder}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setHighlight(0);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={onKeyDown}
+        className="rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-brand"
+        autoComplete="off"
+      />
+      {open && filtered.length > 0 && (
+        <ul className="absolute top-full mt-1 w-full z-50 rounded-lg border border-border bg-surface shadow-lg overflow-hidden py-1 max-h-56 overflow-y-auto">
+          {filtered.map((item, i) => (
+            <li key={item}>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => select(item)}
+                className={`w-full text-left px-3.5 py-2 text-sm transition-colors ${
+                  i === highlight ? "bg-brand/10 text-brand" : "hover:bg-surface-muted"
+                }`}
+              >
+                {item}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,103 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { Gauge } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+import { ApiError } from "@/lib/api";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import { FadeIn } from "@/components/motion/FadeIn";
+
+export default function RegisterPage() {
+  const router = useRouter();
+  const { register } = useAuth();
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+
+    if (password.length < 8) {
+      setError("Parola en az 8 karakter olmalı.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await register(email, fullName, password);
+      router.push("/dashboard");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Bir şeyler ters gitti.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main className="flex-1 flex items-center justify-center px-6 py-16">
+      <FadeIn className="w-full max-w-sm">
+        <Link href="/" className="flex items-center gap-2 font-semibold text-lg justify-center">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-white">
+            <Gauge size={18} />
+          </span>
+          OtoIQ
+        </Link>
+
+        <h1 className="mt-8 text-2xl font-semibold tracking-tight text-center">
+          Hesap oluştur
+        </h1>
+        <p className="mt-2 text-sm text-foreground-muted text-center">
+          Ücretsiz — aracını ekle, teşhis almaya başla.
+        </p>
+
+        <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">
+          <Input
+            label="Ad soyad"
+            type="text"
+            name="full_name"
+            autoComplete="name"
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+          />
+          <Input
+            label="E-posta"
+            type="email"
+            name="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <Input
+            label="Parola"
+            type="password"
+            name="password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          {error && <p className="text-sm text-danger">{error}</p>}
+          <Button type="submit" loading={loading} className="w-full mt-2">
+            Hesap oluştur
+          </Button>
+        </form>
+
+        <p className="mt-6 text-sm text-foreground-muted text-center">
+          Zaten hesabın var mı?{" "}
+          <Link href="/login" className="text-brand font-medium hover:underline">
+            Giriş yap
+          </Link>
+        </p>
+      </FadeIn>
+    </main>
+  );
+}

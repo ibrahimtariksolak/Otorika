@@ -1,0 +1,280 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { Database, Search, Sparkles } from "lucide-react";
+import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
+import { Autocomplete } from "@/components/ui/Autocomplete";
+import { ALL_ENGINE_CODES, ALL_MODELS, CAR_BRANDS, CAR_MODELS, ENGINE_CODES } from "@/lib/car-data";
+import { Button } from "@/components/ui/Button";
+import { FadeIn, Stagger, StaggerItem } from "@/components/motion/FadeIn";
+import { api, ApiError } from "@/lib/api";
+import type { ChronicIssue } from "@/types";
+
+const confidenceLabel: Record<string, { text: string; className: string }> = {
+  low: { text: "Düşük güven", className: "bg-surface-muted text-foreground-muted" },
+  medium: { text: "Orta güven", className: "bg-accent/10 text-accent" },
+  high: { text: "Yüksek güven", className: "bg-success/10 text-success" },
+};
+
+function IssueCard({ issue, similarity }: { issue: ChronicIssue; similarity?: number }) {
+  const conf = confidenceLabel[issue.confidence] ?? confidenceLabel.medium;
+  return (
+    <div className="rounded-2xl border border-border bg-surface p-5">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-xs text-foreground-muted">
+            {issue.brand} {issue.model}
+            {issue.engine_code ? ` · ${issue.engine_code}` : ""}
+            {issue.year_from ? ` · ${issue.year_from}-${issue.year_to ?? "günümüz"}` : ""}
+          </p>
+          <h3 className="mt-1 font-medium">{issue.title}</h3>
+        </div>
+        <div className="flex flex-col items-end gap-1 shrink-0">
+          {typeof similarity === "number" && (
+            <span className="text-xs font-medium text-brand bg-brand/10 px-2 py-1 rounded-full">
+              %{Math.round(similarity * 100)} eşleşme
+            </span>
+          )}
+          <span className={`text-xs font-medium px-2 py-1 rounded-full ${conf.className}`}>
+            {conf.text}
+          </span>
+        </div>
+      </div>
+      <p className="mt-3 text-sm text-foreground-muted leading-relaxed">
+        <span className="font-medium text-foreground">Belirti: </span>
+        {issue.symptom}
+      </p>
+      <p className="mt-1.5 text-sm text-foreground-muted leading-relaxed">
+        <span className="font-medium text-foreground">Olası neden: </span>
+        {issue.probable_cause}
+      </p>
+      {(issue.estimated_cost_min_try || issue.estimated_cost_max_try) && (
+        <p className="mt-2 text-sm font-medium">
+          {issue.estimated_cost_min_try?.toLocaleString("tr-TR")} —{" "}
+          {issue.estimated_cost_max_try?.toLocaleString("tr-TR")} TL
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default function ChronicIssuesPage() {
+  const [mode, setMode] = useState<"filter" | "similar">("filter");
+
+  const [filterForm, setFilterForm] = useState({ brand: "", model: "", engine_code: "" });
+  const [similarForm, setSimilarForm] = useState({
+    description: "",
+    brand: "",
+    model: "",
+    engine_code: "",
+  });
+
+  const [results, setResults] = useState<ChronicIssue[] | null>(null);
+  const [similarResults, setSimilarResults] = useState<
+    { issue: ChronicIssue; similarity: number }[] | null
+  >(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function onFilterSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    setSimilarResults(null);
+    try {
+      const data = await api.searchChronicIssues({
+        brand: filterForm.brand,
+        model: filterForm.model,
+        engine_code: filterForm.engine_code || undefined,
+      });
+      setResults(data);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Arama başarısız oldu.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function onSimilarSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    setResults(null);
+    try {
+      const data = await api.similarChronicIssues({
+        description: similarForm.description,
+        brand: similarForm.brand || undefined,
+        model: similarForm.model || undefined,
+        engine_code: similarForm.engine_code || undefined,
+      });
+      setSimilarResults(data);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Arama başarısız oldu.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <>
+      <Navbar />
+      <main className="flex-1">
+        <div className="mx-auto max-w-3xl px-6 py-16">
+          <FadeIn>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-brand bg-brand/10 px-3 py-1 rounded-full">
+              <Database size={13} />
+              Herkese açık — hesap gerekmez
+            </span>
+            <h1 className="mt-5 text-3xl font-semibold tracking-tight">
+              Kronik arıza veritabanı
+            </h1>
+            <p className="mt-3 text-foreground-muted leading-relaxed">
+              Marka/model bazlı bilinen kronik arızaları ara, ya da yaşadığın belirtiyi
+              tarif et — semantik arama en yakın kayıtları bulsun.
+            </p>
+          </FadeIn>
+
+          <FadeIn delay={0.08} className="mt-8 flex gap-2 rounded-lg bg-surface-muted p-1 w-fit">
+            <button
+              onClick={() => setMode("filter")}
+              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                mode === "filter" ? "bg-surface shadow-sm" : "text-foreground-muted"
+              }`}
+            >
+              Marka / model ile ara
+            </button>
+            <button
+              onClick={() => setMode("similar")}
+              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                mode === "similar" ? "bg-surface shadow-sm" : "text-foreground-muted"
+              }`}
+            >
+              Belirti tarif et
+            </button>
+          </FadeIn>
+
+          <FadeIn delay={0.14} className="mt-6">
+            {mode === "filter" ? (
+              <form onSubmit={onFilterSubmit} className="grid gap-4 sm:grid-cols-3">
+                <Autocomplete
+                  label="Marka"
+                  required
+                  placeholder="Marka giriniz"
+                  suggestions={CAR_BRANDS}
+                  value={filterForm.brand}
+                  onChange={(v) => setFilterForm({ ...filterForm, brand: v })}
+                />
+                <Autocomplete
+                  label="Model"
+                  required
+                  placeholder="Model giriniz"
+                  suggestions={CAR_MODELS[filterForm.brand] ?? ALL_MODELS}
+                  value={filterForm.model}
+                  onChange={(v) => setFilterForm({ ...filterForm, model: v })}
+                />
+                <Autocomplete
+                  label="Motor kodu (opsiyonel)"
+                  placeholder="Motor kodu giriniz"
+                  suggestions={ENGINE_CODES[filterForm.brand] ?? ALL_ENGINE_CODES}
+                  value={filterForm.engine_code}
+                  onChange={(v) => setFilterForm({ ...filterForm, engine_code: v })}
+                />
+                <Button type="submit" loading={loading} className="sm:col-span-3">
+                  <Search size={16} />
+                  Ara
+                </Button>
+              </form>
+            ) : (
+              <form onSubmit={onSimilarSubmit} className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-sm font-medium">Belirti</label>
+                  <textarea
+                    required
+                    rows={3}
+                    placeholder="Örn. soğukken motor titreşiyor, rölantide arıza lambası yanıyor"
+                    className="rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-brand transition-colors resize-none"
+                    value={similarForm.description}
+                    onChange={(e) =>
+                      setSimilarForm({ ...similarForm, description: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Autocomplete
+                    label="Marka (opsiyonel)"
+                    suggestions={CAR_BRANDS}
+                    value={similarForm.brand}
+                    onChange={(v) => setSimilarForm({ ...similarForm, brand: v })}
+                  />
+                  <Autocomplete
+                    label="Model (opsiyonel)"
+                    suggestions={CAR_MODELS[similarForm.brand] ?? ALL_MODELS}
+                    value={similarForm.model}
+                    onChange={(v) => setSimilarForm({ ...similarForm, model: v })}
+                  />
+                  <Autocomplete
+                    label="Motor kodu (opsiyonel)"
+                    placeholder="Motor kodu giriniz"
+                    suggestions={ENGINE_CODES[similarForm.brand] ?? ALL_ENGINE_CODES}
+                    value={similarForm.engine_code}
+                    onChange={(v) =>
+                      setSimilarForm({ ...similarForm, engine_code: v })
+                    }
+                  />
+                </div>
+                <Button type="submit" loading={loading}>
+                  <Sparkles size={16} />
+                  Benzer ara
+                </Button>
+              </form>
+            )}
+          </FadeIn>
+
+          {error && <p className="mt-4 text-sm text-danger">{error}</p>}
+
+          {results && (
+            <div className="mt-10">
+              <p className="text-sm text-foreground-muted mb-4">
+                {results.length} kayıt bulundu
+              </p>
+              {results.length === 0 ? (
+                <p className="text-sm text-foreground-muted">
+                  Bu marka/model için kayıtlı kronik arıza bulunamadı.
+                </p>
+              ) : (
+                <Stagger className="flex flex-col gap-4">
+                  {results.map((issue) => (
+                    <StaggerItem key={issue.id}>
+                      <IssueCard issue={issue} />
+                    </StaggerItem>
+                  ))}
+                </Stagger>
+              )}
+            </div>
+          )}
+
+          {similarResults && (
+            <div className="mt-10">
+              <p className="text-sm text-foreground-muted mb-4">
+                {similarResults.length} benzer kayıt bulundu
+              </p>
+              {similarResults.length === 0 ? (
+                <p className="text-sm text-foreground-muted">Benzer bir kayıt bulunamadı.</p>
+              ) : (
+                <Stagger className="flex flex-col gap-4">
+                  {similarResults.map(({ issue, similarity }) => (
+                    <StaggerItem key={issue.id}>
+                      <IssueCard issue={issue} similarity={similarity} />
+                    </StaggerItem>
+                  ))}
+                </Stagger>
+              )}
+            </div>
+          )}
+        </div>
+      </main>
+      <Footer />
+    </>
+  );
+}

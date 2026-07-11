@@ -8,3 +8,4 @@ venv/
 .DS_Store
 .idea/
 otoiq.bundle
+otoiq-frontend.tar.gz
