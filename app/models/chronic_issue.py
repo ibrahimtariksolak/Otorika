@@ -1,0 +1,109 @@
+"""
+Kronik Arizalar Veritabani -- Modul D (projenin farklilasma noktasi).
+
+ChronicIssue: marka/model/motor koduna gore bilinen, dogrulanmis kronik ariza
+kayitlari. `embedding` alani pgvector ile tutulur ve diagnosis_service
+icinde RAG (retrieval-augmented generation) icin benzerlik aramasinda
+kullanilir: kullanicinin ariza tarifine en yakin kayitlar bulunup Claude'a
+baglam olarak verilir.
+
+ChronicIssueReport: kullanicilarin gonderdigi, henuz moderasyondan gecmemis
+ham bildirimler (Faz 2 kapsami -- MVP'de tablo hazir, moderasyon akisi yok).
+"""
+import enum
+import uuid
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import Enum, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+
+# Voyage AI voyage-3-lite cikti boyutu (Anthropic'in embedding icin resmi
+# onerdigi saglayici -- Claude'un kendi embedding endpoint'i yok). Baska bir
+# embedding modeline gecilirse bu sabit ve ilgili migration guncellenmelidir.
+EMBEDDING_DIM = 512
+
+
+class ChronicIssueSourceType(str, enum.Enum):
+    EDITORIAL = "editorial"  # uzman/editoryel derin analiz (andcetin.com modeli)
+    COMMUNITY = "community"  # kullanici katkili, moderasyondan gecmis (kronikarizalar.com modeli)
+
+
+class ChronicIssueConfidence(str, enum.Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+class ChronicIssue(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    __tablename__ = "chronic_issues"
+
+    brand: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    model: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    engine_code: Mapped[str | None] = mapped_column(String(50), index=True, nullable=True)
+
+    year_from: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    year_to: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    symptom: Mapped[str] = mapped_column(Text, nullable=False)
+    probable_cause: Mapped[str] = mapped_column(Text, nullable=False)
+    estimated_cost_min_try: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
+    estimated_cost_max_try: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
+
+    source_type: Mapped[ChronicIssueSourceType] = mapped_column(
+        Enum(
+            ChronicIssueSourceType,
+            name="chronic_issue_source_type",
+            # Postgres ENUM tipi migration'da kucuk harfli degerlerle
+            # olusturuldu (editorial/community); values_callable olmadan
+            # SQLAlchemy varsayilan olarak enum UYESININ ADINI (EDITORIAL)
+            # yazmaya calisir ve "invalid input value" hatasi verir.
+            values_callable=lambda enum_cls: [e.value for e in enum_cls],
+        ),
+        nullable=False,
+    )
+    source_note: Mapped[str | None] = mapped_column(
+        Text, nullable=True, doc="Kaynak dipnotu (or. forum, TSB, kendi arastirma)"
+    )
+    confidence: Mapped[ChronicIssueConfidence] = mapped_column(
+        Enum(
+            ChronicIssueConfidence,
+            name="chronic_issue_confidence",
+            values_callable=lambda enum_cls: [e.value for e in enum_cls],
+        ),
+        default=ChronicIssueConfidence.MEDIUM,
+    )
+    verification_count: Mapped[int] = mapped_column(Integer, default=0)
+
+    # RAG icin embedding -- symptom + probable_cause metninin vektor temsili.
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM), nullable=True)
+
+    reports: Mapped[list["ChronicIssueReport"]] = relationship(
+        back_populates="chronic_issue", cascade="all, delete-orphan"
+    )
+
+
+class ChronicIssueReport(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Kullanicidan gelen ham kronik ariza bildirimi (Faz 2 -- moderasyon akisi)."""
+
+    __tablename__ = "chronic_issue_reports"
+
+    chronic_issue_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("chronic_issues.id"), nullable=True
+    )
+    reporter_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
+    )
+
+    brand: Mapped[str] = mapped_column(String(100), nullable=False)
+    model: Mapped[str] = mapped_column(String(100), nullable=False)
+    engine_code: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+
+    is_moderated: Mapped[bool] = mapped_column(default=False)
+    is_approved: Mapped[bool] = mapped_column(default=False)
+
+    chronic_issue: Mapped["ChronicIssue | None"] = relationship(back_populates="reports")

@@ -1,0 +1,23 @@
+# LiteLLM proxy konfigurasyonu — Ollama'da calisan yerel modeli (ör. DeepSeek-R1)
+# Anthropic /v1/messages formatinda dis dunyaya acar. Boylece OtoIQ backend'i
+# hicbir kod degisikligi olmadan bu proxy'ye konusur.
+#
+# Calistirmak icin:
+#   pip install 'litellm[proxy]'
+#   litellm --config litellm_config.yaml --port 4000
+#
+# Sonra .env icinde:
+#   ANTHROPIC_BASE_URL=http://localhost:4000
+#   ANTHROPIC_MODEL=deepseek-r1        (asagidaki model_name ile aynı olmali)
+#   ANTHROPIC_API_KEY=sk-anything      (Ollama icin gercek anahtar gerekmiyor)
+
+model_list:
+  - model_name: deepseek-r1
+    litellm_params:
+      # ollama_chat/ onekı, Ollama'nin /api/chat uc noktasini kullanir
+      # (function-calling / tool_use icin /api/generate'e gore daha uyumlu).
+      model: ollama_chat/deepseek-r1:8b
+      api_base: http://localhost:11434
+
+litellm_settings:
+  drop_params: true  # bazi Anthropic'e ozgu parametreleri Ollama desteklemiyorsa yok say

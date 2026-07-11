@@ -1,0 +1,39 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: otoiq
+      POSTGRES_PASSWORD: otoiq
+      POSTGRES_DB: otoiq
+    ports:
+      # Host makinede 5432 baska bir Postgres tarafindan kullanildigi icin
+      # host tarafinda 5433'e tasindi. Container ici iletisim (api -> db)
+      # bundan etkilenmez, hala db:5432 uzerinden konusur.
+      - "5433:5432"
+    volumes:
+      - otoiq_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U otoiq"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://otoiq:otoiq@db:5432/otoiq
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - .:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+volumes:
+  otoiq_pgdata:
