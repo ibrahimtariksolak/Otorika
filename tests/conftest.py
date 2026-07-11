@@ -1,0 +1,94 @@
+"""
+Ortak pytest fixture'ları.
+
+Testler gerçek bir Postgres+pgvector veritabanına karşı çalışır (UUID,
+JSONB ve Vector kolon tipleri SQLite'ta desteklenmediği için sahte/in-memory
+bir DB kullanılamaz). Varsayılan olarak docker-compose'daki db servisinin
+host'a açık portu (5433) ve ayrı bir "otoiq_test" veritabanı kullanılır.
+
+Çalıştırmadan önce (bir kere):
+    docker compose up -d db
+    docker compose exec db psql -U otoiq -c "CREATE DATABASE otoiq_test;"
+
+Farklı bir bağlantı kullanmak için TEST_DATABASE_URL ortam değişkenini
+ayarlayabilirsiniz.
+"""
+import os
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session, sessionmaker
+
+os.environ.setdefault(
+    "DATABASE_URL", "postgresql+psycopg://otoiq:otoiq@localhost:5433/otoiq_test"
+)
+
+TEST_DATABASE_URL = os.environ.get(
+    "TEST_DATABASE_URL", "postgresql+psycopg://otoiq:otoiq@localhost:5433/otoiq_test"
+)
+
+# app.* modülleri import edilmeden önce ortam değişkeni set edilmiş olmalı
+# (Settings, .env + ortam değişkenlerinden bir kere okunup cache'lenir).
+from app.db.base import Base  # noqa: E402
+from app.db.session import get_db  # noqa: E402
+from app.main import app  # noqa: E402
+import app.models  # noqa: E402,F401  (tüm modelleri Base.metadata'ya kaydeder)
+
+
+@pytest.fixture(scope="session")
+def engine():
+    eng = create_engine(TEST_DATABASE_URL, future=True)
+    with eng.begin() as conn:
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+    Base.metadata.drop_all(eng)
+    Base.metadata.create_all(eng)
+    yield eng
+    eng.dispose()
+
+
+@pytest.fixture()
+def db_session(engine) -> Session:
+    """Her test kendi transaction'ında çalışır, test sonunda rollback edilir."""
+    connection = engine.connect()
+    transaction = connection.begin()
+    SessionLocal = sessionmaker(bind=connection, future=True)
+    session = SessionLocal()
+    try:
+        yield session
+    finally:
+        session.close()
+        transaction.rollback()
+        connection.close()
+
+
+@pytest.fixture()
+def client(db_session):
+    def _override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = _override_get_db
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def register_and_login(client):
+    """Yeni bir kullanıcı oluşturup Authorization header'ı hazır döner."""
+
+    def _make(email: str | None = None, password: str = "sifre1234") -> dict:
+        email = email or f"{uuid.uuid4().hex[:12]}@example.com"
+        resp = client.post(
+            "/api/v1/auth/register",
+            json={"email": email, "full_name": "Test Kullanıcı", "password": password},
+        )
+        assert resp.status_code == 201, resp.text
+
+        resp = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+        assert resp.status_code == 200, resp.text
+        token = resp.json()["access_token"]
+        return {"Authorization": f"Bearer {token}"}
+
+    return _make

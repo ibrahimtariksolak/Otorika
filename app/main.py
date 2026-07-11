@@ -6,12 +6,16 @@ health_passport) kendi router'ını app/api/v1 altında tanımlar, burada toplan
 İleride her modül ayrı bir servise (mikroservis) çıkarılabilecek şekilde
 sınırları net tutulmuştur (bkz. proje spesifikasyonu, "Mimari not").
 """
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+import logging
 
-from app.api.v1 import chronic_issues, diagnosis, health_passport, valuation, vehicles
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.api.v1 import auth, chronic_issues, diagnosis, health_passport, valuation, vehicles
 from app.core.config import get_settings
 
+logger = logging.getLogger("otoiq")
 settings = get_settings()
 
 app = FastAPI(
@@ -28,11 +32,28 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router, prefix=settings.api_v1_prefix)
 app.include_router(vehicles.router, prefix=settings.api_v1_prefix)
 app.include_router(diagnosis.router, prefix=settings.api_v1_prefix)
 app.include_router(chronic_issues.router, prefix=settings.api_v1_prefix)
 app.include_router(valuation.router, prefix=settings.api_v1_prefix)
 app.include_router(health_passport.router, prefix=settings.api_v1_prefix)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """
+    Beklenmeyen (kodda öngörülmemiş) hataları temiz bir JSON yanıta çevirir.
+    Öngörülen hatalar (ör. LLM bağlantı sorunu) zaten ilgili serviste
+    yakalanıp anlamlı bir duruma (FAILED) çevriliyor; bu handler yalnızca
+    kalan "beklenmedik" durumlar için bir güvenlik ağıdır -- kullanıcıya
+    stack trace sızdırmaz, sunucu tarafında loglar.
+    """
+    logger.exception("Beklenmeyen hata: %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Sunucuda beklenmeyen bir hata oluştu. Lütfen daha sonra tekrar deneyin."},
+    )
 
 
 @app.get("/health", tags=["system"])

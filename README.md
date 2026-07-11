@@ -111,16 +111,46 @@ API'ye gerçek bir çağrı yapılması (API anahtarı gerektirir). İlk kurulum
 `alembic upgrade head` ve `python -m seed.load_seed` komutlarını çalıştırıp
 `/docs` üzerinden birkaç uç noktayı denemenizi öneririz.
 
+## Auth
+
+`POST /api/v1/auth/register` ve `POST /api/v1/auth/login` ile kullanıcı
+oluşturup JWT alınır. `vehicles` ve `diagnosis` uç noktaları artık
+`Authorization: Bearer <token>` header'ı gerektirir; araç sahipliği sunucu
+tarafında doğrulanır (başka bir kullanıcının aracına erişim 404 döner).
+
+## Test çalıştırma
+
+Testler gerçek bir Postgres+pgvector veritabanına karşı çalışır (bkz.
+`tests/conftest.py`). Bir kere:
+
+```bash
+docker compose up -d db
+docker compose exec db psql -U otoiq -c "CREATE DATABASE otoiq_test;"
+pip install -r requirements.txt
+pytest -v
+```
+
+Farklı bir bağlantı için `TEST_DATABASE_URL` ortam değişkenini ayarlayın.
+`.github/workflows/ci.yml`, her push/PR'da aynı testleri geçici bir
+pgvector container'ına karşı otomatik çalıştırır.
+
+## PyCharm ile test etme
+
+Kök dizindeki `requests.http` dosyası, PyCharm'ın yerleşik HTTP Client'ı
+içindir. `http-client.env.json`'daki **dev** environment'ı seçip istekleri
+sırayla (▶ ikonuyla) çalıştırın — login isteği token'ı, vehicle create
+isteği vehicle_id'yi otomatik olarak sonraki isteklere taşır.
+
 ## Sonraki adımlar (henüz yapılmadı)
 
-- **Auth:** JWT tabanlı kimlik doğrulama henüz yok; `owner_id` şu an
-  endpoint'lere parametre olarak geçiliyor (bkz. `app/api/v1/vehicles.py`
-  içindeki not). Gerçek auth eklenene kadar bu geçicidir.
 - **Servis eşleştirme / harita:** `ServiceProvider` modeli hazır ama örnek
   veri ve Mapbox entegrasyonu yok.
-- **Frontend:** Yok — bu backend, Postman/Swagger UI (`/docs`) üzerinden
-  test edilecek şekilde tasarlandı.
-- **Testler:** `tests/` klasörü hazır ama henüz test yazılmadı.
+- **Frontend:** Yok — bu backend, Postman/Swagger UI (`/docs`) veya
+  `requests.http` üzerinden test edilecek şekilde tasarlandı.
+- **Rate limiting:** `/diagnosis` LLM çağırdığı için maliyetli; kötüye
+  kullanıma karşı henüz bir sınır yok.
+- **RAG'de gerçek semantik arama:** `VOYAGE_API_KEY` girilmeden
+  `matched_chronic_issue_id` gerçek anlamda eşleşmez (bkz. yukarıdaki not).
 
 ## Yasal not
 

@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: otoiq
+          POSTGRES_PASSWORD: otoiq
+          POSTGRES_DB: otoiq_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U otoiq"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://otoiq:otoiq@localhost:5432/otoiq_test
+      DATABASE_URL: postgresql+psycopg://otoiq:otoiq@localhost:5432/otoiq_test
+      JWT_SECRET: ci-test-secret
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Bağımlılıkları kur
+        run: pip install -r requirements.txt
+
+      - name: Ruff ile lint
+        run: |
+          pip install ruff
+          ruff check app tests
+
+      - name: pytest
+        run: pytest -v

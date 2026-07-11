@@ -1,0 +1,96 @@
+### OtoIQ API - PyCharm HTTP Client istekleri
+### Kullanım: sağ üstten "dev" environment'ı seç (http-client.env.json),
+### her isteğin solundaki ▶ ikonuna tıkla. İstekler sırayla çalıştırılmalı
+### (login -> token'ı, vehicle create -> vehicle_id'yi otomatik saklar).
+
+### 1. Sağlık kontrolü
+GET {{host}}/health
+
+
+### 2. Kayıt ol
+POST {{host}}/api/v1/auth/register
+Content-Type: application/json
+
+{
+  "email": "test@otoiq.dev",
+  "full_name": "Test Kullanıcı",
+  "password": "sifre1234"
+}
+
+> {%
+    // Kullanıcı zaten kayıtlıysa (409) sorun değil, login adımına geçilebilir.
+    client.log("register status: " + response.status);
+%}
+
+
+### 3. Giriş yap (token'ı otomatik saklar)
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "test@otoiq.dev",
+  "password": "sifre1234"
+}
+
+> {%
+    client.global.set("token", response.body.access_token);
+    client.log("token kaydedildi");
+%}
+
+
+### 4. Araç oluştur (vehicle_id'yi otomatik saklar)
+POST {{host}}/api/v1/vehicles
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "brand": "Peugeot",
+  "model": "308",
+  "engine_code": "1.2 PureTech",
+  "year": 2019,
+  "mileage_km": 85000
+}
+
+> {%
+    client.global.set("vehicle_id", response.body.id);
+    client.log("vehicle_id kaydedildi: " + response.body.id);
+%}
+
+
+### 5. Aracı getir
+GET {{host}}/api/v1/vehicles/{{vehicle_id}}
+Authorization: Bearer {{token}}
+
+
+### 6. Kullanıcının araçlarını listele
+GET {{host}}/api/v1/vehicles
+Authorization: Bearer {{token}}
+
+
+### 7. Teşhis iste (diagnosis_id'yi otomatik saklar)
+POST {{host}}/api/v1/diagnosis
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "vehicle_id": "{{vehicle_id}}",
+  "user_description": "Soğuk havada motor rölantide titriyor ve gösterge panelinde arıza lambası yanıyor"
+}
+
+> {%
+    client.global.set("diagnosis_id", response.body.id);
+    client.log("diagnosis_id kaydedildi: " + response.body.id);
+%}
+
+
+### 8. Teşhis sonucunu getir
+GET {{host}}/api/v1/diagnosis/{{diagnosis_id}}
+Authorization: Bearer {{token}}
+
+
+### 9. Kronik arıza ara (marka/model bazlı)
+GET {{host}}/api/v1/chronic-issues/search?brand=Peugeot&model=308&engine_code=1.2%20PureTech
+
+
+### 10. Kronik arıza - benzerlik araması (RAG)
+GET {{host}}/api/v1/chronic-issues/similar?description=motor%20t%C4%B1r%C4%B1l%C4%B1yor%20so%C4%9Fukken&brand=Peugeot&model=308

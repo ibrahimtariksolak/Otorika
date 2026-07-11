@@ -167,36 +167,62 @@ def run_diagnosis(db: Session, vehicle: Vehicle, user_description: str) -> Diagn
     db.add(diagnosis_request)
     db.flush()
 
-    client_kwargs = {"api_key": settings.anthropic_api_key or "sk-local-not-checked"}
+    client_kwargs = {
+        "api_key": settings.anthropic_api_key or "sk-local-not-checked",
+        # LiteLLM/Ollama yerel proxy bazen yuklenirken/yanit uretirken yavas
+        # olabilir; yine de istegin sonsuza kadar asili kalmasini engellemek
+        # icin makul bir ust sinir koyuyoruz.
+        "timeout": 60.0,
+    }
     if settings.anthropic_base_url:
         client_kwargs["base_url"] = settings.anthropic_base_url
     client = anthropic.Anthropic(**client_kwargs)
 
-    response = client.messages.create(
-        model=settings.anthropic_model,
-        # DeepSeek-R1 gibi reasoning modelleri, asil cevaptan once uzun bir
-        # <think>...</think> blogu uretir; bu yuzden yerel model kullanirken
-        # 1024 token'lik bir siniri kolayca doldurup cevaba hic gelmeden
-        # kesilebilir (bkz. test: stop_reason='max_tokens'). 3072, hem
-        # dusunme surecine hem yapilandirilmis ciktiya yer birakir. Claude
-        # ile calisirken bu fazlalik maliyeti onemsiz duzeydedir.
-        max_tokens=3072,
-        system=SYSTEM_PROMPT,
-        tools=[DIAGNOSIS_TOOL],
-        tool_choice={"type": "tool", "name": "submit_diagnosis"},
-        messages=[
-            {
-                "role": "user",
-                "content": (
-                    f"Arac: {vehicle.brand} {vehicle.model} {vehicle.year} "
-                    f"({vehicle.engine_code or 'motor kodu belirtilmemis'}), "
-                    f"{vehicle.mileage_km} km.\n\n"
-                    f"{context_block}\n\n"
-                    f"Kullanicinin ariza tarifi: {user_description}"
-                ),
-            }
-        ],
-    )
+    try:
+        response = client.messages.create(
+            model=settings.anthropic_model,
+            # DeepSeek-R1 gibi reasoning modelleri, asil cevaptan once uzun bir
+            # <think>...</think> blogu uretir; bu yuzden yerel model kullanirken
+            # 1024 token'lik bir siniri kolayca doldurup cevaba hic gelmeden
+            # kesilebilir (bkz. test: stop_reason='max_tokens'). 3072, hem
+            # dusunme surecine hem yapilandirilmis ciktiya yer birakir. Claude
+            # ile calisirken bu fazlalik maliyeti onemsiz duzeydedir.
+            max_tokens=3072,
+            system=SYSTEM_PROMPT,
+            tools=[DIAGNOSIS_TOOL],
+            tool_choice={"type": "tool", "name": "submit_diagnosis"},
+            messages=[
+                {
+                    "role": "user",
+                    "content": (
+                        f"Arac: {vehicle.brand} {vehicle.model} {vehicle.year} "
+                        f"({vehicle.engine_code or 'motor kodu belirtilmemis'}), "
+                        f"{vehicle.mileage_km} km.\n\n"
+                        f"{context_block}\n\n"
+                        f"Kullanicinin ariza tarifi: {user_description}"
+                    ),
+                }
+            ],
+        )
+    except (anthropic.APIConnectionError, anthropic.APITimeoutError) as exc:
+        # LLM sunucusuna (Anthropic API ya da yerel LiteLLM/Ollama) hic
+        # ulasilamadi -- kullaniciya 500 + stack trace donmek yerine teshisi
+        # FAILED olarak isaretleyip nedenini kaydediyoruz.
+        diagnosis_request.status = DiagnosisStatus.FAILED
+        diagnosis_request.llm_raw_response = {"error": f"llm_connection_error: {exc}"}
+        db.add(diagnosis_request)
+        db.flush()
+        return diagnosis_request
+    except anthropic.APIStatusError as exc:
+        # Sunucuya ulasildi ama hata donduren bir HTTP durum kodu geldi
+        # (ör. 401 gecersiz API anahtari, 429 rate limit, 5xx sunucu hatasi).
+        diagnosis_request.status = DiagnosisStatus.FAILED
+        diagnosis_request.llm_raw_response = {
+            "error": f"llm_status_error: {exc.status_code} {exc.message}"
+        }
+        db.add(diagnosis_request)
+        db.flush()
+        return diagnosis_request
 
     tool_use_block = next(
         (block for block in response.content if block.type == "tool_use"), None
