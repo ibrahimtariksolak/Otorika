@@ -31,10 +31,16 @@ TEST_DATABASE_URL = os.environ.get(
 
 # app.* modülleri import edilmeden önce ortam değişkeni set edilmiş olmalı
 # (Settings, .env + ortam değişkenlerinden bir kere okunup cache'lenir).
+#
+# ÖNEMLİ: `import app.models` üst seviyedeki `app` adını da bağlar (Python'da
+# `import a.b` şeklindeki importlar `a` adını mevcut kapsama ekler). Bu yüzden
+# bu satır `from app.main import app` satırından ÖNCE gelmeli -- aksi halde
+# `app` adı FastAPI instance'ı yerine `app` paketinin kendisiyle ezilir ve
+# `app.dependency_overrides` gibi FastAPI'ye özgü attribute'lar kaybolur.
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
-from app.main import app  # noqa: E402
 import app.models  # noqa: E402,F401  (tüm modelleri Base.metadata'ya kaydeder)
+from app.main import app  # noqa: E402
 
 
 @pytest.fixture(scope="session")

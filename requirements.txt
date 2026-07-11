@@ -6,9 +6,14 @@ alembic==1.14.0
 pgvector==0.3.6
 pydantic==2.10.4
 pydantic-settings==2.7.1
+email-validator==2.2.0
 anthropic==0.40.0
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
+# passlib 1.7.4, bcrypt>=4.1'in kaldırdığı `__about__.__version__` alanını
+# okumaya çalışıp backend'i "yok" sanıyor (MissingBackendError). 4.0.1 son
+# uyumlu sürüm.
+bcrypt==4.0.1
 python-multipart==0.0.20
 httpx==0.28.1
 
