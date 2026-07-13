@@ -46,3 +46,21 @@ def get_diagnosis(
     if vehicle is None or vehicle.owner_id != current_user.id:
         raise HTTPException(status_code=404, detail="Teşhis kaydı bulunamadı")
     return diagnosis_request
+
+
+@router.get("", response_model=list[DiagnosisRead])
+def list_diagnoses(
+    vehicle_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[DiagnosisRequest]:
+    vehicle = db.get(Vehicle, vehicle_id)
+    if vehicle is None or vehicle.owner_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Araç bulunamadı")
+
+    return list(
+        db.query(DiagnosisRequest)
+        .filter(DiagnosisRequest.vehicle_id == vehicle_id)
+        .order_by(DiagnosisRequest.created_at.desc())
+        .all()
+    )
