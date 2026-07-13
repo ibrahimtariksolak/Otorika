@@ -1,10 +1,21 @@
-# OtoIQ — Backend (Faz 1 / MVP iskeleti)
+# OtoIQ
 
 Araç arıza teşhisi (RAG destekli), kronik arıza istihbaratı ve ikinci el
-değerlemeyi tek veri modelinde birleştiren platformun backend'i. Tam ürün
+değerlemeyi tek veri modelinde birleştiren platform. Backend (FastAPI), web
+arayüzü (Next.js) ve mobil uygulama (Flutter) aynı API'yi paylaşır. Tam ürün
 konsepti için proje kökündeki `otoiq-proje-spesifikasyonu.md` dosyasına bakın.
 
-## Mimari özet
+## Proje yapısı
+
+```
+app/            FastAPI backend (aşağıda detaylı)
+frontend/       Next.js 16 + Tailwind web arayüzü (bkz. frontend/README.md varsa, yoksa `cd frontend && npm run dev`)
+mobile/         Flutter mobil uygulama (bkz. mobile/README.md)
+alembic/        Migration'lar (elle yazılmış initial schema dahil)
+seed/           Kronik arıza seed verisi (95 kayıt, markaya göre sıralı) + yükleme script'i
+```
+
+## Backend mimarisi
 
 Modüler monolith (FastAPI). Her modül kendi router/service/model dosyalarını
 taşır, ileride ayrı servislere çıkarılabilecek şekilde sınırları nettir:
@@ -24,8 +35,6 @@ app/
     valuation_service.py       Modül B: kural tabanlı fiyat tahmini + kronik arıza riski
     health_score_service.py    Modül C: sağlık pasaportu skorlama
   api/v1/                 Route'lar (vehicles, diagnosis, chronic-issues, valuation, health-passport)
-alembic/                  Migration'lar (elle yazılmış initial schema dahil)
-seed/                     Kronik arıza seed verisi (25 kayıt) + yükleme script'i
 ```
 
 ## Kurulum
@@ -52,6 +61,40 @@ cp .env.example .env   # DATABASE_URL'i kendi Postgres'inize göre düzenleyin
 alembic upgrade head
 python -m seed.load_seed
 uvicorn app.main:app --reload
+```
+
+> **Port notu:** `docker-compose.yml`, host makinede 5432 başka bir Postgres
+> tarafından kullanıldığı için container'ın portunu host tarafında **5433**'e
+> taşır (bkz. dosyadaki yorum). `docker compose up -d db` ile container'ı
+> ayağa kaldırıp yerelden (Docker dışından, ör. `seed/load_seed.py` veya
+> `uvicorn` ile) bağlanıyorsanız `.env` içindeki `DATABASE_URL`'in
+> `localhost:5433` kullandığından emin olun — `api` container'ı içeriden
+> zaten `db:5432` üzerinden konuştuğu için bu port değişikliğinden
+> etkilenmez. Ayrıca Windows'ta `DATABASE_URL` adında bir **sistem/kullanıcı
+> ortam değişkeni** tanımlıysa (`echo $env:DATABASE_URL` ile kontrol edin),
+> pydantic-settings'te OS ortam değişkenleri `.env` dosyasından önceliklidir
+> ve `.env`'deki değeri sessizce ezer.
+
+### Web arayüzü (frontend)
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+`http://localhost:3000` adresinde açılır, backend'in `http://localhost:8000`
+üzerinde çalıştığını varsayar.
+
+### Mobil uygulama (mobile)
+
+Flutter SDK kurulu olmalı. Detaylar ve Android emulator ağ ayarları için
+`mobile/README.md` dosyasına bakın; özetle:
+
+```bash
+cd mobile
+flutter pub get
+flutter run
 ```
 
 ## Yerel LLM ile çalıştırma (ücretsiz alternatif)
@@ -102,7 +145,7 @@ doğrulanmalıdır. Bu ortamda doğrulananlar:
 - `app.models` içindeki 10 tablo ve tüm ilişkiler SQLAlchemy mapper registry
   üzerinden hatasız çözümleniyor.
 - `app.main:app` 16 route ile hatasız yükleniyor (tüm router'lar doğru bağlı).
-- `seed/chronic_issues_seed.json` şema doğrulamasından geçti (25 kayıt).
+- `seed/chronic_issues_seed.json` şema doğrulamasından geçti (95 kayıt, 30 marka).
 - Embedding servisi (yerel stub sağlayıcı ile) doğru boyutta (512) vektör üretiyor.
 
 Doğrulanamayan (gerçek Postgres gerektiren): Alembic migration'ın gerçekten
@@ -145,8 +188,11 @@ isteği vehicle_id'yi otomatik olarak sonraki isteklere taşır.
 
 - **Servis eşleştirme / harita:** `ServiceProvider` modeli hazır ama örnek
   veri ve Mapbox entegrasyonu yok.
-- **Frontend:** Yok — bu backend, Postman/Swagger UI (`/docs`) veya
-  `requests.http` üzerinden test edilecek şekilde tasarlandı.
+- **Canlı yayın (deployment):** Şu an sadece yerel geliştirme ortamı var;
+  web ve mobil için henüz herkese açık bir URL yok (Vercel/Railway gibi
+  seçenekler değerlendirilebilir).
+- **Mobil UI cilası:** Flutter tarafında fonksiyonel akış tamamlandı, genel
+  görsel/animasyon inceliği (spacing, tipografi, mikro-animasyonlar) sırada.
 - **Rate limiting:** `/diagnosis` LLM çağırdığı için maliyetli; kötüye
   kullanıma karşı henüz bir sınır yok.
 - **RAG'de gerçek semantik arama:** `VOYAGE_API_KEY` girilmeden
