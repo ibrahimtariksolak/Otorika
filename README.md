@@ -369,6 +369,6 @@ yapılmalı; buradaki adımlar bir rehber niteliğindedir.
 ## Yasal not
 
 Kronik arıza seed verisi bağımsız/genel kamuya açık bilgiden derlenmiştir,
-hiçbir üçüncü taraf sitenin (kronikarizalar.com, andcetin.com vb.) metni
-kopyalanmamıştır. Detaylı yasal değerlendirme için proje spesifikasyonundaki
-"Yasal ve Lisans Durumu" bölümüne bakın.
+hiçbir üçüncü taraf sitenin metni kopyalanmamıştır. Detaylı yasal
+değerlendirme için proje spesifikasyonundaki "Yasal ve Lisans Durumu"
+bölümüne bakın.
