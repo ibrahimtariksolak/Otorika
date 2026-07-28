@@ -1,0 +1,56 @@
+# Docker build context'ini kucuk tutar.
+#
+# Dockerfile `COPY . .` yaptigi icin, bu dosya olmadan repodaki HER SEY
+# (sanal ortam, node_modules, Flutter projesi, git gecmisi) build context'ine
+# ve imaj katmanlarina kopyalaniyordu -- bu hem `docker compose up --build`
+# suresini hem de imaj/build-cache disk kullanimini ciddi sekilde sisiriyordu.
+#
+# Backend imajinin ihtiyaci olan tek sey: app/, alembic/, seed/, tests/ ve
+# kok dizindeki birkac konfigurasyon dosyasi.
+
+# Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Frontend (kendi Vercel/npm pipeline'inda build edilir, backend imajinda isi yok)
+frontend/
+
+# Mobil (Flutter -- backend imajinda isi yok, ayrica build/ ve .dart_tool/ cok buyuk)
+mobile/
+
+# Versiyon kontrolu / IDE
+.git/
+.github/
+.gitignore
+.idea/
+.vscode/
+
+# Ortam ve gizli degerler -- imaja ASLA girmemeli.
+# (Docker Compose bunlari env_file/environment ile calisma aninda saglar.)
+.env
+.env.*
+!.env.example
+
+# Docker'in kendisi
+Dockerfile
+.dockerignore
+docker-compose.yml
+docker-compose.*.yml
+
+# Gecici / transfer artifaktlari
+*.tar.gz
+*.bundle
+*.log
+
+# Dokumantasyon (imaj boyutuna katki saglamaz ama context'i temiz tutar)
+README.md
+otoiq-proje-spesifikasyonu.md
+requests.http
+http-client.env.json

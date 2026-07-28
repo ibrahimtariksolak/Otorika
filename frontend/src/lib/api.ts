@@ -1,4 +1,11 @@
-import type { ChronicIssue, DiagnosisResult, HealthPassport, User, Vehicle } from "@/types";
+import type {
+  ChronicIssue,
+  DiagnosisResult,
+  HealthPassport,
+  IssueReport,
+  User,
+  Vehicle,
+} from "@/types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
 
@@ -88,6 +95,27 @@ export const api = {
 
   getHealthPassport: (vehicleId: string, token: string) =>
     request<HealthPassport>(`/health-passport/${vehicleId}`, { token }),
+
+  createIssueReport: (
+    data: {
+      brand: string;
+      model: string;
+      engine_code?: string;
+      year?: number;
+      mileage_km?: number;
+      title?: string;
+      description: string;
+    },
+    token: string
+  ) =>
+    request<IssueReport>("/issue-reports", {
+      method: "POST",
+      body: JSON.stringify(data),
+      token,
+    }),
+
+  listMyIssueReports: (token: string) =>
+    request<IssueReport[]>("/issue-reports/mine", { token }),
 
   searchChronicIssues: (params: { brand: string; model: string; engine_code?: string }) => {
     const q = new URLSearchParams(params as Record<string, string>);

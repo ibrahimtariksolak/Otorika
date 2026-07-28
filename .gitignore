@@ -9,3 +9,18 @@ venv/
 .idea/
 otoiq.bundle
 otoiq-frontend.tar.gz
+
+# NHTSA ham yanit cache'i -- seed/nhtsa_ingest.py olusturur. Yuzlerce MB
+# olabilir ve her zaman API'den yeniden uretilebilir, bu yuzden repoya
+# girmez. Uretilen ozet dosyalari (nhtsa_grouped.json,
+# chronic_issues_nhtsa.json) ise BILINCLI olarak commit edilir -- veri
+# setinin kendisi projenin degerli kismidir.
+seed/.nhtsa_cache/
+
+# Kok dizinde yanlislikla olusmus npm dosyalari -- gercek frontend
+# frontend/ altindadir. Bu dosyalar Next.js/Turbopack'in workspace kokunu
+# yanlis algilamasina neden oluyordu (next.config.ts'deki turbopack.root
+# ayari bunu telafi eder, ama kaynagi da repoya sokmuyoruz).
+/node_modules/
+/package.json
+/package-lock.json

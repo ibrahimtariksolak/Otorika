@@ -29,6 +29,11 @@ EMBEDDING_DIM = 512
 class ChronicIssueSourceType(str, enum.Enum):
     EDITORIAL = "editorial"  # uzman/editoryel derin analiz (andcetin.com modeli)
     COMMUNITY = "community"  # kullanici katkili, moderasyondan gecmis (kronikarizalar.com modeli)
+    # NHTSA (ABD Karayolu Trafik Guvenligi Idaresi) resmi sikayet veritabanindan
+    # turetilmis kayitlar -- seed/nhtsa_ingest.py + seed/nhtsa_to_seed.py akisi.
+    # Ayri bir tip olmasinin sebebi: bu kayitlar ABD pazari verisine dayanir ve
+    # arayuzde "kaynak: NHTSA" olarak ayirt edilebilmelidir.
+    NHTSA = "nhtsa"
 
 
 class ChronicIssueConfidence(str, enum.Enum):
@@ -95,15 +100,19 @@ class ChronicIssueReport(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         UUID(as_uuid=True), ForeignKey("chronic_issues.id"), nullable=True
     )
     reporter_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
+        UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True
     )
 
     brand: Mapped[str] = mapped_column(String(100), nullable=False)
     model: Mapped[str] = mapped_column(String(100), nullable=False)
     engine_code: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    title: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    mileage_km: Mapped[int | None] = mapped_column(Integer, nullable=True)
     description: Mapped[str] = mapped_column(Text, nullable=False)
 
-    is_moderated: Mapped[bool] = mapped_column(default=False)
+    is_moderated: Mapped[bool] = mapped_column(default=False, index=True)
     is_approved: Mapped[bool] = mapped_column(default=False)
+    moderator_note: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     chronic_issue: Mapped["ChronicIssue | None"] = relationship(back_populates="reports")

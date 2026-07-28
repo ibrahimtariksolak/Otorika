@@ -15,6 +15,20 @@ class Settings(BaseSettings):
     environment: str = "development"
     api_v1_prefix: str = "/api/v1"
 
+    # CORS: virgülle ayrılmış izinli origin listesi (ör.
+    # "https://otoiq.vercel.app,https://www.otoiq.com"). Geliştirmede
+    # varsayılan "*" ile her origin'e izin verilir; üretimde (deployment)
+    # bu değeri gerçek frontend domain'inize ayarlamanız gerekir -- aksi
+    # halde (önceki davranışta olduğu gibi) origin listesi boş kalıp
+    # frontend API'ye hiç erişemez.
+    cors_origins: str = "*"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        if self.cors_origins.strip() == "*":
+            return ["*"]
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
     # Veritabani
     database_url: str = "postgresql+psycopg://otoiq:otoiq@localhost:5432/otoiq"
 

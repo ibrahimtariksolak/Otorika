@@ -1,0 +1,60 @@
+name: otoiq_mobile
+description: "OtoIQ — AI destekli araç arıza teşhisi ve kronik arıza veritabanı (mobil uygulama)."
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State management
+  flutter_riverpod: ^2.5.1
+
+  # Navigasyon (deklaratif, auth guard desteği icin redirect mantigi)
+  go_router: ^14.2.0
+
+  # HTTP client (backend: FastAPI, ayni /api/v1 sozlesmesi web ile ortak)
+  dio: ^5.4.3+1
+
+  # JWT token guvenli saklama (web'de localStorage'a karsilik gelir)
+  flutter_secure_storage: ^9.2.2
+
+  # Web'deki framer-motion geciskeleri karsiligi: implicit + giris animasyonlari
+  flutter_animate: ^4.5.0
+
+  # Para/sayi formatlama (TL, km) - web'in toLocaleString('tr-TR') karsiligi
+  intl: ^0.19.0
+
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+  # App ikonu üretimi -- `flutter pub get` sonrası bir kere
+  # `dart run flutter_launcher_icons` çalıştırıldığında assets/icon/
+  # altındaki kaynak görsellerden Android/iOS için tüm boyutlardaki
+  # launcher icon dosyalarını otomatik üretir.
+  flutter_launcher_icons: ^0.13.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon/
+
+# `dart run flutter_launcher_icons` komutunun okuduğu konfigürasyon.
+# Marka rengi (#0E7490, bkz. core/theme/app_theme.dart) arka plan, splash
+# ekranındaki ile aynı simşek sembolü ön plan olarak kullanılır.
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/icon/icon.png"
+  adaptive_icon_background: "#0E7490"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
+  min_sdk_android: 21
+  remove_alpha_ios: true

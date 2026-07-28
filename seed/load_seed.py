@@ -1,13 +1,31 @@
 """
-Kronik arıza seed verisini (chronic_issues_seed.json) veritabanına yükler ve
-her kayıt için embedding üretip pgvector kolonuna yazar.
+Kronik arıza seed verisini veritabanına yükler ve her kayıt için embedding
+üretip pgvector kolonuna yazar.
+
+Birden fazla kaynak dosyası desteklenir -- seed/ klasöründeki
+`chronic_issues*.json` desenine uyan TÜM dosyalar okunur:
+
+    chronic_issues_seed.json    -> elle yazılmış editoryel kayıtlar
+    chronic_issues_nhtsa.json   -> NHTSA'dan türetilmiş kayıtlar
+                                   (bkz. seed/nhtsa_ingest.py + nhtsa_to_seed.py)
+
+Böylece yeni bir veri kaynağı eklendiğinde bu script'i değiştirmeye gerek
+kalmaz; sadece uygun isimde bir JSON dosyası bırakmak yeterlidir.
+
+Aynı kayıt iki kez yüklenmez: (brand, model, title) üçlüsü zaten varsa atlanır.
+Bu kontrol hem dosya içi hem dosyalar arası tekrarları eler.
 
 Kullanım:
     python -m seed.load_seed
+    python -m seed.load_seed --only chronic_issues_nhtsa.json
+    python -m seed.load_seed --dry-run     # veritabanına yazmadan sadece raporla
 
 Not: Bu script'i çalıştırmadan önce migration'ların uygulanmış olması gerekir:
     alembic upgrade head
 """
+from __future__ import annotations
+
+import argparse
 import json
 from pathlib import Path
 
@@ -15,7 +33,18 @@ from app.db.session import SessionLocal
 from app.models.chronic_issue import ChronicIssue, ChronicIssueConfidence, ChronicIssueSourceType
 from app.services.embedding_service import get_embedding_provider
 
-SEED_FILE = Path(__file__).parent / "chronic_issues_seed.json"
+SEED_DIR = Path(__file__).parent
+SEED_GLOB = "chronic_issues*.json"
+
+REQUIRED_FIELDS = (
+    "brand",
+    "model",
+    "title",
+    "symptom",
+    "probable_cause",
+    "source_type",
+    "confidence",
+)
 
 
 def _embedding_text(entry: dict) -> str:
@@ -23,27 +52,72 @@ def _embedding_text(entry: dict) -> str:
     return f"{entry['title']}. {entry['symptom']} {entry['probable_cause']}"
 
 
-def load() -> None:
-    entries = json.loads(SEED_FILE.read_text(encoding="utf-8"))
-    provider = get_embedding_provider()
+def discover_files(only: str | None) -> list[Path]:
+    if only:
+        path = SEED_DIR / only
+        if not path.exists():
+            raise SystemExit(f"HATA: {path} bulunamadı.")
+        return [path]
+    return sorted(SEED_DIR.glob(SEED_GLOB))
 
+
+def read_entries(path: Path) -> list[dict]:
+    """
+    Bir seed dosyasını okur ve geçerli kayıtları döndürür.
+
+    nhtsa_to_seed.py, LLM'in "bu tutarlı bir arıza değil" dediği grupları da
+    dosyaya `{"_source_key": ..., "_skipped": true}` olarak yazar (aynı grubun
+    tekrar LLM'e gönderilip para harcamaması için). Bunlar burada elenir.
+    """
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    entries: list[dict] = []
+    for item in raw:
+        if item.get("_skipped"):
+            continue
+        missing = [field for field in REQUIRED_FIELDS if not item.get(field)]
+        if missing:
+            print(f"  ! eksik alan {missing}, kayıt atlandı: {item.get('title', '?')}")
+            continue
+        entries.append(item)
+    return entries
+
+
+def load(only: str | None = None, dry_run: bool = False) -> None:
+    files = discover_files(only)
+    if not files:
+        raise SystemExit(f"HATA: {SEED_DIR} içinde '{SEED_GLOB}' deseninde dosya yok.")
+
+    all_entries: list[dict] = []
+    for path in files:
+        entries = read_entries(path)
+        print(f"{path.name}: {len(entries)} kayıt")
+        all_entries.extend(entries)
+
+    if dry_run:
+        by_source: dict[str, int] = {}
+        for entry in all_entries:
+            by_source[entry["source_type"]] = by_source.get(entry["source_type"], 0) + 1
+        print(f"\n[dry-run] Toplam {len(all_entries)} kayıt. Kaynağa göre: {by_source}")
+        return
+
+    provider = get_embedding_provider()
     db = SessionLocal()
     try:
-        inserted = 0
-        for entry in entries:
-            exists = (
-                db.query(ChronicIssue)
-                .filter(
-                    ChronicIssue.brand == entry["brand"],
-                    ChronicIssue.model == entry["model"],
-                    ChronicIssue.title == entry["title"],
-                )
-                .first()
-            )
-            if exists:
-                continue
+        # Mevcut kayıtları tek sorguda çekip bellekte kontrol ediyoruz.
+        # Eskiden her kayıt için ayrı bir SELECT atılıyordu (N sorgu);
+        # binlerce kayıtlı NHTSA seed'inde bu kabul edilemez derecede yavaştı.
+        existing: set[tuple[str, str, str]] = set(
+            db.query(ChronicIssue.brand, ChronicIssue.model, ChronicIssue.title).all()
+        )
 
-            embedding = provider.embed(_embedding_text(entry))
+        inserted = 0
+        skipped = 0
+        for entry in all_entries:
+            key = (entry["brand"], entry["model"], entry["title"])
+            if key in existing:
+                skipped += 1
+                continue
+            existing.add(key)  # aynı çalıştırmadaki tekrarları da ele
 
             issue = ChronicIssue(
                 brand=entry["brand"],
@@ -60,16 +134,32 @@ def load() -> None:
                 source_note=entry.get("source_note"),
                 confidence=ChronicIssueConfidence(entry["confidence"]),
                 verification_count=entry.get("verification_count", 0),
-                embedding=embedding,
+                embedding=provider.embed(_embedding_text(entry)),
             )
             db.add(issue)
             inserted += 1
 
+            # Büyük seed dosyalarında belleği şişirmemek için aralıklı flush.
+            if inserted % 200 == 0:
+                db.flush()
+                print(f"  ... {inserted} kayıt hazırlandı")
+
         db.commit()
-        print(f"{inserted} yeni kronik arıza kaydı yüklendi (toplam {len(entries)} kayıt seed dosyasında).")
+        print(
+            f"\n{inserted} yeni kronik arıza kaydı yüklendi "
+            f"({skipped} kayıt zaten mevcuttu, {len(all_entries)} kayıt tarandı)."
+        )
     finally:
         db.close()
 
 
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Kronik arıza seed verisini yükler.")
+    parser.add_argument("--only", default=None, help="yalnızca bu dosyayı yükle")
+    parser.add_argument("--dry-run", action="store_true", help="veritabanına yazma, sadece raporla")
+    args = parser.parse_args()
+    load(only=args.only, dry_run=args.dry_run)
+
+
 if __name__ == "__main__":
-    load()
+    main()

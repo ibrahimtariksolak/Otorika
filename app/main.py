@@ -12,7 +12,15 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.v1 import auth, chronic_issues, diagnosis, health_passport, valuation, vehicles
+from app.api.v1 import (
+    auth,
+    chronic_issues,
+    diagnosis,
+    health_passport,
+    issue_reports,
+    valuation,
+    vehicles,
+)
 from app.core.config import get_settings
 
 logger = logging.getLogger("otoiq")
@@ -26,7 +34,10 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"] if settings.environment == "development" else [],
+    # CORS_ORIGINS ortam değişkeniyle kontrol edilir (bkz. app/core/config.py).
+    # Varsayılan "*" -- üretime alırken bunu gerçek frontend domain'inize
+    # (ör. "https://otoiq.vercel.app") ayarlamanız önerilir.
+    allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -36,6 +47,7 @@ app.include_router(auth.router, prefix=settings.api_v1_prefix)
 app.include_router(vehicles.router, prefix=settings.api_v1_prefix)
 app.include_router(diagnosis.router, prefix=settings.api_v1_prefix)
 app.include_router(chronic_issues.router, prefix=settings.api_v1_prefix)
+app.include_router(issue_reports.router, prefix=settings.api_v1_prefix)
 app.include_router(valuation.router, prefix=settings.api_v1_prefix)
 app.include_router(health_passport.router, prefix=settings.api_v1_prefix)
 

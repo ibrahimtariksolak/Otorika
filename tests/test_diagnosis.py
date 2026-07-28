@@ -8,6 +8,7 @@ gerçek model kalitesi değil.
 from types import SimpleNamespace
 
 import app.services.diagnosis_service as diagnosis_service
+from app.core.rate_limit import diagnosis_rate_limiter
 
 VEHICLE_PAYLOAD = {
     "brand": "Peugeot",
@@ -97,6 +98,35 @@ def test_diagnosis_marks_failed_on_llm_connection_error(client, register_and_log
     # 201 döner (kayıt oluşturuldu ama teşhis üretilemedi).
     assert resp.status_code == 201, resp.text
     assert resp.json()["status"] == "failed"
+
+
+def test_diagnosis_rate_limit_returns_429_after_limit_exceeded(
+    client, register_and_login, monkeypatch
+):
+    monkeypatch.setattr(diagnosis_service.anthropic, "Anthropic", _FakeAnthropicClient)
+    # Testin hızlı ve deterministik olması için üretimdeki (saatte 10)
+    # limiti geçici olarak düşür; her testte fresh bir kullanıcı olduğu için
+    # global sayaç state'i başka testleri etkilemez.
+    monkeypatch.setattr(diagnosis_rate_limiter, "max_requests", 2)
+
+    headers = register_and_login()
+    vehicle_id = _create_vehicle(client, headers)
+
+    for _ in range(2):
+        resp = client.post(
+            "/api/v1/diagnosis",
+            json={"vehicle_id": vehicle_id, "user_description": "Soğukken motor sarsıyor"},
+            headers=headers,
+        )
+        assert resp.status_code == 201, resp.text
+
+    resp = client.post(
+        "/api/v1/diagnosis",
+        json={"vehicle_id": vehicle_id, "user_description": "Soğukken motor sarsıyor"},
+        headers=headers,
+    )
+    assert resp.status_code == 429, resp.text
+    assert "Retry-After" in resp.headers
 
 
 def test_diagnosis_for_other_users_vehicle_is_not_found(client, register_and_login, monkeypatch):

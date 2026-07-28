@@ -1,9 +1,10 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user
+from app.core.rate_limit import enforce_diagnosis_rate_limit
 from app.db.session import get_db
 from app.models.user import User
 from app.models.valuation import DiagnosisRequest
@@ -18,7 +19,9 @@ router = APIRouter(prefix="/diagnosis", tags=["diagnosis"])
 def create_diagnosis(
     payload: DiagnosisCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    # LLM çağıran, maliyetli bir işlem olduğu için normal get_current_user
+    # yerine rate-limit uygulayan sürümü kullanılır (bkz. app/core/rate_limit.py).
+    current_user: User = Depends(enforce_diagnosis_rate_limit),
 ) -> DiagnosisRead:
     vehicle = db.get(Vehicle, payload.vehicle_id)
     if vehicle is None:
@@ -58,8 +61,12 @@ def list_diagnoses(
     if vehicle is None or vehicle.owner_id != current_user.id:
         raise HTTPException(status_code=404, detail="Araç bulunamadı")
 
+    # joinedload olmadan, DiagnosisRead her kayit icin matched_chronic_issue'yu
+    # ayri bir sorguyla cekerdi (N+1): 20 teshisli bir arac 21 sorgu demekti.
+    # Tek LEFT JOIN ile hepsi bir sorguda gelir.
     return list(
         db.query(DiagnosisRequest)
+        .options(joinedload(DiagnosisRequest.matched_chronic_issue))
         .filter(DiagnosisRequest.vehicle_id == vehicle_id)
         .order_by(DiagnosisRequest.created_at.desc())
         .all()

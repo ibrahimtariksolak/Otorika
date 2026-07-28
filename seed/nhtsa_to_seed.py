@@ -1,0 +1,402 @@
+"""
+Aşama 2 -- Gruplanmış NHTSA şikayetlerini kronik arıza kaydına çevirir.
+
+Girdi : seed/nhtsa_grouped.json  (nhtsa_ingest.py çıktısı, İngilizce ham metin)
+Çıktı : seed/chronic_issues_nhtsa.json  (load_seed.py'nin okuduğu formatta)
+
+İki mod vardır:
+
+  --mode template (VARSAYILAN, ÜCRETSİZ)
+      Hiçbir API çağrısı yapmaz, hiçbir kredi/ücret harcamaz. Başlık ve olası
+      neden, seed/nhtsa_config.py'deki bileşen sözlüğünden şablonla üretilir;
+      belirti (symptom) şikayet sayısı ve güvenlik bayraklarından (kaza/yangın/
+      yaralanma) deterministik olarak yazılır. Maliyet tahmini alanları boş
+      bırakılır (uydurma sayı vermemek için) -- bunları elle doldurmak isteyen
+      chronic_issues_seed.json'a elle ekleyebilir.
+
+  --mode llm (OPSİYONEL, ÜCRETLİ)
+      Claude'a tool-calling ile her grup için ayrı bir istek atar; daha akıcı
+      Türkçe metin ve gerçek maliyet tahmini üretir ama Anthropic API kredisi
+      harcar. ANTHROPIC_API_KEY gerektirir. Yalnızca bunu bilerek istediğinizde
+      kullanın: `python -m seed.nhtsa_to_seed --mode llm --limit 25` gibi
+      küçük bir grupla önce maliyeti/kaliteyi görün.
+
+Her iki modda da:
+  * confidence şikayet sayısından deterministik hesaplanır, LLM'e bırakılmaz.
+  * verification_count = gerçek şikayet sayısı.
+  * source_note kaydın NHTSA kökenli olduğunu ve kaç şikayete dayandığını yazar.
+  * Her kayıt üretildiği anda diske yazılır; script durdurulup yeniden
+    çalıştırıldığında üretilmiş grupları atlar (resume) -- llm modunda bu
+    aynı zamanda tekrar tekrar kredi harcanmasını da engeller.
+
+Kullanım:
+    python -m seed.nhtsa_to_seed                     # ücretsiz, tüm gruplar
+    python -m seed.nhtsa_to_seed --min-complaints 5   # yalnızca daha güvenilir gruplar
+    python -m seed.nhtsa_to_seed --mode llm --limit 25
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from seed.nhtsa_config import cause_for_component, translate_component
+
+INPUT_FILE = Path(__file__).parent / "nhtsa_grouped.json"
+OUTPUT_FILE = Path(__file__).parent / "chronic_issues_nhtsa.json"
+
+ISSUE_TOOL = {
+    "name": "submit_chronic_issue",
+    "description": "Verilen şikayet yığınını tek bir Türkçe kronik arıza kaydına dönüştürür.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "is_coherent_issue": {
+                "type": "boolean",
+                "description": (
+                    "Şikayetler tek ve tutarlı bir kronik arızaya mı işaret ediyor? "
+                    "Birbiriyle alakasız, tekil kullanıcı hataları ya da sürüş "
+                    "tercihine dair yakınmalar ise false."
+                ),
+            },
+            "title": {
+                "type": "string",
+                "description": "Kısa Türkçe arıza başlığı, en fazla 90 karakter. Ör. 'Şanzıman kontrol ünitesi yazılım sorunları'.",
+            },
+            "symptom": {
+                "type": "string",
+                "description": "Sürücünün fark ettiği belirtiler, 1-3 cümle, Türkçe.",
+            },
+            "probable_cause": {
+                "type": "string",
+                "description": "Teknik olası neden, 1-3 cümle, Türkçe. Sadece şikayetlerden çıkarılabilenler.",
+            },
+            "estimated_cost_min_try": {
+                "type": "number",
+                "description": "Türkiye'de yetkili olmayan bir serviste onarımın alt sınırı (TL).",
+            },
+            "estimated_cost_max_try": {
+                "type": "number",
+                "description": "Yetkili serviste onarımın üst sınırı (TL).",
+            },
+        },
+        "required": [
+            "is_coherent_issue",
+            "title",
+            "symptom",
+            "probable_cause",
+            "estimated_cost_min_try",
+            "estimated_cost_max_try",
+        ],
+    },
+}
+
+SYSTEM_PROMPT = """Sen bir otomotiv teknik editörüsün. Sana ABD NHTSA veritabanından
+alınmış, aynı araç ve aynı bileşen için girilmiş İngilizce kullanıcı şikayetleri
+verilecek. Görevin bunları tek bir Türkçe kronik arıza kaydına indirgemek.
+
+Kesin kurallar:
+- SADECE sana verilen şikayetlerde geçen bilgilere dayan. Şikayetlerde olmayan
+  bir parça adı, arıza kodu ya da teknik ayrıntı UYDURMA.
+- Şikayetler birbiriyle alakasızsa, tekil kullanıcı hatasıysa ya da bir arıza
+  değil kişisel tercih/şikayetse is_coherent_issue=false döndür ve diğer
+  alanları kısa tut.
+- Çıktının tamamı Türkçe olmalı; İngilizce teknik terimleri Türkçe karşılığıyla
+  ver (parantez içinde orijinali bırakabilirsin).
+- Maliyet tahminini Türkiye piyasa koşullarına ve 2026 fiyat seviyesine göre TL
+  cinsinden ver. Emin değilsen geniş bir aralık ver.
+- Abartma. "Tüm araçlarda görülür" gibi genellemeler yapma; şikayet sayısı
+  sınırlıdır ve bu ABD pazarı verisidir.
+- Yalnızca submit_chronic_issue aracını kullanarak yanıt ver."""
+
+
+def _confidence_for(count: int) -> str:
+    """Güven seviyesi LLM'e bırakılmaz; şikayet sayısından deterministik türetilir."""
+    if count >= 15:
+        return "high"
+    if count >= 6:
+        return "medium"
+    return "low"
+
+
+def _group_key(group: dict) -> str:
+    return "|".join(
+        [
+            group["brand"],
+            group["model"],
+            group.get("engine_code") or "-",
+            group["component"],
+        ]
+    )
+
+
+def _source_note(group: dict) -> str:
+    return (
+        f"NHTSA (ABD) şikayet veritabanı: {group['complaint_count']} şikayet, "
+        f"bileşen '{group['component']}'. ABD pazarı verisidir; "
+        f"Türkiye'deki donanım ve kullanım koşullarıyla birebir örtüşmeyebilir."
+    )
+
+
+def _base_record(group: dict) -> dict[str, Any]:
+    return {
+        "_source_key": _group_key(group),
+        "brand": group["brand"],
+        "model": group["model"],
+        "engine_code": group.get("engine_code"),
+        "year_from": group["year_from"],
+        "year_to": group["year_to"],
+        "source_type": "nhtsa",
+        "source_note": _source_note(group),
+        "confidence": _confidence_for(group["complaint_count"]),
+        "verification_count": group["complaint_count"],
+    }
+
+
+# ---------------------------------------------------------------------------
+# Şablon modu -- API çağrısı yok, ücretsiz.
+# ---------------------------------------------------------------------------
+
+
+def build_template_record(group: dict) -> dict[str, Any]:
+    """
+    Hiçbir dış servise istek atmadan, tamamen yerel/deterministik olarak bir
+    kronik arıza kaydı üretir. Kalite LLM moduna göre daha sadedir (genel
+    bileşen açıklaması + sayısal özet) ama %100 ücretsizdir ve halüsinasyon
+    riski sıfırdır -- her cümle doğrudan sayısal veriden türetilir.
+    """
+    component_tr = translate_component(group["component"])
+    count = group["complaint_count"]
+
+    title = f"{component_tr} ile ilgili tekrarlayan arıza bildirimi"
+
+    year_range = f"{group['year_from']}-{group['year_to']}"
+    symptom = (
+        f"{group['brand']} {group['model']} ({year_range} model yılları) için "
+        f"NHTSA'ya {component_tr.lower()} kategorisinde {count} kullanıcı şikayeti "
+        f"girilmiştir. Şikayetlerin ayrıntılı metinleri seed/nhtsa_grouped.json "
+        f"dosyasında incelenebilir."
+    )
+    flags = []
+    if group.get("crash_count"):
+        flags.append(f"{group['crash_count']} kaza")
+    if group.get("fire_count"):
+        flags.append(f"{group['fire_count']} yangın")
+    if group.get("injury_count"):
+        flags.append(f"{group['injury_count']} yaralanma")
+    if flags:
+        symptom += " Bildirimler arasında " + ", ".join(flags) + " vakası da bulunuyor."
+
+    probable_cause = cause_for_component(group["component"]) + (
+        " (Bu, bileşen kategorisine dair genel bir açıklamadır; bu araca özgü "
+        "kesin arıza nedeni değildir.)"
+    )
+
+    record = _base_record(group)
+    record.update(
+        {
+            "title": title[:255],
+            "symptom": symptom,
+            "probable_cause": probable_cause,
+            # Şablon modunda maliyet UYDURULMAZ -- bilinmiyorsa boş bırakılır.
+            "estimated_cost_min_try": None,
+            "estimated_cost_max_try": None,
+        }
+    )
+    return record
+
+
+def convert_template(groups: list[dict], limit: int | None) -> None:
+    records, done_keys = _load_existing()
+    pending = [g for g in groups if _group_key(g) not in done_keys]
+    if limit is not None:
+        pending = pending[:limit]
+
+    for group in pending:
+        records.append(build_template_record(group))
+
+    OUTPUT_FILE.write_text(json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8")
+    usable = [r for r in records if not r.get("_skipped")]
+    print(
+        f"[template] {len(pending)} yeni kayıt üretildi (API çağrısı yapılmadı, "
+        f"ücret harcanmadı). Toplam {len(usable)} kullanılabilir kayıt -> {OUTPUT_FILE}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# LLM modu -- opsiyonel, Anthropic API kredisi harcar.
+# ---------------------------------------------------------------------------
+
+
+def _build_user_message(group: dict) -> str:
+    engine = group.get("engine_code") or "motor/donanım belirtilmemiş"
+    header = (
+        f"Araç: {group['brand']} {group['model']} ({engine}), "
+        f"model yılları {group['year_from']}-{group['year_to']}.\n"
+        f"Bileşen: {group['component']} ({translate_component(group['component'])}).\n"
+        f"Toplam şikayet sayısı: {group['complaint_count']}"
+    )
+    flags = []
+    if group.get("crash_count"):
+        flags.append(f"{group['crash_count']} kaza bildirimi")
+    if group.get("fire_count"):
+        flags.append(f"{group['fire_count']} yangın bildirimi")
+    if group.get("injury_count"):
+        flags.append(f"{group['injury_count']} yaralanma bildirimi")
+    if flags:
+        header += "\nGüvenlik işaretleri: " + ", ".join(flags)
+
+    body = "\n\n".join(
+        f"--- Şikayet {i + 1} ---\n{text}"
+        for i, text in enumerate(group.get("sample_complaints", []))
+    )
+    return f"{header}\n\nŞikayetler:\n\n{body}"
+
+
+def convert_llm(groups: list[dict], limit: int | None) -> None:
+    import anthropic
+
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    if not settings.anthropic_api_key:
+        print(
+            "HATA: ANTHROPIC_API_KEY tanımlı değil. .env dosyanıza ekleyin "
+            "(ya da --mode template kullanın -- ücretsizdir).",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+
+    records, done_keys = _load_existing()
+    if done_keys:
+        print(f"{len(done_keys)} kayıt zaten üretilmiş, atlanıyor.")
+
+    client_kwargs: dict[str, Any] = {"api_key": settings.anthropic_api_key, "timeout": 90.0}
+    if settings.anthropic_base_url:
+        client_kwargs["base_url"] = settings.anthropic_base_url
+    client = anthropic.Anthropic(**client_kwargs)
+
+    pending = [g for g in groups if _group_key(g) not in done_keys]
+    if limit is not None:
+        pending = pending[:limit]
+
+    skipped_incoherent = 0
+    for index, group in enumerate(pending, start=1):
+        key = _group_key(group)
+        label = f"{group['brand']} {group['model']} / {group['component']}"
+        print(f"[{index}/{len(pending)}] {label} ({group['complaint_count']} şikayet)")
+
+        try:
+            response = client.messages.create(
+                model=settings.anthropic_model,
+                max_tokens=1500,
+                system=SYSTEM_PROMPT,
+                tools=[ISSUE_TOOL],
+                tool_choice={"type": "tool", "name": "submit_chronic_issue"},
+                messages=[{"role": "user", "content": _build_user_message(group)}],
+            )
+        except anthropic.APIStatusError as exc:
+            if exc.status_code == 429:
+                print("    ! rate limit, 30 sn bekleniyor")
+                time.sleep(30)
+                continue
+            print(f"    ! API hatası {exc.status_code}, atlanıyor", file=sys.stderr)
+            continue
+        except (anthropic.APIConnectionError, anthropic.APITimeoutError) as exc:
+            print(f"    ! bağlantı hatası ({exc}), atlanıyor", file=sys.stderr)
+            continue
+
+        block = next((b for b in response.content if b.type == "tool_use"), None)
+        if block is None:
+            print("    ! yapılandırılmış çıktı gelmedi, atlanıyor", file=sys.stderr)
+            continue
+
+        result = block.input
+        if not result.get("is_coherent_issue"):
+            skipped_incoherent += 1
+            print("    - tutarlı bir kronik arıza değil, elendi")
+            records.append({"_source_key": key, "_skipped": True})
+            OUTPUT_FILE.write_text(
+                json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            continue
+
+        record = _base_record(group)
+        record.update(
+            {
+                "title": result["title"][:255],
+                "symptom": result["symptom"],
+                "probable_cause": result["probable_cause"],
+                "estimated_cost_min_try": result.get("estimated_cost_min_try"),
+                "estimated_cost_max_try": result.get("estimated_cost_max_try"),
+            }
+        )
+        records.append(record)
+
+        # Her kayıttan sonra yaz -- script yarıda kesilirse ilerleme kaybolmasın
+        # (ve zaten harcanan kredi boşa gitmesin).
+        OUTPUT_FILE.write_text(
+            json.dumps(records, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+
+    usable = [r for r in records if not r.get("_skipped")]
+    print(
+        f"\n[llm] Bitti. Toplam {len(usable)} kullanılabilir kayıt "
+        f"({skipped_incoherent} grup bu turda elendi) -> {OUTPUT_FILE}"
+    )
+
+
+def _load_existing() -> tuple[list[dict], set[str]]:
+    if not OUTPUT_FILE.exists():
+        return [], set()
+    try:
+        records = json.loads(OUTPUT_FILE.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return [], set()
+    return records, {r["_source_key"] for r in records if "_source_key" in r}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="NHTSA gruplarını kronik arıza kaydına çevirir.")
+    parser.add_argument("--input", default=str(INPUT_FILE))
+    parser.add_argument("--limit", type=int, default=None, help="yalnızca ilk N grubu işle")
+    parser.add_argument(
+        "--min-complaints",
+        type=int,
+        default=0,
+        help="bu sayının altında şikayeti olan grupları hiç işleme",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["template", "llm"],
+        default="template",
+        help=(
+            "template (varsayılan): ücretsiz, API çağrısı yok. "
+            "llm: Claude ile daha akıcı metin/maliyet tahmini, kredi harcar."
+        ),
+    )
+    args = parser.parse_args()
+
+    input_path = Path(args.input)
+    if not input_path.exists():
+        print(
+            f"HATA: {input_path} yok. Önce `python -m seed.nhtsa_ingest` çalıştırın.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+
+    groups = json.loads(input_path.read_text(encoding="utf-8"))
+    if args.min_complaints:
+        groups = [g for g in groups if g["complaint_count"] >= args.min_complaints]
+
+    if args.mode == "llm":
+        convert_llm(groups, args.limit)
+    else:
+        convert_template(groups, args.limit)
+
+
+if __name__ == "__main__":
+    main()
