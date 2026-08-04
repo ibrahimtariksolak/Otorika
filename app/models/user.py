@@ -33,3 +33,6 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     # sınıf app/models/__init__.py merkezi olarak import edildiğinde SQLAlchemy
     # mapper registry'si üzerinden çözümlenir.
     vehicles: Mapped[list["Vehicle"]] = relationship(back_populates="owner")
+    report_queries: Mapped[list["ReportQuery"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )

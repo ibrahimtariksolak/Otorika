@@ -27,14 +27,18 @@ class AutocompleteField extends StatelessWidget {
     final colors = context.appColors;
     return RawAutocomplete<String>(
       initialValue: TextEditingValue(text: initialValue),
+      // Liste KIRPILMAZ: kullanici aradigi markayi/motoru gorebilmeli.
+      // Eskiden ilk 8 kayitla sinirliydi ve "Volkswagen" gibi alfabenin
+      // sonundaki markalar hic gorunmuyordu. Uzun listeyi asagidaki
+      // ConstrainedBox + kaydirma cozer.
       optionsBuilder: (TextEditingValue value) {
-        if (value.text.trim().isEmpty) return suggestions.take(8);
+        if (value.text.trim().isEmpty) return suggestions;
         final query = value.text.toLowerCase();
         final starts = suggestions.where((s) => s.toLowerCase().startsWith(query));
         final contains = suggestions.where(
           (s) => !s.toLowerCase().startsWith(query) && s.toLowerCase().contains(query),
         );
-        return [...starts, ...contains].take(8);
+        return [...starts, ...contains];
       },
       onSelected: onChanged,
       fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
@@ -76,7 +80,7 @@ class AutocompleteField extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             color: Theme.of(context).colorScheme.surface,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 220),
+              constraints: const BoxConstraints(maxHeight: 280),
               child: ListView.separated(
                 shrinkWrap: true,
                 padding: const EdgeInsets.symmetric(vertical: 4),

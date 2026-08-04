@@ -9,6 +9,7 @@ import '../../core/providers/api_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/autocomplete_field.dart';
+import '../../shared/widgets/confirmation_bar.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/error_banner.dart';
 
@@ -139,11 +140,16 @@ class _ChronicIssuesScreenState extends ConsumerState<ChronicIssuesScreen> {
               ),
               const SizedBox(height: 12),
               AutocompleteField(
-                label: 'Motor kodu (opsiyonel)',
+                label: 'Motor / donanım',
+                required: true,
                 suggestions: engineCodes[_filterBrand] ?? allEngineCodes,
                 initialValue: _filterEngine,
                 onChanged: (v) => setState(() => _filterEngine = v),
               ),
+              if (_filterEngine.trim().isEmpty) ...[
+                const SizedBox(height: 8),
+                const _EngineHint(),
+              ],
               const SizedBox(height: 16),
               AppButton(
                 label: 'Ara',
@@ -228,6 +234,42 @@ class _ChronicIssuesScreenState extends ConsumerState<ChronicIssuesScreen> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Motor kodu bos birakildiginda gosterilen bilgilendirme.
+///
+/// Engelleyici degil: kullanici motor kodunu bilmiyor olabilir ve onu
+/// akistan atmak dogru degil. Ama ayni modelin farkli motor versiyonlari
+/// tamamen farkli kronik ariza yasadigi icin, girmenin faydasi acikca
+/// soylenmeli -- sonuc kalitesini en cok etkileyen tek alan bu.
+class _EngineHint extends StatelessWidget {
+  const _EngineHint();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: colors.accent.withOpacity(0.10),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded, size: 16, color: colors.accent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Motor/donanım seçersen sonuçlar belirgin isabetli olur — aynı modelin '
+              '1.6 dizeli ile 2.0 benzinlisi farklı arızalar yaşar.',
+              style: TextStyle(fontSize: 12, color: colors.foregroundMuted, height: 1.4),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -415,6 +457,11 @@ class _IssueCard extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
+              // Topluluk katmaninin giris noktasi: tek dokunusla oy.
+              ConfirmationBar(
+                issueId: issue.id,
+                sourceVerificationCount: issue.verificationCount,
+              ),
             ],
           ),
         ),

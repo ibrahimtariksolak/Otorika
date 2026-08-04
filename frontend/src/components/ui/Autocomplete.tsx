@@ -22,18 +22,22 @@ export function Autocomplete({
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
+  // Liste KIRPILMAZ: kullanıcı aradığı markayı/motoru görebilmeli.
+  // Eskiden ilk 8 kayıtla sınırlıydı ve "Volkswagen" gibi alfabenin
+  // sonundaki markalar hiç görünmüyordu. Uzun listeyi aşağıdaki
+  // max-height + kaydırma çözer.
   const filtered = useMemo(() => {
     const q = value.trim().toLocaleLowerCase("tr");
-    if (!q) return suggestions.slice(0, 8);
+    if (!q) return suggestions;
     return suggestions
       .filter((s) => s.toLocaleLowerCase("tr").includes(q))
       .sort((a, b) => {
         const aStarts = a.toLocaleLowerCase("tr").startsWith(q) ? 0 : 1;
         const bStarts = b.toLocaleLowerCase("tr").startsWith(q) ? 0 : 1;
         return aStarts - bStarts;
-      })
-      .slice(0, 8);
+      });
   }, [value, suggestions]);
 
   useEffect(() => {
@@ -45,6 +49,14 @@ export function Autocomplete({
     document.addEventListener("mousedown", onClickOutside);
     return () => document.removeEventListener("mousedown", onClickOutside);
   }, []);
+
+  // Liste artık kırpılmadığı için klavyeyle aşağı inerken seçili öğe
+  // görünür alanın dışına çıkabiliyor; onu görünüre kaydırıyoruz.
+  useEffect(() => {
+    if (!open) return;
+    const item = listRef.current?.children[highlight] as HTMLElement | undefined;
+    item?.scrollIntoView({ block: "nearest" });
+  }, [highlight, open]);
 
   function select(v: string) {
     onChange(v);
@@ -85,7 +97,10 @@ export function Autocomplete({
         autoComplete="off"
       />
       {open && filtered.length > 0 && (
-        <ul className="absolute top-full mt-1 w-full z-50 rounded-lg border border-border bg-surface shadow-lg overflow-hidden py-1 max-h-56 overflow-y-auto">
+        <ul
+          ref={listRef}
+          className="absolute top-full mt-1 w-full z-50 rounded-lg border border-border bg-surface shadow-lg py-1 max-h-72 overflow-y-auto"
+        >
           {filtered.map((item, i) => (
             <li key={item}>
               <button

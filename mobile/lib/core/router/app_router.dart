@@ -7,7 +7,10 @@ import '../../features/auth/register_screen.dart';
 import '../../features/chronic_issues/chronic_issues_screen.dart';
 import '../../features/diagnosis/diagnosis_form_screen.dart';
 import '../../features/diagnosis/diagnosis_result_screen.dart';
+import '../../features/dtc/dtc_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/maintenance/maintenance_screen.dart';
+import '../../features/report/vehicle_report_screen.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/vehicles/vehicle_detail_screen.dart';
 import '../../features/vehicles/vehicle_form_screen.dart';
@@ -62,8 +65,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/chronic-issues',
         builder: (context, state) => const ChronicIssuesScreen(),
       ),
+      // Satin alma oncesi rapor da kronik ariza aramasi gibi herkese acik --
+      // hesap gerektirmez (bkz. yukaridaki isProtected kontrolu yalnizca
+      // /vehicles altini kapsar).
+      GoRoute(
+        path: '/vehicle-report',
+        builder: (context, state) => const VehicleReportScreen(),
+      ),
+      GoRoute(path: '/dtc', builder: (context, state) => const DtcScreen()),
       GoRoute(path: '/vehicles', builder: (context, state) => const VehiclesListScreen()),
       GoRoute(path: '/vehicles/new', builder: (context, state) => const VehicleFormScreen()),
+      GoRoute(
+        path: '/vehicles/:id/maintenance',
+        builder: (context, state) =>
+            MaintenanceScreen(vehicleId: state.pathParameters['id']!),
+      ),
       GoRoute(
         path: '/vehicles/:id/diagnosis/new',
         builder: (context, state) =>

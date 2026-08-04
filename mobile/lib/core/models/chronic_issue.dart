@@ -13,6 +13,11 @@ class ChronicIssue {
   final String sourceType;
   final String confidence;
 
+  /// Kaydin kac bagimsiz bildirime/sikayete dayandigi. Satin alma oncesi
+  /// raporda gosterilir -- "12 dogrulama" ile "yapay zeka boyle diyor"
+  /// arasindaki guven farki bu alanda.
+  final int verificationCount;
+
   const ChronicIssue({
     required this.id,
     required this.brand,
@@ -27,6 +32,7 @@ class ChronicIssue {
     required this.estimatedCostMaxTry,
     required this.sourceType,
     required this.confidence,
+    this.verificationCount = 0,
   });
 
   factory ChronicIssue.fromJson(Map<String, dynamic> json) {
@@ -44,6 +50,7 @@ class ChronicIssue {
       estimatedCostMaxTry: (json['estimated_cost_max_try'] as num?)?.toDouble(),
       sourceType: json['source_type'] as String,
       confidence: json['confidence'] as String,
+      verificationCount: (json['verification_count'] as int?) ?? 0,
     );
   }
 }

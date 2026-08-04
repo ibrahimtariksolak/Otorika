@@ -31,3 +31,6 @@ class Vehicle(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     diagnosis_requests: Mapped[list["DiagnosisRequest"]] = relationship(
         back_populates="vehicle", cascade="all, delete-orphan"
     )
+    maintenance_records: Mapped[list["MaintenanceRecord"]] = relationship(
+        back_populates="vehicle", cascade="all, delete-orphan"
+    )

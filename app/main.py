@@ -13,12 +13,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1 import (
+    admin,
     auth,
     chronic_issues,
     diagnosis,
+    dtc,
     health_passport,
+    issue_confirmations,
     issue_reports,
+    maintenance,
     valuation,
+    vehicle_report,
     vehicles,
 )
 from app.core.config import get_settings
@@ -48,6 +53,11 @@ app.include_router(vehicles.router, prefix=settings.api_v1_prefix)
 app.include_router(diagnosis.router, prefix=settings.api_v1_prefix)
 app.include_router(chronic_issues.router, prefix=settings.api_v1_prefix)
 app.include_router(issue_reports.router, prefix=settings.api_v1_prefix)
+app.include_router(issue_confirmations.router, prefix=settings.api_v1_prefix)
+app.include_router(dtc.router, prefix=settings.api_v1_prefix)
+app.include_router(admin.router, prefix=settings.api_v1_prefix)
+app.include_router(vehicle_report.router, prefix=settings.api_v1_prefix)
+app.include_router(maintenance.router, prefix=settings.api_v1_prefix)
 app.include_router(valuation.router, prefix=settings.api_v1_prefix)
 app.include_router(health_passport.router, prefix=settings.api_v1_prefix)
 

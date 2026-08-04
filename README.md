@@ -134,6 +134,213 @@ litellm --config litellm_config.yaml --port 4000
   entegrasyon uçtan uca test edilemedi; ilk denemede küçük ayar sorunları
   çıkabilir.
 
+## Satın alma öncesi rapor
+
+`GET /api/v1/vehicle-report?brand=Peugeot&model=308&engine_code=1.2%20PureTech&year=2018&mileage_km=120000`
+
+İkinci el alacak kullanıcı için tek ekranlık rapor üretir. Hesap gerektirmez.
+Döndürdüğü bölümler:
+
+| Alan | İçerik |
+|---|---|
+| `overall_score` | 0-100 genel risk skoru (yüksek = iyi) |
+| `verdict` | `alinabilir` / `pazarlikla_alinir` / `dikkatli_olun` / `veri_yok` |
+| `category_scores` | Motor, şanzıman, süspansiyon, elektrik, fren, yakıt, gövde kırılımı |
+| `top_risks` | En çok doğrulanmış 5 kayıt |
+| `seller_questions` | Satıcıya sorulacak sorular — kayıtlardan türetilir |
+| `inspection_checklist` | Muayene/test sürüşü kontrol listesi |
+| `data_confidence` | Raporun kaç kayda dayandığının dürüst özeti |
+
+**Bu uç noktada LLM çağrısı yoktur.** Bilinçli bir karar: rapor her açılışta
+yeniden üretiliyor; LLM'e bağlamak her sorguda ücret harcamak, aynı araç için
+farklı cevaplar üretmek ve kaynağı gösterilemeyen iddialar ortaya atmak
+demekti. Bunun yerine rapordaki her cümle mevcut `chronic_issues` kayıtlarından
+türetiliyor — yani her ifadenin arkasında `verification_count` ve `source_note`
+ile izlenebilir bir kayıt var. Bu aynı zamanda raporun **test edilebilir**
+olmasını sağlıyor (bkz. `tests/test_vehicle_report.py::test_report_is_deterministic`).
+
+Skorlama üç çarpana dayanır: kaydın güven seviyesi, aracın kilometresi
+(150.000 ve 250.000 km eşikleri) ve yaşı (8 ve 15 yıl eşikleri). Kaydı olmayan
+kategoriler de 100 puanla listelenir — kullanıcı "elektrik tarafı temiz"
+bilgisini de görmelidir.
+
+### Sorgulama geçmişi
+
+Rapor uç noktası hesap gerektirmez, ancak `Authorization` header'ı
+gönderilirse sorgu kullanıcının geçmişine kaydedilir
+(`GET/DELETE /api/v1/report-queries`). Geçersiz/bayat token 401 ile
+reddedilmez, yok sayılır — kullanıcının token'ı eskidi diye herkese açık
+bir sayfanın kırılması doğru olmaz (bkz. `get_current_user_optional`).
+
+Raporun **kendisi saklanmaz**, yalnızca girdi ve özet sonuç. Rapor
+deterministik üretildiği için aynı girdiyle her zaman yeniden hesaplanabilir;
+böylece veritabanı büyüdükçe eski sorgu da güncel veriyle iyileşir. Kullanıcı
+başına son 50 sorgu tutulur.
+
+### Arıza kategorilendirmesi
+
+Kategorilendirme (`app/services/issue_category.py`) da deterministiktir:
+NHTSA kayıtlarında kaynağın kendi bileşen sınıflandırması, diğerlerinde
+ağırlıklı Türkçe anahtar kelime puanlaması kullanılır. Ağırlıklandırma
+(başlık 3, belirti 2, neden 1) ölçülmüş bir hatayı düzeltmek için eklendi:
+basit "ilk eşleşen kazanır" yaklaşımında "Triger kayışı erken aşınma" kaydı,
+açıklamasında "turbo" geçtiği için yakıt sistemine düşüyordu.
+
+## Arıza kodu (OBD/DTC) sözlüğü
+
+`GET /api/v1/dtc/{code}?brand=Peugeot&model=308`
+
+Hesap gerektirmez, LLM çağrısı yoktur. Kod yapısı SAE J2012 ile
+standartlaştırılmış olduğundan çözümleme tamamen deterministiktir — kodun
+kendisi anlamını taşır:
+
+```
+P 0 3 01
+│ │ │ └── belirli arıza (silindir 1 tekleme)
+│ │ └──── alt sistem (ateşleme sistemi)
+│ └────── 0/2 = jenerik, 1/3 = üreticiye özel
+└──────── sistem ailesi: P powertrain, B body, C chassis, U network
+```
+
+Bu sayede **sözlükte olmayan bir kod için bile** yapısal bir açıklama
+üretilir ("üreticiye özel şanzıman kodu") — "bilmiyorum" demek yerine
+gerçekten yardımcı olan bir cevap. Yanıttaki `is_known` alanı, açıklamanın
+sözlükten mi yoksa yapısal çıkarımdan mı geldiğini söyler; arayüz bunu
+göstererek tahmini kesin bilgi gibi sunmaz.
+
+Önemli ayrıntı: **P ailesinin tamamı "motor" değildir.** P07xx şanzıman,
+P01xx yakıt sistemi kodudur; kategori eşlemesi alt sisteme göre yapılır, bu
+da rapordaki kategori skorunu doğru besler.
+
+`brand` verilirse kodun anlamı semantik arama sorgusuna çevrilir ve o araçta
+eşleşen kronik arıza kayıtları da döner — yani `P0299` girdisi doğrudan
+"bu araçta bununla ilgili bilinen bir sorun var mı" sorusunun cevabına bağlanır.
+
+## "Ben de yaşadım" onay akışı
+
+```
+GET    /api/v1/chronic-issues/{id}/confirmations   oy özeti (hesapsız)
+PUT    /api/v1/chronic-issues/{id}/confirmations   oy ver / güncelle
+DELETE /api/v1/chronic-issues/{id}/confirmations   oyu geri çek
+```
+
+Topluluk katmanının soğuk başlangıç problemini kırmak için: boş bir forma
+arıza metni yazmak yüksek sürtünmeli bir istektir, mevcut bir kayda tek
+dokunuşla oy vermek düşük. Bu yüzden topluluk katmanının ilk adımı serbest
+metin bildirimi (`/issue-reports`) değil, bu akıştır.
+
+Üç tasarım kararı:
+
+- **Kullanıcı başına tek oy**, veritabanı seviyesinde `UniqueConstraint` ile.
+  Uygulama katmanındaki kontrol yeterli değil — eş zamanlı iki istek aynı
+  kullanıcıdan iki oy yazabilirdi.
+- **Oylar `verification_count`'a doğrudan yazılmaz.** O alan NHTSA'dan gelen
+  şikayet sayısını taşıyor (kaynak veri); kullanıcı oyları ayrı bir sinyal.
+  İkisini aynı sayaca karıştırmak "bu sayı nereden geliyor" sorusunu
+  cevaplanamaz hale getirirdi. Arayüzde de ayrı gösterilirler.
+- **Olumsuz oy da saklanır.** Yalnızca olumlu oy toplamak, bir kaydın aslında
+  yaygın *olmadığı* bilgisini kaybetmek demekti — bu bilgi alıcı için en az
+  diğeri kadar değerli.
+
+`PUT` kullanılmasının sebebi işlemin idempotent olması: aynı çağrının iki kez
+yapılması iki oy üretmez, aynı sonucu verir.
+
+## Yönetici paneli ve moderasyon
+
+```
+GET  /api/v1/admin/issue-reports?status=pending   moderasyon kuyruğu
+POST /api/v1/admin/issue-reports/{id}/approve     onayla + kronik arıza kaydına çevir
+POST /api/v1/admin/issue-reports/{id}/reject      gerekçeyle reddet
+GET  /api/v1/admin/stats                          genel sayaçlar
+GET  /api/v1/admin/stats/top-vehicles             en çok sorgulanan araçlar
+```
+
+### Arayüz: ayrı bir alan
+
+Yönetici paneli kullanıcı arayüzünün bir sekmesi değil, kendi düzeni olan
+ayrı bir alandır:
+
+```
+/admin              genel bakış (istatistikler, veri boşlukları)
+/admin/moderation   bildirim kuyruğu
+```
+
+- **Kendi navigasyonu var** (`AdminNav`). Kullanıcı menüsü (`Navbar` /
+  `DashboardNav`) yönetici sayfalarında hiç render edilmez.
+- **Görsel olarak ayrışır**: üstte marka renginde şerit ve "YÖNETİCİ"
+  etiketi. Hangi alanda olduğunu her an belli eder — yanlışlıkla üretim
+  verisi üzerinde işlem yapmayı zorlaştıran basit ama etkili bir işaret.
+- **Yetki kontrolü layout seviyesinde** (`app/admin/layout.tsx`). Yeni bir
+  admin sayfası eklendiğinde korumayı eklemeyi unutmak mümkün değil.
+- **Giriş her sayfadan erişilebilir**: admin rolündeki kullanıcı, hem genel
+  menüde hem panel menüsünde "Yönetici" bağlantısını görür. Yalnızca
+  "Araçlarım" altından ulaşılması, yönetim işini kullanıcı akışının içine
+  gömüyordu.
+- Sayfalar `robots: noindex` ile işaretlidir.
+
+### İlk yöneticiyi oluşturma
+
+```bash
+python -m scripts.make_admin ornek@eposta.com
+python -m scripts.make_admin --list          # mevcut yöneticiler
+python -m scripts.make_admin ornek@eposta.com --revoke
+```
+
+Rol yükseltme **bilinçli olarak arayüzde yok.** "Kullanıcıyı admin yap"
+düğmesi, bir admin hesabı ele geçirildiğinde saldırganın kalıcılık sağlaması
+için doğrudan bir araç olurdu. İlk yöneticinin sunucuya erişimi olan kişi
+tarafından oluşturulması yerleşik yaklaşımdır.
+
+### Güvenlik sınırı nerede
+
+Yetkilendirmenin tek gerçek sınırı backend'deki `require_admin`
+dependency'sidir. Arayüzdeki `AdminGuard` ve gizlenen menü bağlantısı
+**güvenlik önlemi değildir** — kullanıcı `/admin` adresine elle gidebilir ya
+da API'yi doğrudan çağırabilir. Bu ayrım `tests/test_admin.py` içinde
+sabitlenmiştir: normal kullanıcı her admin uç noktasından **403** alır (401
+değil — kimliği doğrulanmış, sorun yetki; 401 dönseydi istemci kullanıcıyı
+gereksiz yere tekrar girişe yönlendirirdi).
+
+### Onayın anlamı
+
+Onaylama, bildirimi işaretlemekle kalmaz: girilen alanlarla **yeni bir kronik
+arıza kaydı oluşturur** (embedding dahil) ve kayıt anında aramalarda çıkmaya
+başlar. Kullanıcının ham metni olduğu gibi yayınlanmaz; moderatör başlığı,
+belirtiyi ve olası nedeni düzenleyerek gönderir — veritabanının kalite
+iddiasının pratikteki karşılığı bu adımdır.
+
+Oluşan kayıt `source_type="community"` ile işaretlenir ve
+`verification_count=1` ile başlar; sayı "ben de yaşadım" oylarıyla gerçekten
+artar. Aynı bildirim iki kez onaylanamaz (409) — aksi halde iki kronik arıza
+kaydı oluşurdu.
+
+Her karar denetim izi bırakır: `moderated_by_id` ve `moderated_at`. "Bu kayıt
+neden ve kim tarafından onaylandı" sorusunun cevabı olmadan moderasyon hesap
+verebilir değildir. Ret gerekçesi zorunludur.
+
+## Bakım / gider takibi
+
+```
+POST   /api/v1/vehicles/{id}/maintenance          yeni kayıt
+GET    /api/v1/vehicles/{id}/maintenance          kayıtları listele
+GET    /api/v1/vehicles/{id}/maintenance/summary  kayıt sayısı, toplam gider, son bakım
+DELETE /api/v1/vehicles/{id}/maintenance/{rec_id} kaydı sil
+```
+
+Araç günlüğü: yapılan bakımlar, değişen parçalar, km, tarih, tutar. Teşhis
+tek seferlik bir işlemdir, bakım kaydı süreklidir — kullanıcıyı uygulamaya
+geri getiren asıl özellik budur. Ayrıca satarken "tam bakım geçmişi"
+çıktısı üretilebilir.
+
+Tüm uç noktalar araç sahipliğini doğrular; başkasının aracına erişim **404**
+döner (403 değil — 403, o aracın var olduğunu sızdırırdı). Bakım kaydındaki
+kilometre aracın kayıtlı kilometresinden büyükse araç da güncellenir, küçükse
+dokunulmaz (eski tarihli bir kayıt aracın km'sini geri almamalı).
+
+Bakım türleri (`MaintenanceType`) kronik arıza kategorileriyle bilinçli
+olarak örtüşür — ileride "bu araca şanzıman bakımı yapılmış mı" sorusunu
+kronik arıza kaydıyla eşleştirebilmek için.
+
 ## Veritabanını büyütme (veri hattı)
 
 Kronik arıza veritabanı üç kaynaktan beslenir. Üçü de `seed/` altındaki

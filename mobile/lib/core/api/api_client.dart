@@ -5,9 +5,12 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../models/chronic_issue.dart';
 import '../models/diagnosis_result.dart';
+import '../models/dtc.dart';
 import '../models/health_passport.dart';
+import '../models/maintenance.dart';
 import '../models/user.dart';
 import '../models/vehicle.dart';
+import '../models/vehicle_report.dart';
 import 'api_exception.dart';
 
 /// Backend'in /api/v1 sozlesmesiyle birebir ayni uctan (bkz.
@@ -212,6 +215,213 @@ class ApiClient {
       return (res.data as List)
           .map((m) => ChronicIssueMatch.fromJson(m as Map<String, dynamic>))
           .toList();
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  /// Satin alma oncesi rapor. Hesap gerektirmez.
+  ///
+  /// [engineCode] teknik olarak opsiyonel ama gonderilmesi kritik: ayni
+  /// modelin farkli motor versiyonlari tamamen farkli kronik ariza yasar,
+  /// motor kodu olmadan rapor tum versiyonlarin kayitlarini karistirir.
+  ///
+  /// [token] opsiyoneldir: rapor hesapsiz da alinabilir, ama token
+  /// gonderilirse backend sorguyu kullanicinin gecmisine kaydeder.
+  Future<VehicleReport> vehicleReport({
+    required String brand,
+    required String model,
+    String? engineCode,
+    int? year,
+    int? mileageKm,
+    String? token,
+  }) async {
+    try {
+      final res = await _dio.get(
+        '/vehicle-report',
+        queryParameters: {
+          'brand': brand,
+          'model': model,
+          if (engineCode != null && engineCode.isNotEmpty) 'engine_code': engineCode,
+          if (year != null) 'year': year,
+          if (mileageKm != null) 'mileage_km': mileageKm,
+        },
+        options: _authOptions(token),
+      );
+      return VehicleReport.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  // --- Sorgulama gecmisi ---
+
+  Future<List<ReportQuery>> reportQueries(String token) async {
+    try {
+      final res = await _dio.get('/report-queries', options: _authOptions(token));
+      return (res.data as List)
+          .map((q) => ReportQuery.fromJson(q as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<void> deleteReportQuery(String id, String token) async {
+    try {
+      await _dio.delete('/report-queries/$id', options: _authOptions(token));
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<void> clearReportQueries(String token) async {
+    try {
+      await _dio.delete('/report-queries', options: _authOptions(token));
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  // --- Bakim / gider takibi ---
+
+  Future<List<MaintenanceRecord>> maintenanceRecords(String vehicleId, String token) async {
+    try {
+      final res = await _dio.get(
+        '/vehicles/$vehicleId/maintenance',
+        options: _authOptions(token),
+      );
+      return (res.data as List)
+          .map((r) => MaintenanceRecord.fromJson(r as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<MaintenanceSummary> maintenanceSummary(String vehicleId, String token) async {
+    try {
+      final res = await _dio.get(
+        '/vehicles/$vehicleId/maintenance/summary',
+        options: _authOptions(token),
+      );
+      return MaintenanceSummary.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<MaintenanceRecord> createMaintenanceRecord({
+    required String vehicleId,
+    required String type,
+    required String title,
+    required DateTime performedOn,
+    int? mileageKm,
+    double? costTry,
+    String? serviceName,
+    String? notes,
+    required String token,
+  }) async {
+    try {
+      final res = await _dio.post(
+        '/vehicles/$vehicleId/maintenance',
+        data: {
+          'type': type,
+          'title': title,
+          // Backend `date` bekliyor -- saat kismi gonderilirse 422 doner.
+          'performed_on': performedOn.toIso8601String().split('T').first,
+          if (mileageKm != null) 'mileage_km': mileageKm,
+          if (costTry != null) 'cost_try': costTry,
+          if (serviceName != null && serviceName.isNotEmpty) 'service_name': serviceName,
+          if (notes != null && notes.isNotEmpty) 'notes': notes,
+        },
+        options: _authOptions(token),
+      );
+      return MaintenanceRecord.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<void> deleteMaintenanceRecord({
+    required String vehicleId,
+    required String recordId,
+    required String token,
+  }) async {
+    try {
+      await _dio.delete(
+        '/vehicles/$vehicleId/maintenance/$recordId',
+        options: _authOptions(token),
+      );
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  // --- OBD ariza kodu (DTC) ---
+
+  /// Ariza kodunu cozumler. Hesap gerektirmez.
+  ///
+  /// [brand] verilirse kodun anlami semantik arama sorgusuna cevrilir ve
+  /// o araca ait eslesen kronik ariza kayitlari da doner.
+  Future<DtcResult> lookupDtc({
+    required String code,
+    String? brand,
+    String? model,
+    String? engineCode,
+  }) async {
+    try {
+      final res = await _dio.get('/dtc/$code', queryParameters: {
+        if (brand != null && brand.isNotEmpty) 'brand': brand,
+        if (model != null && model.isNotEmpty) 'model': model,
+        if (engineCode != null && engineCode.isNotEmpty) 'engine_code': engineCode,
+      });
+      return DtcResult.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  // --- "Ben de yasadim" onaylari ---
+
+  Future<ConfirmationStats> confirmationStats(String issueId, {String? token}) async {
+    try {
+      final res = await _dio.get(
+        '/chronic-issues/$issueId/confirmations',
+        options: _authOptions(token),
+      );
+      return ConfirmationStats.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<ConfirmationStats> setConfirmation({
+    required String issueId,
+    required String vote,
+    required String token,
+  }) async {
+    try {
+      final res = await _dio.put(
+        '/chronic-issues/$issueId/confirmations',
+        data: {'vote': vote},
+        options: _authOptions(token),
+      );
+      return ConfirmationStats.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  Future<void> removeConfirmation({
+    required String issueId,
+    required String token,
+  }) async {
+    try {
+      await _dio.delete(
+        '/chronic-issues/$issueId/confirmations',
+        options: _authOptions(token),
+      );
     } on DioException catch (e) {
       throw _mapError(e);
     }

@@ -8,8 +8,9 @@ import { Autocomplete } from "@/components/ui/Autocomplete";
 import { ALL_ENGINE_CODES, ALL_MODELS, CAR_BRANDS, CAR_MODELS, ENGINE_CODES } from "@/lib/car-data";
 import { Button } from "@/components/ui/Button";
 import { FadeIn, Stagger, StaggerItem } from "@/components/motion/FadeIn";
+import { ConfirmationBar } from "@/components/ConfirmationBar";
 import { api, ApiError } from "@/lib/api";
-import type { ChronicIssue } from "@/types";
+import type { ChronicIssue, ChronicIssueMatch } from "@/types";
 
 const confidenceLabel: Record<string, { text: string; className: string }> = {
   low: { text: "Düşük güven", className: "bg-surface-muted text-foreground-muted" },
@@ -55,6 +56,11 @@ function IssueCard({ issue, similarity }: { issue: ChronicIssue; similarity?: nu
           {issue.estimated_cost_max_try?.toLocaleString("tr-TR")} TL
         </p>
       )}
+      {/* Topluluk katmanının giriş noktası: tek tıkla oy. */}
+      <ConfirmationBar
+        issueId={issue.id}
+        sourceVerificationCount={issue.verification_count}
+      />
     </div>
   );
 }
@@ -71,9 +77,7 @@ export default function ChronicIssuesPage() {
   });
 
   const [results, setResults] = useState<ChronicIssue[] | null>(null);
-  const [similarResults, setSimilarResults] = useState<
-    { issue: ChronicIssue; similarity: number }[] | null
-  >(null);
+  const [similarResults, setSimilarResults] = useState<ChronicIssueMatch[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -265,7 +269,7 @@ export default function ChronicIssuesPage() {
                 <Stagger className="flex flex-col gap-4">
                   {similarResults.map(({ issue, similarity }) => (
                     <StaggerItem key={issue.id}>
-                      <IssueCard issue={issue} similarity={similarity} />
+                      <IssueCard issue={issue} similarity={similarity ?? undefined} />
                     </StaggerItem>
                   ))}
                 </Stagger>

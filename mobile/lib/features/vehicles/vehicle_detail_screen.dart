@@ -145,6 +145,32 @@ class VehicleDetailScreen extends ConsumerWidget {
                     ),
                   ),
                 ).animate().fadeIn(delay: 80.ms, duration: 250.ms),
+                const SizedBox(height: 12),
+                // Bakim gunlugu: teshis tek seferlik, bakim kaydi sureklidir --
+                // kullaniciyi uygulamaya geri getiren asil giris noktasi bu.
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      context.push('/vehicles/$vehicleId/maintenance');
+                    },
+                    leading: CircleAvatar(
+                      backgroundColor:
+                          Theme.of(context).colorScheme.primary.withOpacity(0.12),
+                      foregroundColor: Theme.of(context).colorScheme.primary,
+                      child: const Icon(Icons.build_outlined, size: 19),
+                    ),
+                    title: const Text(
+                      'Bakım geçmişi',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text('Yapılan bakımları ve masrafları kaydet'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                  ),
+                ).animate().fadeIn(delay: 120.ms, duration: 250.ms),
                 const SizedBox(height: 24),
                 Text('Teşhis geçmişi', style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 12),

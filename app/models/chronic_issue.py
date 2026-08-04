@@ -12,9 +12,10 @@ ham bildirimler (Faz 2 kapsami -- MVP'de tablo hazir, moderasyon akisi yok).
 """
 import enum
 import uuid
+from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Enum, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import DateTime, Enum, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -89,6 +90,9 @@ class ChronicIssue(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     reports: Mapped[list["ChronicIssueReport"]] = relationship(
         back_populates="chronic_issue", cascade="all, delete-orphan"
     )
+    confirmations: Mapped[list["IssueConfirmation"]] = relationship(
+        back_populates="chronic_issue", cascade="all, delete-orphan"
+    )
 
 
 class ChronicIssueReport(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -114,5 +118,16 @@ class ChronicIssueReport(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     is_moderated: Mapped[bool] = mapped_column(default=False, index=True)
     is_approved: Mapped[bool] = mapped_column(default=False)
     moderator_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # Denetim izi: hangi yonetici, ne zaman karar verdi. Moderasyon
+    # kararlari geri donuk olarak sorgulanabilir olmali -- "bu kayit
+    # neden onaylandi" sorusunun cevabi olmadan moderasyon hesap
+    # verebilir degildir.
+    moderated_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
+    )
+    moderated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     chronic_issue: Mapped["ChronicIssue | None"] = relationship(back_populates="reports")

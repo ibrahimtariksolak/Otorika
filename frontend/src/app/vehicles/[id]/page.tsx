@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight, HeartPulse, Stethoscope } from "lucide-react";
+import { ArrowRight, HeartPulse, Stethoscope, Wrench } from "lucide-react";
 import { AuthGuard } from "@/components/AuthGuard";
 import { DashboardNav } from "@/components/DashboardNav";
 import { useAuth } from "@/lib/auth-context";
@@ -104,6 +104,31 @@ function VehicleDetailContent() {
               </div>
             </div>
             <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
+          </Link>
+        </FadeIn>
+
+        {/* Bakım günlüğü: teşhis tek seferlik, bakım kaydı süreklidir —
+            kullanıcıyı uygulamaya geri getiren asıl giriş noktası bu. */}
+        <FadeIn delay={0.12} className="mt-3">
+          <Link
+            href={`/vehicles/${vehicle.id}/maintenance`}
+            className="group flex items-center justify-between rounded-2xl border border-border bg-surface px-6 py-4 hover:border-brand transition-colors"
+          >
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand/10 text-brand">
+                <Wrench size={17} />
+              </span>
+              <div>
+                <p className="font-medium">Bakım geçmişi</p>
+                <p className="text-sm text-foreground-muted">
+                  Yapılan bakımları ve masrafları kaydet
+                </p>
+              </div>
+            </div>
+            <ArrowRight
+              size={18}
+              className="text-foreground-muted transition-transform group-hover:translate-x-1"
+            />
           </Link>
         </FadeIn>
 

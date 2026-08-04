@@ -74,6 +74,16 @@ class HomeScreen extends ConsumerWidget {
             Expanded(
               child: ListView(
                 children: [
+                  // Satin alma oncesi rapor en uste alindi: ikinci el alacak
+                  // kullanici uygulamanin asil hedef kitlesi ve bu ekran
+                  // digerlerinin ciktisini tek yerde birlestiriyor.
+                  _HomeTile(
+                    icon: Icons.assignment_outlined,
+                    title: 'Satın alma öncesi rapor',
+                    subtitle: 'Kronik arızalar, risk skoru, satıcı soruları ve net karar',
+                    onTap: () => context.push('/vehicle-report'),
+                  ),
+                  const SizedBox(height: 12),
                   _HomeTile(
                     icon: Icons.directions_car_filled_rounded,
                     title: 'Araçlarım',
@@ -88,6 +98,13 @@ class HomeScreen extends ConsumerWidget {
                     title: 'Kronik arıza veritabanı',
                     subtitle: 'Marka/model bazlı bilinen arızaları ara — hesap gerekmez',
                     onTap: () => context.push('/chronic-issues'),
+                  ),
+                  const SizedBox(height: 12),
+                  _HomeTile(
+                    icon: Icons.qr_code_2_rounded,
+                    title: 'Arıza kodu sorgula',
+                    subtitle: 'OBD cihazının okuduğu kodu çöz (ör. P0299)',
+                    onTap: () => context.push('/dtc'),
                   ),
                   if (!isAuthenticated) ...[
                     const SizedBox(height: 24),

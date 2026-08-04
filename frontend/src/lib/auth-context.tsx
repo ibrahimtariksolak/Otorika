@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import type { User } from "@/types";
 
 const TOKEN_KEY = "otoiq_token";
@@ -16,6 +16,8 @@ interface AuthContextValue {
   user: User | null;
   token: string | null;
   loading: boolean;
+  /** Token var ve /auth/me ile doğrulanmış. Menülerde bunu kullanın. */
+  isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, fullName: string, password: string) => Promise<void>;
   logout: () => void;
@@ -42,10 +44,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api
       .me(token)
       .then(setUser)
-      .catch(() => {
-        window.localStorage.removeItem(TOKEN_KEY);
-        setToken(null);
-        setUser(null);
+      .catch((err) => {
+        // Oturumu YALNIZCA token gerçekten geçersizse kapat.
+        //
+        // Eskiden her hata oturumu düşürüyordu: backend bir an kapalıysa,
+        // ağ koptuysa ya da CORS takıldıysa kullanıcı sebepsiz yere çıkış
+        // yapmış oluyordu. 401/403 dışındaki hatalarda token'ı koruyup
+        // sonraki denemeye bırakmak doğru davranış.
+        const status = err instanceof ApiError ? err.status : 0;
+        if (status === 401 || status === 403) {
+          window.localStorage.removeItem(TOKEN_KEY);
+          setToken(null);
+          setUser(null);
+        }
       })
       .finally(() => setLoading(false));
   }, [token]);
@@ -68,7 +79,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        loading,
+        isAuthenticated: token !== null && user !== null,
+        login,
+        register,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
