@@ -321,3 +321,48 @@ def test_report_endpoint_requires_no_auth(client):
 def test_report_endpoint_rejects_missing_brand(client):
     resp = client.get("/api/v1/vehicle-report", params={"model": "308"})
     assert resp.status_code == 422, resp.text
+
+
+# --------------------------------------------------------------------------
+# Arama sonucu sınırı
+# --------------------------------------------------------------------------
+#
+# NHTSA hattından sonra tek bir marka 1.400'den fazla kayıt taşıyabiliyor.
+# Limitsiz arama hem yanıtı şişirir hem mobil tarafta tüm sonuçları tek
+# listede çizerken donmaya yol açar.
+
+
+def test_search_respects_limit(db_session):
+    from app.services.chronic_issue_service import search_by_vehicle
+
+    brand = f"Marka{uuid.uuid4().hex[:6]}"
+    for index in range(8):
+        _add_issue(db_session, brand=brand, title=f"Arıza {index}", verification_count=index)
+
+    results = search_by_vehicle(db_session, brand=brand, model="308", limit=3)
+    assert len(results) == 3
+
+
+def test_search_orders_by_verification_count(db_session):
+    """
+    Sıralama olmadan hangi kayıtların döneceği veritabanının insafına
+    kalıyordu. En çok doğrulanmış kayıt en üstte olmalı.
+    """
+    from app.services.chronic_issue_service import search_by_vehicle
+
+    brand = f"Marka{uuid.uuid4().hex[:6]}"
+    _add_issue(db_session, brand=brand, title="Az doğrulanmış", verification_count=2)
+    _add_issue(db_session, brand=brand, title="Çok doğrulanmış", verification_count=90)
+
+    results = search_by_vehicle(db_session, brand=brand, model="308")
+    assert results[0].title == "Çok doğrulanmış"
+
+
+def test_search_limit_is_capped(db_session):
+    """Aşırı büyük limit istekleri üst sınıra çekilmeli."""
+    from app.services.chronic_issue_service import MAX_SEARCH_LIMIT, search_by_vehicle
+
+    brand = f"Marka{uuid.uuid4().hex[:6]}"
+    _add_issue(db_session, brand=brand)
+    results = search_by_vehicle(db_session, brand=brand, model="308", limit=10_000)
+    assert len(results) <= MAX_SEARCH_LIMIT

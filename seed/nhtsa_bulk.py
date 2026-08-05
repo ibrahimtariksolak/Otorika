@@ -40,7 +40,12 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, Iterator
 
-from seed.nhtsa_config import BRAND_MAP, SKIP_COMPONENTS, normalize_model
+from seed.nhtsa_config import (
+    BRAND_MAP,
+    SKIP_COMPONENTS,
+    normalize_model,
+    split_model_and_engine,
+)
 from seed.redact import redact_free_text
 
 BULK_URL = "https://static.nhtsa.gov/odi/ffdd/cmpl/FLAT_CMPL.zip"
@@ -113,19 +118,6 @@ def iter_rows(path: Path) -> Iterator[list[str]]:
             yield from csv.reader(handle, delimiter="\t", quoting=csv.QUOTE_NONE)
 
 
-def _split_model_and_engine(model_text: str) -> tuple[str, str | None]:
-    """
-    NHTSA model adı sık sık donanım/motor bilgisi içerir ("S60 T5",
-    "GOLF GTI"). İlk kelimeyi model, kalanını motor/donanım kabul ediyoruz.
-
-    Mükemmel değil ama alternatifi tüm varyantları tek modele yığmak; o
-    zaman "Golf" altında GTI'nin turbo arızası ile 1.6 TDI'nin DPF sorunu
-    aynı kovaya düşerdi.
-    """
-    parts = model_text.strip().split()
-    if len(parts) <= 1:
-        return model_text.strip(), None
-    return parts[0], " ".join(parts[1:])
 
 
 def build_groups(
@@ -172,7 +164,7 @@ def build_groups(
         if not component or component in SKIP_COMPONENTS:
             continue
 
-        base_model, engine = _split_model_and_engine(row[F_MODEL])
+        base_model, engine = split_model_and_engine(otoiq_brand, row[F_MODEL])
         if not base_model:
             continue
         otoiq_model = normalize_model(otoiq_brand, base_model)

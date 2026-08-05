@@ -46,8 +46,25 @@ def find_similar_issues(
     return [(row[0], float(row[1])) for row in db.execute(stmt).all()]
 
 
+#: Arama sonucu üst sınırı.
+#
+# NHTSA hattı devreye girdikten sonra tek bir marka 1.400'den fazla kayıt
+# taşıyabiliyor (Ford: 1.427) ve tek marka+model araması 170 kayıt
+# dönebiliyor. Limitsiz sorgu hem yanıtı şişiriyor hem mobil tarafta tüm
+# sonuçları tek listede çizmeye çalışırken donmaya yol açıyordu.
+#
+# 50 bilinçli bir seçim: kullanıcı zaten ilk birkaç kayda bakar, ama
+# "sadece 5 tane var" izlenimi de vermemeli.
+DEFAULT_SEARCH_LIMIT = 50
+MAX_SEARCH_LIMIT = 200
+
+
 def search_by_vehicle(
-    db: Session, brand: str, model: str, engine_code: str | None = None
+    db: Session,
+    brand: str,
+    model: str,
+    engine_code: str | None = None,
+    limit: int = DEFAULT_SEARCH_LIMIT,
 ) -> list[ChronicIssue]:
     """Modül D'nin 'marka/model ara' sayfası için: embedding'siz, doğrudan filtre araması."""
     stmt = select(ChronicIssue).where(
@@ -55,4 +72,10 @@ def search_by_vehicle(
     )
     if engine_code:
         stmt = stmt.where(ChronicIssue.engine_code.ilike(f"%{engine_code}%"))
+    # Sıralama olmadan sonuç kümesi rastgeleydi: 170 kayıttan hangi 50'sinin
+    # döneceği veritabanının insafına kalıyordu. En çok doğrulanmış kayıt en
+    # üstte olmalı -- kullanıcı için en bilgilendirici olan o.
+    stmt = stmt.order_by(
+        ChronicIssue.verification_count.desc(), ChronicIssue.title
+    ).limit(max(1, min(limit, MAX_SEARCH_LIMIT)))
     return list(db.execute(stmt).scalars().all())

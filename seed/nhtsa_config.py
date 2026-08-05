@@ -52,6 +52,75 @@ MODEL_ALIASES: dict[tuple[str, str], str] = {
     ("Lexus", "UX 250H"): "UX",
 }
 
+
+# ---------------------------------------------------------------------------
+# Cok kelimeli model adlari
+# ---------------------------------------------------------------------------
+#
+# NHTSA model alani "GRAND CHEROKEE LIMITED" gibi model + donanim birlikte
+# gelir. Ilk kelimeyi model, kalanini donanim saymak cogu araci dogru
+# ayirir AMA adi gercekten iki kelimeli olan modelleri BOZAR:
+#
+#   "GRAND CHEROKEE" -> model="GRAND",  motor="CHEROKEE"   (117 kayit)
+#   "SANTA FE"       -> model="SANTA",  motor="FE"         (100 kayit)
+#   "RANGE ROVER"    -> model="RANGE",  motor="ROVER"      ( 79 kayit)
+#
+# Sonuc: kullanici "Grand Cherokee" arayinca HICBIR SEY bulamaz. Urunun
+# temel islevi kirilir.
+#
+# Cozum, ikinci kelimenin "model adinin parcasi mi yoksa donanim mi"
+# oldugunu tahmin etmek degil -- tahmin, "Accord Hybrid"i de birlestirip
+# bu kez tersinden bozardi. Asagida ADI GERCEKTEN COK KELIMELI olan
+# modeller acikca listelenir; listede olmayan her sey eskisi gibi
+# ilk-kelime kuraliyla ayrilir.
+#
+# Not: HYBRID / PRIME / ENERGI / LIGHTNING gibi tahrik varyantlari bilerek
+# BURADA DEGIL -- onlar gercekten motor/donanim bilgisidir ve motor koduna
+# ait olmalari dogrudur.
+MULTIWORD_MODELS: dict[str, tuple[str, ...]] = {
+    "Jeep": ("GRAND CHEROKEE", "GRAND WAGONEER"),
+    "Hyundai": ("SANTA FE", "SANTA CRUZ", "GENESIS COUPE"),
+    "Land Rover": ("RANGE ROVER", "DISCOVERY SPORT"),
+    "Ford": ("TRANSIT CONNECT", "BRONCO SPORT", "MUSTANG MACH"),
+    "Chevrolet": ("BOLT EV", "BOLT EUV", "BLAZER EV", "TRAX EV"),
+    # Tesla'nin tum modelleri "MODEL X" biciminde -- ilk kelime kurali
+    # hepsini tek bir "MODEL" kovasina yigiyordu.
+    "Tesla": ("MODEL S", "MODEL 3", "MODEL X", "MODEL Y"),
+    "Toyota": ("COROLLA CROSS", "GRAND HIGHLANDER", "FJ CRUISER", "LAND CRUISER"),
+    "Volkswagen": ("ATLAS CROSS",),
+    "Mitsubishi": ("OUTLANDER SPORT",),
+    "BMW": ("3 SERIES", "5 SERIES", "7 SERIES", "1 SERIES", "2 SERIES",
+            "4 SERIES", "6 SERIES", "8 SERIES"),
+}
+
+
+def split_model_and_engine(brand: str, model_text: str) -> tuple[str, str | None]:
+    """
+    NHTSA model alanini (model adi, motor/donanim) olarak ayirir.
+
+    Once MULTIWORD_MODELS'e bakilir; adi gercekten iki kelimeli olan
+    modeller korunur. Aksi halde ilk kelime model, kalani donanim sayilir.
+
+    "GRAND CHEROKEE LIMITED" -> ("GRAND CHEROKEE", "LIMITED")
+    "COROLLA 1.8"            -> ("COROLLA", "1.8")
+    "ACCORD HYBRID"          -> ("ACCORD", "HYBRID")   # dogru: tahrik varyanti
+    """
+    cleaned = " ".join(model_text.strip().upper().split())
+    if not cleaned:
+        return "", None
+
+    # Uzun eslesme once: "GRAND CHEROKEE" ile "GRAND WAGONEER" karismasin.
+    for known in sorted(MULTIWORD_MODELS.get(brand, ()), key=len, reverse=True):
+        if cleaned == known:
+            return known, None
+        if cleaned.startswith(known + " "):
+            return known, cleaned[len(known) + 1:].strip() or None
+
+    parts = cleaned.split()
+    if len(parts) == 1:
+        return parts[0], None
+    return parts[0], " ".join(parts[1:])
+
 # NHTSA'nın "components" alanındaki sabit kategori adlarının Türkçesi.
 # LLM adımı çalışmadığında ya da hızlı bir önizleme istendiğinde kullanılır.
 COMPONENT_TR: dict[str, str] = {

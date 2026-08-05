@@ -12,7 +12,12 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.schemas.chronic_issue import ChronicIssueRead, ChronicIssueSearchResult
-from app.services.chronic_issue_service import find_similar_issues, search_by_vehicle
+from app.services.chronic_issue_service import (
+    DEFAULT_SEARCH_LIMIT,
+    MAX_SEARCH_LIMIT,
+    find_similar_issues,
+    search_by_vehicle,
+)
 
 router = APIRouter(prefix="/chronic-issues", tags=["chronic-issues"])
 
@@ -22,9 +27,17 @@ def search(
     brand: str = Query(..., description="ör. Peugeot"),
     model: str = Query(..., description="ör. 308"),
     engine_code: str | None = Query(None, description="ör. 1.2 PureTech"),
+    limit: int = Query(
+        DEFAULT_SEARCH_LIMIT,
+        ge=1,
+        le=MAX_SEARCH_LIMIT,
+        description="Dönecek en fazla kayıt sayısı (en çok doğrulanmış olanlar önce)",
+    ),
     db: Session = Depends(get_db),
 ) -> list:
-    return search_by_vehicle(db, brand=brand, model=model, engine_code=engine_code)
+    return search_by_vehicle(
+        db, brand=brand, model=model, engine_code=engine_code, limit=limit
+    )
 
 
 @router.get("/similar", response_model=list[ChronicIssueSearchResult])
