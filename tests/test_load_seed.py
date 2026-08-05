@@ -121,6 +121,15 @@ def test_replace_source_clears_only_that_source(db_session, run_load):
     )
 
 
+def test_replace_source_rejects_typo_with_helpful_message(run_load):
+    """
+    Bu bayrak VERİ SİLER. Yazım hatasında ham ValueError traceback'i yerine
+    ne yazılması gerektiğini söyleyen bir mesaj çıkmalı.
+    """
+    with pytest.raises(SystemExit, match="geçerli bir kaynak tipi değil"):
+        run_load([_entry("1.8")], replace_source="nhtsam")
+
+
 @pytest.mark.parametrize("protected", ["editorial", "community", "official"])
 def test_replace_source_refuses_manual_sources(run_load, protected):
     """

@@ -118,9 +118,24 @@ def load(
                 f"HATA: '{replace_source}' kayıtları elle üretilir ve yeniden "
                 "oluşturulamaz; silinmesi veri kaybı olur."
             )
+        # Geçersiz değer için ham ValueError yerine anlaşılır mesaj:
+        # bu bayrak VERİ SİLER, dolayısıyla yazım hatasında kullanıcının ne
+        # yazması gerektiğini görmesi gerekir.
+        try:
+            source_enum = ChronicIssueSourceType(replace_source)
+        except ValueError:
+            valid = ", ".join(
+                t.value
+                for t in ChronicIssueSourceType
+                if t.value not in ("editorial", "community", "official")
+            )
+            raise SystemExit(
+                f"HATA: '{replace_source}' geçerli bir kaynak tipi değil.\n"
+                f"Yeniden yüklenebilir kaynaklar: {valid}"
+            ) from None
         removed = (
             db.query(ChronicIssue)
-            .filter(ChronicIssue.source_type == ChronicIssueSourceType(replace_source))
+            .filter(ChronicIssue.source_type == source_enum)
             .delete(synchronize_session=False)
         )
         db.commit()

@@ -222,8 +222,18 @@ def build_template_record(group: dict) -> dict[str, Any]:
     return record
 
 
-def convert_template(groups: list[dict], limit: int | None) -> None:
-    records, done_keys = _load_existing()
+def convert_template(groups: list[dict], limit: int | None, rebuild: bool = False) -> None:
+    # Varsayılan olarak artımlı çalışır: daha önce çevrilmiş gruplar atlanır.
+    # Bu, LLM modunda yarıda kesilen işi sürdürmek için gerekli.
+    #
+    # AMA şablon metni ya da başlık biçimi değiştiğinde artımlı mod yanıltıcı
+    # olur: "0 yeni kayıt" der ve eski metinleri olduğu gibi bırakır. O
+    # durumda --rebuild ile baştan üretmek gerekir.
+    if rebuild:
+        records: list[dict] = []
+        done_keys: set[str] = set()
+    else:
+        records, done_keys = _load_existing()
     pending = [g for g in groups if _group_key(g) not in done_keys]
     if limit is not None:
         pending = pending[:limit]
@@ -430,6 +440,15 @@ def main() -> None:
         action="store_true",
         help="--mode llm için yurt dışı aktarım onayını sormadan geç (CI için)",
     )
+    parser.add_argument(
+        "--rebuild",
+        action="store_true",
+        help=(
+            "mevcut çıktıyı yok sayıp tüm kayıtları baştan üret. "
+            "Şablon metni ya da başlık biçimi değiştiğinde gerekir — "
+            "artımlı mod aksi hâlde '0 yeni kayıt' deyip eskiyi bırakır."
+        ),
+    )
     args = parser.parse_args()
 
     input_path = Path(args.input)
@@ -448,7 +467,7 @@ def main() -> None:
         _confirm_cross_border_transfer(args.yes)
         convert_llm(groups, args.limit)
     else:
-        convert_template(groups, args.limit)
+        convert_template(groups, args.limit, rebuild=args.rebuild)
 
 
 if __name__ == "__main__":
