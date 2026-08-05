@@ -2,8 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { AuthGuard } from "@/components/AuthGuard";
-import { DashboardNav } from "@/components/DashboardNav";
+import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth-context";
 import { api, ApiError } from "@/lib/api";
 import { Input } from "@/components/ui/Input";
@@ -54,17 +53,13 @@ function NewVehicleContent() {
   }
 
   return (
-    <>
-      <DashboardNav />
-      <main className="flex-1">
-        <div className="mx-auto max-w-lg px-6 py-12">
+    <AppShell
+      title="Araç ekle"
+      subtitle="Marka/model/motor bilgisi kronik arıza eşleşmesi için kullanılır."
+    >
+      <div className="max-w-lg">
           <FadeIn>
-            <h1 className="text-2xl font-semibold tracking-tight">Araç ekle</h1>
-            <p className="mt-1.5 text-sm text-foreground-muted">
-              Marka/model/motor bilgisi kronik arıza eşleşmesi için kullanılır.
-            </p>
-
-            <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">
+            <form onSubmit={onSubmit} className="flex flex-col gap-4">
               <div className="grid grid-cols-2 gap-4">
                 <Autocomplete
                   label="Marka"
@@ -125,15 +120,10 @@ function NewVehicleContent() {
             </form>
           </FadeIn>
         </div>
-      </main>
-    </>
+    </AppShell>
   );
 }
 
 export default function NewVehiclePage() {
-  return (
-    <AuthGuard>
-      <NewVehicleContent />
-    </AuthGuard>
-  );
+  return <NewVehicleContent />;
 }

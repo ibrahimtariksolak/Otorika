@@ -1,59 +1,120 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f7f8fb;
-  --surface: #ffffff;
-  --surface-muted: #eef1f6;
-  --foreground: #0b1220;
-  --foreground-muted: #55607a;
-  --border: #e2e6ee;
+/*
+  OtoIQ tasarım dili — web.
 
-  --brand: #0e7490;
-  --brand-strong: #0a5568;
-  --accent: #f59e0b;
-  --success: #0f9d63;
-  --danger: #dc2626;
+  Kaynak: "OtoIQ Web" tasarım dosyası (1440×900). Palet mobil uygulamayla
+  BİREBİR aynı (bkz. mobile/lib/core/theme/app_theme.dart); iki platformun
+  aynı marka kimliğini kullanması için değerler tek tek eşleştirildi.
+
+  Tek KOYU tema. Açık tema bilinçli olarak yok: tasarımın açık tema
+  karşılığı olmadığı için türetilmiş bir açık tema, tasarımla birebir
+  olmayan bir yorum olurdu. (Eskiden prefers-color-scheme ile iki tema
+  vardı; kaldırıldı.)
+*/
+:root {
+  /* Zemin ve yüzeyler */
+  --background: #0b0f14;
+  --surface: #111820;
+  --surface-raised: #141c23;
+  --surface-sunken: #171f27;
+  --surface-edge: #0d1318;
+
+  /* Marka vurgusu: neon zümrüt */
+  --brand: #00e3a0;
+  --brand-strong: #5cffd0;
+  --brand-deep: #00c2c7;
+  /* Vurgu üzerine gelen metin. Beyaz DEĞİL — neon zümrüt üzerinde beyaz
+     okunmuyor, tasarımda koyu yeşil-siyah kullanılmış. */
+  --on-brand: #04120d;
+
+  /* Semantik */
+  --info: #3da5ff;
+  --accent: #ffb020; /* uyarı */
+  --danger: #ff5c5c;
+  /* success ayrı bir renk değil: tasarımda "iyi" durum da marka vurgusuyla
+     gösteriliyor. Ayrı bir yeşil eklemek iki farklı yeşil demek olurdu. */
+  --success: #00e3a0;
+
+  /* Metin */
+  --foreground: #e8eef2;
+  --foreground-secondary: #a9b7c2;
+  --foreground-muted: #8a99a6;
+  --foreground-dim: #6e7d89;
+  --foreground-faint: #5e6c78;
+
+  /* Çizgiler: düz gri değil, beyazın düşük opaklıklı hali — yüzey rengi
+     değiştiğinde kenarlık da uyum sağlıyor. */
+  --border: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(255, 255, 255, 0.08);
+
+  /* Yerleşim ölçüleri (tasarımdan) */
+  --sidebar-width: 248px;
+  --topbar-height: 76px;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);
-  --color-surface-muted: var(--surface-muted);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-surface-edge: var(--surface-edge);
+  /* Geriye dönük uyumluluk: mevcut sayfalar `surface-muted` kullanıyor. */
+  --color-surface-muted: var(--surface-raised);
+
   --color-foreground: var(--foreground);
+  --color-foreground-secondary: var(--foreground-secondary);
   --color-foreground-muted: var(--foreground-muted);
+  --color-foreground-dim: var(--foreground-dim);
+  --color-foreground-faint: var(--foreground-faint);
+
   --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
   --color-brand: var(--brand);
   --color-brand-strong: var(--brand-strong);
+  --color-brand-deep: var(--brand-deep);
+  --color-on-brand: var(--on-brand);
+
+  --color-info: var(--info);
   --color-accent: var(--accent);
   --color-success: var(--success);
   --color-danger: var(--danger);
-  --font-sans: var(--font-sans-stack);
-}
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #060a14;
-    --surface: #0d1424;
-    --surface-muted: #131b2e;
-    --foreground: #eef2f9;
-    --foreground-muted: #9aa5bd;
-    --border: #1e2740;
-
-    --brand: #22d3ee;
-    --brand-strong: #67e8f9;
-    --accent: #fbbf24;
-    --success: #34d399;
-    --danger: #f87171;
-  }
-}
-
-:root {
-  --font-sans-stack: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter,
-    Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Tipografi: başlıklar ve sayılar Space Grotesk (dar, teknik),
+     gövde metni Manrope (yüksek okunurluk). Değişkenler app/layout.tsx
+     içinde next/font ile bağlanıyor. */
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans-stack);
+  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Başlıklar ve sayısal değerler için yardımcı sınıf. Tasarımda tüm
+   başlıklar ve rakamlar bu fontta ve negatif harf aralığıyla yazılmış. */
+.font-display {
+  font-family: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.3px;
+}
+
+/* Bölüm üstü küçük etiket: "SAĞLIK PUANI" gibi. Tasarımın tekrar eden bir
+   kalıbı — büyük harf, geniş harf aralığı, soluk renk. */
+.overline {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--foreground-dim);
+}
+
+/* Kaydırma çubuğunu koyu temaya uydur — varsayılan açık gri çubuk koyu
+   yüzeylerde göze batıyor. */
+* {
+  scrollbar-color: var(--surface-sunken) transparent;
+  scrollbar-width: thin;
 }

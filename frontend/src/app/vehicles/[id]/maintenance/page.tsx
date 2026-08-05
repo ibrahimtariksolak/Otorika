@@ -4,8 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Plus, Trash2, Wrench } from "lucide-react";
-import { AuthGuard } from "@/components/AuthGuard";
-import { DashboardNav } from "@/components/DashboardNav";
+import { AppShell } from "@/components/AppShell";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { Button } from "@/components/ui/Button";
@@ -118,10 +117,8 @@ function MaintenanceContent() {
   }
 
   return (
-    <>
-      <DashboardNav />
-      <main className="flex-1">
-        <div className="mx-auto max-w-3xl px-6 py-12">
+    <AppShell title="Bakım geçmişi" subtitle="Yapılan bakımları, değişen parçaları ve masrafları kaydet.">
+      <div className="max-w-3xl">
           <FadeIn>
             <Link
               href={`/vehicles/${vehicleId}`}
@@ -130,11 +127,6 @@ function MaintenanceContent() {
               <ArrowLeft size={15} />
               Araca dön
             </Link>
-            <h1 className="mt-3 text-2xl font-semibold tracking-tight">Bakım geçmişi</h1>
-            <p className="mt-1.5 text-sm leading-relaxed text-foreground-muted">
-              Yapılan bakımları, değişen parçaları ve masrafları kaydet. Satarken tam
-              bakım geçmişi güçlü bir satış argümanıdır.
-            </p>
           </FadeIn>
 
           {summary && summary.record_count > 0 && (
@@ -287,8 +279,7 @@ function MaintenanceContent() {
             )}
           </section>
         </div>
-      </main>
-    </>
+    </AppShell>
   );
 }
 
@@ -354,9 +345,5 @@ function RecordCard({
 }
 
 export default function MaintenancePage() {
-  return (
-    <AuthGuard>
-      <MaintenanceContent />
-    </AuthGuard>
-  );
+  return <MaintenanceContent />;
 }

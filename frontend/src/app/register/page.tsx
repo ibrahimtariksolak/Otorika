@@ -43,7 +43,7 @@ export default function RegisterPage() {
     <main className="flex-1 flex items-center justify-center px-6 py-16">
       <FadeIn className="w-full max-w-sm">
         <Link href="/" className="flex items-center gap-2 font-semibold text-lg justify-center">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-white">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-on-brand">
             <Gauge size={18} />
           </span>
           OtoIQ

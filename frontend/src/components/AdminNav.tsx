@@ -13,7 +13,7 @@ const LINKS = [
 /**
  * Yönetici alanının kendi üst menüsü.
  *
- * Kullanıcı menüsünden (Navbar / DashboardNav) bilinçli olarak ayrı:
+ * Kullanıcı menüsünden (Navbar / AppShell) bilinçli olarak ayrı:
  * yöneticinin kullanıcı gibi gezinmesi değil, yönetim işini yapması
  * bekleniyor. Farklı renk şeridi ve "YÖNETİCİ" etiketi, hangi alanda
  * olduğunu her an belli eder -- yanlışlıkla üretim verisi üzerinde
@@ -33,7 +33,7 @@ export function AdminNav() {
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-6">
         <div className="flex items-center gap-6">
           <Link href="/admin" className="flex items-center gap-2 shrink-0">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-white">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-on-brand">
               <ShieldCheck size={17} />
             </span>
             <span className="font-semibold">

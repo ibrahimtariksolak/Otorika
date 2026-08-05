@@ -19,10 +19,13 @@ export function Button({
 }: ButtonProps) {
   const base =
     "inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed";
+  // Vurgu rengi üzerine BEYAZ metin kullanılmaz: neon zümrüt (#00E3A0)
+  // üzerinde beyazın kontrastı yetersiz, metin okunmuyor. Tasarımda bunun
+  // için ayrı bir renk var (--on-brand, koyu yeşil-siyah).
   const styles =
     variant === "primary"
-      ? "bg-brand text-white hover:bg-brand-strong"
-      : "border border-border hover:border-brand";
+      ? "bg-brand text-on-brand font-bold hover:bg-brand-strong"
+      : "border border-border-strong text-foreground-secondary hover:border-brand hover:text-foreground";
 
   return (
     <motion.button

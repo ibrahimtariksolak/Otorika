@@ -111,7 +111,7 @@ export default function Home() {
                     değerini ilk saniyede gösteren ekran o. */}
                 <Link
                   href="/vehicle-report"
-                  className="group inline-flex items-center gap-2 bg-brand text-white font-medium px-6 py-3 rounded-lg hover:bg-brand-strong transition-colors"
+                  className="group inline-flex items-center gap-2 bg-brand text-on-brand font-medium px-6 py-3 rounded-lg hover:bg-brand-strong transition-colors"
                 >
                   Ücretsiz rapor al
                   <ArrowRight
@@ -200,7 +200,7 @@ export default function Home() {
                 </div>
                 <Link
                   href="/register"
-                  className="group inline-flex items-center gap-2 bg-brand text-white font-medium px-6 py-3 rounded-lg hover:bg-brand-strong transition-colors shrink-0"
+                  className="group inline-flex items-center gap-2 bg-brand text-on-brand font-medium px-6 py-3 rounded-lg hover:bg-brand-strong transition-colors shrink-0"
                 >
                   Ücretsiz hesap oluştur
                   <ArrowRight

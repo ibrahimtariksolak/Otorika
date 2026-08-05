@@ -7,6 +7,7 @@ import '../../core/data/car_data.dart';
 import '../../core/models/chronic_issue.dart';
 import '../../core/providers/api_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/app_badge.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/autocomplete_field.dart';
 import '../../shared/widgets/confirmation_bar.dart';
@@ -372,62 +373,44 @@ class _IssueCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Tasarimdaki kalip: solda siddet renginde ikon kutucugu,
+              // ortada baslik, sagda siddet rozeti.
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  AppIconTile(
+                    icon: Icons.warning_amber_rounded,
+                    color: confColor,
+                    size: 34,
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          [
-                            '${issue.brand} ${issue.model}',
-                            if (issue.engineCode != null) issue.engineCode!,
-                            if (issue.yearFrom != null)
-                              '${issue.yearFrom}-${issue.yearTo ?? 'günümüz'}',
-                          ].join(' · '),
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(issue.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      ],
+                    child: Text(
+                      issue.title,
+                      style: AppTheme.display(15.5, letterSpacing: -0.2, height: 1.35),
                     ),
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      if (similarity != null)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            '%${(similarity! * 100).round()} eşleşme',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: confColor.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          confText,
-                          style: TextStyle(fontSize: 11, color: confColor, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ],
-                  ),
+                  const SizedBox(width: 10),
+                  AppBadge(label: confText, color: confColor),
                 ],
               ),
+              const SizedBox(height: 8),
+              Text(
+                [
+                  '${issue.brand} ${issue.model}',
+                  if (issue.engineCode != null) issue.engineCode!,
+                  if (issue.yearFrom != null)
+                    '${issue.yearFrom}-${issue.yearTo ?? 'günümüz'}',
+                ].join(' · '),
+                style: TextStyle(fontSize: 11.5, color: colors.foregroundDim),
+              ),
+              if (similarity != null) ...[
+                const SizedBox(height: 8),
+                AppBadge(
+                  label: '%${(similarity! * 100).round()} eşleşme',
+                  color: colors.info,
+                ),
+              ],
               const SizedBox(height: 10),
               RichText(
                 text: TextSpan(
@@ -450,11 +433,13 @@ class _IssueCard extends StatelessWidget {
                 ),
               ),
               if (hasCost) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
+                // Para tutarlari Space Grotesk ile: tasarimda tum sayisal
+                // degerler bu fontta ve negatif harf araligiyla yazilmis.
                 Text(
-                  '${issue.estimatedCostMinTry?.toStringAsFixed(0)} — '
-                  '${issue.estimatedCostMaxTry?.toStringAsFixed(0)} TL',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  '₺${issue.estimatedCostMinTry?.toStringAsFixed(0)} — '
+                  '₺${issue.estimatedCostMaxTry?.toStringAsFixed(0)}',
+                  style: AppTheme.display(16, letterSpacing: -0.5),
                 ),
               ],
               // Topluluk katmaninin giris noktasi: tek dokunusla oy.

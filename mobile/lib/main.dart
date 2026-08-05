@@ -19,9 +19,12 @@ class OtoIqApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'OtoIQ',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
+      // Uygulama tek koyu tema uzerine tasarlandi (bkz. app_theme.dart).
+      // Sistem acik temadayken bile koyu kalir; turetilmis bir acik tema,
+      // tasarimla birebir olmayan bir yorum olurdu.
+      theme: AppTheme.dark,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      themeMode: ThemeMode.dark,
       routerConfig: router,
     );
   }

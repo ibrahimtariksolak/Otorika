@@ -29,6 +29,11 @@ dependencies:
   # Para/sayi formatlama (TL, km) - web'in toLocaleString('tr-TR') karsiligi
   intl: ^0.19.0
 
+  # Tasarim dilinin tipografisi: Space Grotesk (baslik/sayi) + Manrope
+  # (govde). Fontlari repoya gommek yerine google_fonts kullaniliyor;
+  # ilk calistirmada indirilip cihazda onbellege alinir.
+  google_fonts: ^6.2.1
+
   cupertino_icons: ^1.0.8
 
 dev_dependencies:

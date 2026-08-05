@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/providers/auth_provider.dart';
+import '../../core/theme/app_theme.dart';
 
 /// Web'deki gibi: hesap acmadan gezilebilen ortak bir ana ekran. Kisisel
 /// ozellikler (Araclarim ve alt sayfalari) icin router zaten giris ister
@@ -60,10 +61,10 @@ class HomeScreen extends ConsumerWidget {
             Text(
               isAuthenticated
                   ? 'Merhaba, ${user?.fullName.split(' ').first ?? ''}'
-                  : 'AI destekli araç sağlığı',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
+                  : 'Aracını daha iyi tanı',
+              style: AppTheme.display(26, letterSpacing: -0.8),
             ).animate().fadeIn(duration: 300.ms),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
               isAuthenticated
                   ? (user?.email ?? '')
@@ -167,20 +168,58 @@ class _HomeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final brand = Theme.of(context).colorScheme.primary;
+    final colors = context.appColors;
+
     return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.card),
         onTap: onTap,
-        leading: CircleAvatar(
-          backgroundColor: Theme.of(context).colorScheme.primary.withOpacity(0.12),
-          foregroundColor: Theme.of(context).colorScheme.primary,
-          child: Icon(icon, size: 20),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              // Tasarimdaki ikon kutucugu: yuvarlak avatar degil, kose
+              // yaricapli kare -- tum kart dilinde tekrar eden bicim.
+              Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: brand.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(AppRadius.tile),
+                ),
+                child: Icon(icon, size: 19, color: brand),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: AppTheme.display(15.5)),
+                    const SizedBox(height: 3),
+                    Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              if (comingSoon)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceMuted,
+                    borderRadius: BorderRadius.circular(AppRadius.badge),
+                  ),
+                  child: Text(
+                    'Yakında',
+                    style: TextStyle(fontSize: 11, color: colors.foregroundDim),
+                  ),
+                )
+              else
+                Icon(Icons.chevron_right_rounded, color: colors.foregroundDim, size: 20),
+            ],
+          ),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(subtitle),
-        trailing: comingSoon
-            ? const Chip(label: Text('Yakında'), visualDensity: VisualDensity.compact)
-            : const Icon(Icons.chevron_right_rounded),
       ),
     ).animate().fadeIn(duration: 300.ms).slideY(begin: 0.05, end: 0);
   }

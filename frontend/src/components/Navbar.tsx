@@ -27,7 +27,7 @@ export function Navbar() {
     <header className="border-b border-border bg-surface/80 backdrop-blur sticky top-0 z-40">
       <div className="mx-auto max-w-6xl px-6 h-16 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 font-semibold text-lg shrink-0">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-white">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-on-brand">
             <Gauge size={18} />
           </span>
           OtoIQ
@@ -96,7 +96,7 @@ export function Navbar() {
               </Link>
               <Link
                 href="/register"
-                className="text-sm font-medium bg-brand text-white px-4 py-2 rounded-lg hover:bg-brand-strong transition-colors"
+                className="text-sm font-medium bg-brand text-on-brand px-4 py-2 rounded-lg hover:bg-brand-strong transition-colors"
               >
                 Ücretsiz başla
               </Link>

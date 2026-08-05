@@ -21,6 +21,9 @@ class ScoreRing extends StatelessWidget {
             ? colors.accent
             : colors.danger;
     final target = score.clamp(0, 100) / 100;
+    // Halka kalinligi boyutla olceklenir: tasarimda 118px halka 11px
+    // kalinlikta; kucuk kullanimlarda ayni oran korunuyor.
+    final stroke = (size * 0.093).clamp(4.0, 11.0);
     return SizedBox(
       width: size,
       height: size,
@@ -35,15 +38,39 @@ class ScoreRing extends StatelessWidget {
             painter: _ScoreRingPainter(
               progress: progress,
               color: color,
-              trackColor: context.appColors.border,
+              // Tasarimda iz rengi duz gri degil, beyazin dusuk opaklikli
+              // hali -- yuzey rengi degistiginde de uyumlu kaliyor.
+              trackColor: colors.borderStrong,
+              stroke: stroke,
             ),
             child: child,
           );
         },
+        // Skor Space Grotesk ile: tasarimda tum sayilar bu fontta.
+        // "/ 100" alt etiketi yalnizca buyuk kullanimda gosterilir,
+        // kucuk halkalarda okunmuyor ve gurultu yapiyor.
         child: Center(
-          child: Text(
-            '$score',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                '$score',
+                style: AppTheme.display(
+                  size * 0.31,
+                  letterSpacing: -1,
+                  height: 1,
+                ),
+              ),
+              if (size >= 96)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    '/ 100',
+                    style: AppTheme.overline(color: colors.foregroundDim)
+                        .copyWith(fontSize: 10),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -55,21 +82,27 @@ class _ScoreRingPainter extends CustomPainter {
   final double progress;
   final Color color;
   final Color trackColor;
+  final double stroke;
 
-  _ScoreRingPainter({required this.progress, required this.color, required this.trackColor});
+  _ScoreRingPainter({
+    required this.progress,
+    required this.color,
+    required this.trackColor,
+    required this.stroke,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final radius = (size.shortestSide - 6) / 2;
+    final radius = (size.shortestSide - stroke) / 2;
     final trackPaint = Paint()
       ..color = trackColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 5;
+      ..strokeWidth = stroke;
     final progressPaint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 5
+      ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round;
 
     canvas.drawCircle(center, radius, trackPaint);
@@ -86,5 +119,7 @@ class _ScoreRingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ScoreRingPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.color != color;
+      oldDelegate.progress != progress ||
+      oldDelegate.color != color ||
+      oldDelegate.stroke != stroke;
 }

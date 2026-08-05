@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowRight, HeartPulse, Stethoscope, Wrench } from "lucide-react";
-import { AuthGuard } from "@/components/AuthGuard";
-import { DashboardNav } from "@/components/DashboardNav";
+import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
 import type { DiagnosisResult, HealthPassport, Vehicle } from "@/types";
@@ -18,29 +17,49 @@ const urgencyLabel: Record<string, { text: string; className: string }> = {
   critical: { text: "Kritik", className: "bg-danger/10 text-danger" },
 };
 
+/**
+ * Sağlık puanı halkası. Tasarımdaki ölçüler: 118px çap, 11px kalınlık,
+ * sayı Space Grotesk ve altında "/ 100" etiketi.
+ */
 function ScoreRing({ score }: { score: number }) {
-  const circumference = 2 * Math.PI * 26;
-  const offset = circumference - (score / 100) * circumference;
-  const color = score >= 70 ? "var(--success)" : score >= 40 ? "var(--accent)" : "var(--danger)";
+  const radius = 46;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (Math.min(100, Math.max(0, score)) / 100) * circumference;
+  const color =
+    score >= 70 ? "var(--success)" : score >= 40 ? "var(--accent)" : "var(--danger)";
+
   return (
-    <svg width="64" height="64" viewBox="0 0 64 64">
-      <circle cx="32" cy="32" r="26" fill="none" stroke="var(--border)" strokeWidth="5" />
-      <circle
-        cx="32"
-        cy="32"
-        r="26"
-        fill="none"
-        stroke={color}
-        strokeWidth="5"
-        strokeLinecap="round"
-        strokeDasharray={circumference}
-        strokeDashoffset={offset}
-        transform="rotate(-90 32 32)"
-      />
-      <text x="32" y="37" textAnchor="middle" fontSize="16" fontWeight="500" fill="var(--foreground)">
-        {score}
-      </text>
-    </svg>
+    <div className="relative shrink-0" style={{ width: 110, height: 110 }}>
+      <svg width="110" height="110" viewBox="0 0 110 110" className="-rotate-90">
+        <circle
+          cx="55"
+          cy="55"
+          r={radius}
+          fill="none"
+          stroke="var(--border-strong)"
+          strokeWidth="10"
+        />
+        <circle
+          cx="55"
+          cy="55"
+          r={radius}
+          fill="none"
+          stroke={color}
+          strokeWidth="10"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="font-display text-[34px] font-semibold leading-none tracking-[-1px]">
+          {score}
+        </span>
+        <span className="mt-1 text-[10px] tracking-[0.14em] text-foreground-dim">
+          / 100
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -60,47 +79,57 @@ function VehicleDetailContent() {
 
   if (!vehicle) {
     return (
-      <div className="flex-1 flex items-center justify-center py-24">
-        <div className="h-6 w-6 rounded-full border-2 border-border border-t-brand animate-spin" />
-      </div>
+      <AppShell>
+        <div className="flex items-center justify-center py-24">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-brand" />
+        </div>
+      </AppShell>
     );
   }
 
   return (
-    <main className="flex-1">
-      <div className="mx-auto max-w-3xl px-6 py-12">
-        <FadeIn className="flex items-start justify-between gap-6 rounded-2xl border border-border bg-surface p-6">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {vehicle.brand} {vehicle.model}
-            </h1>
-            <p className="mt-1.5 text-sm text-foreground-muted">
-              {vehicle.year} · {vehicle.mileage_km.toLocaleString("tr-TR")} km
-              {vehicle.engine_code ? ` · ${vehicle.engine_code}` : ""}
-              {vehicle.plate ? ` · ${vehicle.plate}` : ""}
-            </p>
-          </div>
-          {passport && (
-            <div className="flex flex-col items-center gap-1 shrink-0">
-              <ScoreRing score={passport.score} />
-              <span className="flex items-center gap-1 text-xs text-foreground-muted">
-                <HeartPulse size={12} />
-                Sağlık skoru
-              </span>
+    <AppShell
+      title={`${vehicle.brand} ${vehicle.model}`}
+      subtitle={[
+        `${vehicle.year}`,
+        `${vehicle.mileage_km.toLocaleString("tr-TR")} km`,
+        vehicle.engine_code,
+        vehicle.plate,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    >
+      <div className="max-w-3xl">
+        {passport && (
+          <FadeIn className="flex items-center gap-6 rounded-[22px] border border-border bg-surface p-6">
+            <ScoreRing score={passport.score} />
+            <div>
+              <p className="overline">Sağlık puanı</p>
+              <p className="mt-1.5 font-display text-xl font-semibold text-brand">
+                {passport.score >= 70
+                  ? "İyi durumda"
+                  : passport.score >= 40
+                    ? "Takip gerekiyor"
+                    : "Dikkat gerekiyor"}
+              </p>
+              <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-foreground-muted">
+                <HeartPulse size={13} />
+                Teşhis geçmişinden hesaplanır
+              </p>
             </div>
-          )}
-        </FadeIn>
+          </FadeIn>
+        )}
 
-        <FadeIn delay={0.08} className="mt-6">
+        <FadeIn delay={0.08} className={passport ? "mt-6" : ""}>
           <Link
             href={`/vehicles/${vehicle.id}/diagnosis/new`}
-            className="group flex items-center justify-between rounded-2xl bg-brand text-white px-6 py-5 hover:bg-brand-strong transition-colors"
+            className="group flex items-center justify-between rounded-2xl bg-brand text-on-brand px-6 py-5 hover:bg-brand-strong transition-colors"
           >
             <div className="flex items-center gap-3">
               <Stethoscope size={20} />
               <div>
                 <p className="font-medium">Yeni teşhis iste</p>
-                <p className="text-sm text-white/80">Arıza belirtini tarif et, AI teşhisi al</p>
+                <p className="text-sm text-on-brand/70">Arıza belirtini tarif et, AI teşhisi al</p>
               </div>
             </div>
             <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
@@ -169,15 +198,12 @@ function VehicleDetailContent() {
           )}
         </div>
       </div>
-    </main>
+    </AppShell>
   );
 }
 
 export default function VehicleDetailPage() {
   return (
-    <AuthGuard>
-      <DashboardNav />
-      <VehicleDetailContent />
-    </AuthGuard>
+    <VehicleDetailContent />
   );
 }

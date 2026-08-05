@@ -2,8 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, Clock, ShieldQuestion, XCircle } from "lucide-react";
-import { AuthGuard } from "@/components/AuthGuard";
-import { DashboardNav } from "@/components/DashboardNav";
+import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth-context";
 import { api, ApiError } from "@/lib/api";
 import { Input } from "@/components/ui/Input";
@@ -109,21 +108,13 @@ function ReportIssueContent() {
   }
 
   return (
-    <>
-      <DashboardNav />
-      <main className="flex-1">
-        <div className="mx-auto max-w-2xl px-6 py-12">
+    <AppShell
+      title="Arıza bildir"
+      subtitle="Yaşadığın kronik arızayı paylaş; moderasyondan sonra veritabanına eklenir."
+    >
+      <div className="max-w-2xl">
           <FadeIn>
-            <h1 className="text-2xl font-semibold tracking-tight">Arıza bildir</h1>
-            <p className="mt-1.5 text-sm text-foreground-muted leading-relaxed">
-              Aracında yaşadığın kronik bir arızayı paylaş. Bildirimler moderasyondan
-              geçtikten sonra kronik arıza veritabanına eklenir ve diğer sürücülerin
-              teşhislerinde kullanılır.
-            </p>
-          </FadeIn>
-
-          <FadeIn delay={0.08}>
-            <div className="mt-6 flex gap-3 rounded-xl border border-border bg-surface p-4">
+            <div className="flex gap-3 rounded-xl border border-border bg-surface p-4">
               <ShieldQuestion size={18} className="mt-0.5 shrink-0 text-foreground-muted" />
               <p className="text-sm text-foreground-muted leading-relaxed">
                 Doğrulanmamış bildirimler arama sonuçlarında görünmez. Bu, veritabanının
@@ -133,8 +124,8 @@ function ReportIssueContent() {
             </div>
           </FadeIn>
 
-          <FadeIn delay={0.16}>
-            <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">
+          <FadeIn delay={0.08}>
+            <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <Autocomplete
                   label="Marka"
@@ -264,15 +255,10 @@ function ReportIssueContent() {
             )}
           </section>
         </div>
-      </main>
-    </>
+    </AppShell>
   );
 }
 
 export default function ReportIssuePage() {
-  return (
-    <AuthGuard>
-      <ReportIssueContent />
-    </AuthGuard>
-  );
+  return <ReportIssueContent />;
 }

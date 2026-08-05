@@ -7,6 +7,7 @@ import '../../core/data/car_data.dart';
 import '../../core/models/dtc.dart';
 import '../../core/providers/api_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/app_badge.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/autocomplete_field.dart';
 import '../../shared/widgets/error_banner.dart';
@@ -276,18 +277,20 @@ class _ResultCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Ariza kodu tasarimin "teknik deger" kalibinda: Space
+                // Grotesk, genis harf araligi, marka renginde kutucuk.
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withOpacity(0.10),
-                    borderRadius: BorderRadius.circular(10),
+                    color: Theme.of(context).colorScheme.primary.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.tile),
                   ),
                   child: Text(
                     result.code,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      letterSpacing: 0.5,
+                    style: AppTheme.display(
+                      16,
+                      weight: FontWeight.w700,
+                      letterSpacing: 1.2,
                       color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
@@ -299,19 +302,19 @@ class _ResultCard extends StatelessWidget {
                     children: [
                       Text(
                         result.title,
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                        style: AppTheme.display(15, height: 1.3),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
                       Wrap(
                         spacing: 6,
                         runSpacing: 5,
                         children: [
-                          _Chip(
-                            text: _urgencyText[result.urgency] ?? result.urgency,
+                          AppBadge(
+                            label: _urgencyText[result.urgency] ?? result.urgency,
                             color: urgencyColor,
                           ),
-                          _Chip(
-                            text: result.isGeneric ? 'Jenerik kod' : 'Üreticiye özel',
+                          AppBadge(
+                            label: result.isGeneric ? 'Jenerik kod' : 'Üreticiye özel',
                             color: colors.foregroundMuted,
                           ),
                         ],
@@ -369,24 +372,6 @@ class _ResultCard extends StatelessWidget {
   }
 }
 
-class _Chip extends StatelessWidget {
-  final String text;
-  final Color color;
-
-  const _Chip({required this.text, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
-      ),
-    );
-  }
-}
+// _Chip kaldirildi: ayni gorev artik paylasilan AppBadge bileseninde
+// (shared/widgets/app_badge.dart). Rozet kalibinin tek yerde tanimli
+// olmasi, ekranlar arasi opaklik/yaricap farklarini engelliyor.

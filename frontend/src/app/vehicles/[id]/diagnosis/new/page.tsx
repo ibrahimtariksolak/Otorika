@@ -4,8 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Sparkles } from "lucide-react";
-import { AuthGuard } from "@/components/AuthGuard";
-import { DashboardNav } from "@/components/DashboardNav";
+import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth-context";
 import { api, ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
@@ -139,9 +138,6 @@ function NewDiagnosisContent() {
 
 export default function NewDiagnosisPage() {
   return (
-    <AuthGuard>
-      <DashboardNav />
-      <NewDiagnosisContent />
-    </AuthGuard>
+    <NewDiagnosisContent />
   );
 }

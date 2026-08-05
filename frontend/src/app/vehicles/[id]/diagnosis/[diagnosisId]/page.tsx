@@ -11,8 +11,7 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
-import { AuthGuard } from "@/components/AuthGuard";
-import { DashboardNav } from "@/components/DashboardNav";
+import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
 import { FadeIn, Stagger, StaggerItem } from "@/components/motion/FadeIn";
@@ -108,7 +107,7 @@ function DiagnosisDetailContent() {
 
         {diagnosis.status === "completed" && (
           <>
-            <FadeIn delay={0.1} className="mt-6 rounded-2xl bg-brand text-white p-6">
+            <FadeIn delay={0.1} className="mt-6 rounded-2xl bg-brand text-on-brand p-6">
               <div className="flex items-center gap-2 flex-wrap">
                 {urgency && (
                   <span className={`text-xs font-medium px-2.5 py-1 rounded-full bg-white/15`}>
@@ -198,9 +197,6 @@ function DiagnosisDetailContent() {
 
 export default function DiagnosisDetailPage() {
   return (
-    <AuthGuard>
-      <DashboardNav />
-      <DiagnosisDetailContent />
-    </AuthGuard>
+    <DiagnosisDetailContent />
   );
 }
