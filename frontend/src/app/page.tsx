@@ -135,7 +135,7 @@ export default function Home() {
                 Aracın için ihtiyacın olan her şey, tek platformda
               </h2>
             </FadeIn>
-            <Stagger className="mt-10 grid gap-6 md:grid-cols-3">
+            <Stagger onScroll className="mt-10 grid gap-6 md:grid-cols-3">
               {modules.map((m) => (
                 <StaggerItem key={m.title}>
                   <Link href={m.href} className="block h-full">
@@ -157,12 +157,12 @@ export default function Home() {
 
         {/* How it works */}
         <section id="how" className="mx-auto max-w-6xl px-6 py-20">
-          <FadeIn>
+          <FadeIn onScroll>
             <h2 className="text-2xl md:text-3xl font-semibold tracking-tight">
               Nasıl çalışır
             </h2>
           </FadeIn>
-          <Stagger className="mt-10 grid gap-8 md:grid-cols-3">
+          <Stagger onScroll className="mt-10 grid gap-8 md:grid-cols-3">
             {steps.map((s, i) => (
               <StaggerItem key={s.title}>
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background text-sm font-medium">
@@ -180,7 +180,7 @@ export default function Home() {
         {/* CTA */}
         <section className="border-t border-border">
           <div className="mx-auto max-w-6xl px-6 py-20">
-            <FadeIn>
+            <FadeIn onScroll>
               {/* Kart, sayfanın koyu paletinde kalır: eskiden `bg-foreground`
                   kullanılıyordu ve karanlık temada bembeyaz bir blok olarak
                   öne fırlıyordu. Marka rengiyle ince bir çerçeve, aynı vurguyu
