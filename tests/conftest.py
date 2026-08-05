@@ -37,6 +37,10 @@ TEST_DATABASE_URL = os.environ.get(
 # bu satır `from app.main import app` satırından ÖNCE gelmeli -- aksi halde
 # `app` adı FastAPI instance'ı yerine `app` paketinin kendisiyle ezilir ve
 # `app.dependency_overrides` gibi FastAPI'ye özgü attribute'lar kaybolur.
+from app.core.rate_limit import (  # noqa: E402
+    login_rate_limiter,
+    register_rate_limiter,
+)
 from app.db.base import Base  # noqa: E402
 from app.db.session import get_db  # noqa: E402
 import app.models  # noqa: E402,F401  (tüm modelleri Base.metadata'ya kaydeder)
@@ -67,6 +71,24 @@ def db_session(engine) -> Session:
         session.close()
         transaction.rollback()
         connection.close()
+
+
+@pytest.fixture(autouse=True)
+def _reset_auth_rate_limiters():
+    """
+    Giriş/kayıt limitleri IP bazlıdır ve TestClient her istekte aynı IP'yi
+    ("testclient") kullanır -- yani TÜM testler tek bir sayacı paylaşır.
+
+    Sıfırlanmazsa üretim limitleri (kayıt: 5/saat) test paketinin
+    beşinci kullanıcısında dolar ve alakasız testler 429 ile patlar.
+    Sıfırlama testler arasında yapılır; limit davranışının kendisi
+    test_auth.py içinde ayrıca test edilir.
+    """
+    login_rate_limiter.reset()
+    register_rate_limiter.reset()
+    yield
+    login_rate_limiter.reset()
+    register_rate_limiter.reset()
 
 
 @pytest.fixture()

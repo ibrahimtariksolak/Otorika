@@ -16,7 +16,7 @@ import time
 from collections import defaultdict, deque
 from threading import Lock
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 
 from app.api.deps import get_current_user
 from app.models.user import User
@@ -85,6 +85,59 @@ def enforce_diagnosis_rate_limit(current_user: User = Depends(get_current_user))
 # çünkü LLM maliyeti yok; buradaki amaç maliyet değil spam kontrolü -- tek bir
 # script'in kronik arıza havuzunu çöp kayıtlarla doldurmasını engellemek.
 issue_report_rate_limiter = InMemoryRateLimiter(max_requests=20, window_seconds=3600)
+
+
+# --------------------------------------------------------------------------
+# Kimlik doğrulama uç noktaları -- IP bazlı
+# --------------------------------------------------------------------------
+#
+# Giriş/kayıt uç noktaları henüz kimliği doğrulanmamış istekler alır, bu
+# yüzden kullanıcı kimliğine göre sayaç tutulamaz; anahtar IP adresidir.
+#
+# Sayılar bilinçli olarak farklı:
+#   - login  : 10/5dk  -> brute-force parola denemesini yavaşlatır ama
+#              yanlış yazan gerçek kullanıcıyı cezalandırmaz
+#   - register: 5/saat -> aynı IP'den sahte hesap üretimini sınırlar
+login_rate_limiter = InMemoryRateLimiter(max_requests=10, window_seconds=300)
+register_rate_limiter = InMemoryRateLimiter(max_requests=5, window_seconds=3600)
+
+
+def _client_ip(request: Request) -> str:
+    """
+    İstemci IP'si. Ters vekil (reverse proxy) arkasındaysa X-Forwarded-For
+    başlığındaki İLK adres gerçek istemcidir.
+
+    UYARI: Bu başlık istemci tarafından uydurulabilir. Railway/Vercel gibi
+    başlığı kendisi yazan bir platformun arkasında güvenilirdir; doğrudan
+    internete açık çalıştırılıyorsa güvenilmez ve limit atlatılabilir.
+    """
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _enforce_ip_limit(request: Request, limiter: InMemoryRateLimiter, action: str) -> None:
+    allowed, retry_after = limiter.check(_client_ip(request))
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                f"Çok fazla {action} denemesi yapıldı. "
+                f"Lütfen {retry_after} saniye sonra tekrar deneyin."
+            ),
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
+def enforce_login_rate_limit(request: Request) -> None:
+    """Parola deneme (brute-force) saldırılarını yavaşlatır."""
+    _enforce_ip_limit(request, login_rate_limiter, "giriş")
+
+
+def enforce_register_rate_limit(request: Request) -> None:
+    """Aynı IP'den toplu sahte hesap açılmasını sınırlar."""
+    _enforce_ip_limit(request, register_rate_limiter, "kayıt")
 
 
 def enforce_issue_report_rate_limit(current_user: User = Depends(get_current_user)) -> User:
