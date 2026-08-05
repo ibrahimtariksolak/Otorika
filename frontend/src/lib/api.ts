@@ -57,6 +57,31 @@ async function request<T>(
   return res.json() as Promise<T>;
 }
 
+/**
+ * Sorgu dizesi kurar -- `undefined`, `null` ve boş değerleri DÜŞÜRÜR.
+ *
+ * Neden gerekli: `new URLSearchParams({ engine_code: undefined })`
+ * sessizce `engine_code=undefined` üretir; yani JavaScript'in
+ * "değer yok" ifadesi, sunucuya "undefined" ADLI bir değer olarak gider.
+ *
+ * Bu gerçek bir hataya yol açtı: motor kodu opsiyonel olduğu hâlde boş
+ * bırakıldığında arama `ilike '%undefined%'` yapıp SIFIR sonuç
+ * döndürüyordu -- "opsiyonel" alanı boş bırakmak aramayı genişletmek
+ * yerine imkânsız hâle getiriyordu.
+ *
+ * Elle `new URLSearchParams(...)` yazmak yerine hep bunu kullanın.
+ */
+function toQuery(params: Record<string, string | number | undefined | null>): string {
+  const q = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null) continue;
+    const text = String(value).trim();
+    if (text === "") continue;
+    q.set(key, text);
+  }
+  return q.toString();
+}
+
 export const api = {
   register: (data: { email: string; full_name: string; password: string }) =>
     request<User>("/auth/register", { method: "POST", body: JSON.stringify(data) }),
@@ -162,10 +187,8 @@ export const api = {
       "/chronic-issues/stats"
     ),
 
-  searchChronicIssues: (params: { brand: string; model: string; engine_code?: string }) => {
-    const q = new URLSearchParams(params as Record<string, string>);
-    return request<ChronicIssue[]>(`/chronic-issues/search?${q.toString()}`);
-  },
+  searchChronicIssues: (params: { brand: string; model: string; engine_code?: string }) =>
+    request<ChronicIssue[]>(`/chronic-issues/search?${toQuery(params)}`),
 
   similarChronicIssues: (params: {
     description: string;
@@ -173,10 +196,7 @@ export const api = {
     model?: string;
     engine_code?: string;
   }) => {
-    const q = new URLSearchParams(
-      Object.fromEntries(Object.entries(params).filter(([, v]) => v)) as Record<string, string>
-    );
-    return request<ChronicIssueMatch[]>(`/chronic-issues/similar?${q.toString()}`);
+    return request<ChronicIssueMatch[]>(`/chronic-issues/similar?${toQuery(params)}`);
   },
 
   // --- Satın alma öncesi rapor ---
@@ -195,13 +215,7 @@ export const api = {
     },
     token?: string
   ) => {
-    const q = new URLSearchParams();
-    q.set("brand", params.brand);
-    q.set("model", params.model);
-    if (params.engine_code) q.set("engine_code", params.engine_code);
-    if (params.year) q.set("year", String(params.year));
-    if (params.mileage_km) q.set("mileage_km", String(params.mileage_km));
-    return request<VehicleReport>(`/vehicle-report?${q.toString()}`, { token });
+    return request<VehicleReport>(`/vehicle-report?${toQuery(params)}`, { token });
   },
 
   listReportQueries: (token: string) => request<ReportQuery[]>("/report-queries", { token }),
@@ -220,11 +234,12 @@ export const api = {
     model?: string;
     engine_code?: string;
   }) => {
-    const q = new URLSearchParams();
-    if (params.brand) q.set("brand", params.brand);
-    if (params.model) q.set("model", params.model);
-    if (params.engine_code) q.set("engine_code", params.engine_code);
-    const suffix = q.toString() ? `?${q.toString()}` : "";
+    const query = toQuery({
+      brand: params.brand,
+      model: params.model,
+      engine_code: params.engine_code,
+    });
+    const suffix = query ? `?${query}` : "";
     return request<DtcResult>(`/dtc/${encodeURIComponent(params.code)}${suffix}`);
   },
 

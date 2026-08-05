@@ -14,6 +14,26 @@ from app.models.chronic_issue import ChronicIssue
 from app.services.embedding_service import get_embedding_provider
 
 
+#: İstemcinin "değer yok" niyetini taşıyan ama metin olarak gelen değerler.
+#
+# `new URLSearchParams({ x: undefined })` sessizce `x=undefined` üretir;
+# yani JavaScript'in "değer yok" ifadesi sunucuya "undefined" ADLI bir
+# değer olarak gelir. Bu gerçek bir hataya yol açtı: motor kodu opsiyonel
+# olduğu hâlde boş bırakıldığında arama `ilike '%undefined%'` yapıp SIFIR
+# sonuç döndürüyordu.
+#
+# İstemci düzeltildi, ama sunucunun buna karşı da dayanıklı olması gerekir:
+# hiçbir aracın motor kodu "undefined" ya da "null" değildir, dolayısıyla
+# bunları filtre saymak yalnızca sessiz sıfır sonuç üretir.
+_EMPTYISH = frozenset({"", "undefined", "null", "none", "nan"})
+
+
+def _meaningful(value: str | None) -> str | None:
+    """Filtre olarak kullanılabilir mi? Değilse None döner."""
+    text = (value or "").strip()
+    return None if text.lower() in _EMPTYISH else text
+
+
 def find_similar_issues(
     db: Session,
     query_text: str,
@@ -34,6 +54,10 @@ def find_similar_issues(
         ChronicIssue,
         (1 - ChronicIssue.embedding.cosine_distance(query_embedding)).label("similarity"),
     )
+    # Bkz. _meaningful: "undefined"/"null" gibi metinler filtre sayilmaz.
+    brand = _meaningful(brand)
+    model = _meaningful(model)
+    engine_code = _meaningful(engine_code)
     if brand:
         stmt = stmt.where(ChronicIssue.brand.ilike(f"%{brand}%"))
     if model:
@@ -164,8 +188,9 @@ def search_by_vehicle(
     stmt = select(ChronicIssue).where(
         ChronicIssue.brand.ilike(f"%{brand}%"), ChronicIssue.model.ilike(f"%{model}%")
     )
-    if engine_code:
-        stmt = stmt.where(ChronicIssue.engine_code.ilike(f"%{engine_code}%"))
+    engine = _meaningful(engine_code)
+    if engine:
+        stmt = stmt.where(ChronicIssue.engine_code.ilike(f"%{engine}%"))
     # Sıralama olmadan sonuç kümesi rastgeleydi: 170 kayıttan hangi 50'sinin
     # döneceği veritabanının insafına kalıyordu. En çok doğrulanmış kayıt en
     # üstte olmalı -- kullanıcı için en bilgilendirici olan o.

@@ -78,6 +78,11 @@ export default function ChronicIssuesPage() {
   });
 
   const [results, setResults] = useState<ChronicIssue[] | null>(null);
+  const [lastQuery, setLastQuery] = useState<{
+    brand: string;
+    model: string;
+    engine_code?: string;
+  } | null>(null);
   const [similarResults, setSimilarResults] = useState<ChronicIssueMatch[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -88,11 +93,15 @@ export default function ChronicIssuesPage() {
     setLoading(true);
     setSimilarResults(null);
     try {
-      const data = await api.searchChronicIssues({
-        brand: filterForm.brand,
-        model: filterForm.model,
-        engine_code: filterForm.engine_code || undefined,
-      });
+      const query = {
+        brand: filterForm.brand.trim(),
+        model: filterForm.model.trim(),
+        engine_code: filterForm.engine_code.trim() || undefined,
+      };
+      const data = await api.searchChronicIssues(query);
+      // Sonuç başlığı, ARANAN şeyi gösterir -- kullanıcı arada formu
+      // değiştirmiş olabilir ve "3 kayıt" hangi araca ait belirsiz kalırdı.
+      setLastQuery(query);
       setResults(data);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Arama başarısız oldu.");
@@ -186,14 +195,25 @@ export default function ChronicIssuesPage() {
                   value={filterForm.model}
                   onChange={(v) => setFilterForm({ ...filterForm, model: v })}
                 />
-                <Autocomplete
-                  label="Motor kodu (opsiyonel)"
-                  placeholder={filterForm.model ? "Motor kodu giriniz" : "Önce model seçin"}
-                  suggestions={enginesOf(filterForm.brand, filterForm.model)}
-                  disabled={!filterForm.model}
-                  value={filterForm.engine_code}
-                  onChange={(v) => setFilterForm({ ...filterForm, engine_code: v })}
-                />
+                <div>
+                  <Autocomplete
+                    label="Motor kodu (opsiyonel)"
+                    placeholder={
+                      filterForm.model ? "Tüm motorlar" : "Önce model seçin"
+                    }
+                    suggestions={enginesOf(filterForm.brand, filterForm.model)}
+                    disabled={!filterForm.model}
+                    value={filterForm.engine_code}
+                    onChange={(v) => setFilterForm({ ...filterForm, engine_code: v })}
+                  />
+                  {/* "Opsiyonel"in ne anlama geldiğini AÇIKÇA söyle: boş
+                      bırakmak aramayı daraltmaz, genişletir. */}
+                  <p className="mt-1 text-xs text-foreground-dim">
+                    {filterForm.engine_code
+                      ? "Yalnızca bu motora ait kayıtlar gösterilir."
+                      : "Boş bırakırsan bu modelin tüm motorları taranır."}
+                  </p>
+                </div>
                 <Button type="submit" loading={loading} className="sm:col-span-3">
                   <Search size={16} />
                   Ara
@@ -261,8 +281,17 @@ export default function ChronicIssuesPage() {
 
           {results && (
             <div className="mt-10">
-              <p className="text-sm text-foreground-muted mb-4">
+              <p className="mb-4 text-sm text-foreground-muted">
                 {results.length} kayıt bulundu
+                {lastQuery && (
+                  <>
+                    {" — "}
+                    {lastQuery.brand} {lastQuery.model}
+                    {lastQuery.engine_code
+                      ? ` · ${lastQuery.engine_code}`
+                      : " · tüm motorlar"}
+                  </>
+                )}
               </p>
               {results.length === 0 ? (
                 <NoDataNotice headline="Bu marka/model için kayıtlı kronik arıza bulunamadı." />

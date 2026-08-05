@@ -330,3 +330,50 @@ def test_search_limit_is_capped(db_session):
     _add_issue(db_session, brand=brand)
     results = search_by_vehicle(db_session, brand=brand, model="308", limit=10_000)
     assert len(results) <= MAX_SEARCH_LIMIT
+
+
+# --------------------------------------------------------------------------
+# "undefined" tuzağı
+# --------------------------------------------------------------------------
+#
+# `new URLSearchParams({ x: undefined })` sessizce `x=undefined` üretir;
+# JavaScript'in "değer yok" ifadesi sunucuya "undefined" ADLI bir değer
+# olarak gelir. Gerçek kullanımda bu, motor kodu opsiyonel olduğu hâlde
+# boş bırakıldığında SIFIR sonuç döndürüyordu -- "opsiyonel" alanı boş
+# bırakmak aramayı genişletmek yerine imkânsız hâle getiriyordu.
+
+
+@pytest.mark.parametrize("emptyish", ["", "  ", "undefined", "null", "NULL", "None"])
+def test_search_ignores_emptyish_engine_code(db_session, emptyish):
+    """Anlamsız motor kodu FİLTRE SAYILMAMALI, aramayı boşa düşürmemeli."""
+    from app.services.chronic_issue_service import search_by_vehicle
+
+    brand = f"Marka{uuid.uuid4().hex[:6]}"
+    _add_issue(db_session, brand=brand, engine_code="1.0 TSI")
+
+    results = search_by_vehicle(
+        db_session, brand=brand, model="308", engine_code=emptyish
+    )
+    assert len(results) == 1, (
+        f"{emptyish!r} motor kodu sanılıp sonuç elendi -- opsiyonel alan "
+        "boş bırakılınca arama GENİŞLEMELİ."
+    )
+
+
+def test_search_without_engine_returns_superset(db_session):
+    """
+    Motor kodu verilmeyen arama, verilen aramanın ÜST KÜMESİ olmalı.
+    "Opsiyonel" kelimesinin anlamı budur.
+    """
+    from app.services.chronic_issue_service import search_by_vehicle
+
+    brand = f"Marka{uuid.uuid4().hex[:6]}"
+    _add_issue(db_session, brand=brand, engine_code="1.0 TSI", title="TSI arızası")
+    _add_issue(db_session, brand=brand, engine_code="1.6 TDI", title="TDI arızası")
+
+    with_engine = search_by_vehicle(db_session, brand=brand, model="308", engine_code="1.0 TSI")
+    without = search_by_vehicle(db_session, brand=brand, model="308")
+
+    assert len(with_engine) == 1
+    assert len(without) == 2
+    assert {i.id for i in with_engine} <= {i.id for i in without}
