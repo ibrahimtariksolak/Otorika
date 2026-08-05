@@ -14,33 +14,15 @@ Bu dosya üç şeyi tanımlar:
 BRAND_MAP'te olmayan markalar ingest sırasında tamamen atlanır -- yani
 "Türkiye'de satılmayan Buick/GMC/Ram" gibi kayıtlar veritabanına hiç girmez.
 """
+from seed.tr_market import nhtsa_brand_map
 
 # NHTSA'daki marka adı (upper-case) -> OtoIQ'daki marka adı.
-# Yalnızca hem ABD'de hem Türkiye'de satılan markalar listelenmiştir.
-BRAND_MAP: dict[str, str] = {
-    "ALFA ROMEO": "Alfa Romeo",
-    "AUDI": "Audi",
-    "BMW": "BMW",
-    "CHEVROLET": "Chevrolet",
-    "FIAT": "Fiat",
-    "FORD": "Ford",
-    "HONDA": "Honda",
-    "HYUNDAI": "Hyundai",
-    "JEEP": "Jeep",
-    "KIA": "Kia",
-    "LAND ROVER": "Land Rover",
-    "MAZDA": "Mazda",
-    "MERCEDES-BENZ": "Mercedes-Benz",
-    "MINI": "Mini",
-    "MITSUBISHI": "Mitsubishi",
-    "NISSAN": "Nissan",
-    "PORSCHE": "Porsche",
-    "SUZUKI": "Suzuki",
-    "TESLA": "Tesla",
-    "TOYOTA": "Toyota",
-    "VOLKSWAGEN": "Volkswagen",
-    "VOLVO": "Volvo",
-}
+#
+# Liste artık burada elle tutulmuyor: Türkiye pazarı marka kaydı tek yerde
+# (seed/tr_market.py) ve hangi markanın hangi kaynaktan doldurulabileceği
+# orada gerekçesiyle duruyor. Burada yalnızca NHTSA'da karşılığı olanlar
+# süzülür -- Renault/Peugeot/Opel gibi ABD'de satılmayanlar otomatik düşer.
+BRAND_MAP: dict[str, str] = nhtsa_brand_map()
 
 # ABD'de farklı isimle satılan modeller. Anahtar: (OtoIQ marka, ABD model adı)
 # -- büyük/küçük harf duyarsız karşılaştırılır (bkz. normalize_model).
@@ -62,6 +44,12 @@ MODEL_ALIASES: dict[tuple[str, str], str] = {
     ("Toyota", "COROLLA HATCHBACK"): "Auris",
     ("Volkswagen", "GOLF SPORTWAGEN"): "Golf",
     ("Volkswagen", "GOLF ALLTRACK"): "Golf",
+    # Fiat Tipo, Türkiye'de Egea adıyla satılır ve pazarın en yüksek hacimli
+    # modellerinden biridir. Bu eşleme olmadan Egea sorgusu boş döner.
+    ("Fiat", "TIPO"): "Egea",
+    ("Lexus", "RX 350"): "RX",
+    ("Lexus", "NX 300"): "NX",
+    ("Lexus", "UX 250H"): "UX",
 }
 
 # NHTSA'nın "components" alanındaki sabit kategori adlarının Türkçesi.
