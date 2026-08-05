@@ -523,7 +523,56 @@ Bu değişikliğin sebebi somut bir hatadır: iki liste zaten kaymıştı (web'd
 sınıf hatayı yapısal olarak imkânsız kılar. Birleştirme yalnızca **ekler**,
 asla silmez; küratörlüğü elle yapılmış Türkiye listesi korunur.
 
-### 4) Kullanıcı bildirimleri (crowdsource)
+### 4) Elle araştırma — NHTSA ve MOT'un ulaşamadığı araçlar
+
+Togg, Chery, Hongqi ve TR'ye özel motor varyantları hiçbir yabancı açık
+veri kaynağında yok. Bunlar elle araştırılıp girilir — ve elle giriş, veri
+kalitesinin en kolay bozulduğu yerdir. Bu yüzden format **zorlayıcıdır**:
+
+```bash
+# seed/manual/*.json dosyalarına kayıt yazın (biçim: seed/manual/_ORNEK.json)
+python -m seed.load_manual --dry-run    # önce doğrula
+python -m seed.load_manual
+```
+
+Doğrulamayı geçemeyen kayıt **yüklenmez** ve script sıfır dışı kodla biter
+(CI'a bağlanabilir). Kuralı hatırlamak zorunda kalmak, er ya da geç unutmak
+demektir.
+
+**Telif: olgu ≠ ifade.** Telif hakkı olguları korumaz, **anlatımı** korur.
+Bir makaleyi okuyup olguyu kendi cümlelerinizle yazmak serbesttir; cümleleri
+kopyalamak — ya da bir LLM'e yeniden yazdırmak — ihlaldir (işlenme eser).
+
+**Daha sinsi olan: tek kaynaktan sistematik çekme.** Tek tek olgular serbest
+olsa bile bir veritabanının önemli kısmını almak **ayrıca** ihlaldir
+(FSEK Ek m.8 — veritabanı yapımcısının hakkı). Doğrulayıcı bunu
+hatırlamaya değil kurala bağlar: **her kayıt en az iki bağımsız kaynak
+ister** (ya da tek bir resmi kaynak).
+
+**Güven seviyesi kanıtı aşamaz.** `high` demek için resmi (yargı/bilirkişi)
+ya da üretici kaynağı şarttır. Beş forum gönderisi `high` yapmaz — sayı,
+kaliteyi ikame etmez. Bu yalnızca dürüstlük değil sorumluluk meselesi:
+"X modelde Y arızası var" bir şirketin ürünü hakkında olgusal iddiadır ve
+yanlışsa iddia bizimdir.
+
+**En güvenli kaynak: yargı kararları.** Türkiye'de mevzuat ve yargı
+kararları **FSEK m.31 uyarınca telif korumasının dışındadır** —
+`karararama.yargitay.gov.tr` üzerinden herkese açık. Ayıplı mal davaları
+belirli marka/model/motor için açılır, arıza bilirkişi raporuyla teknik
+olarak tespit edilir ve dosya numarasıyla doğrulanabilir. Yani hem telif
+açısından en güvenli hem kanıt olarak en güçlü kaynak; `confidence: high`
+hak eden nadir kaynaklardan. Sınırı: dava açılacak kadar ciddi arızaları
+görürsünüz, küçük kronik sorunları göremezsiniz.
+
+> **Otomatik kazıma yapılmaz.** Ne Yargıtay sistemine ne YouTube'a
+> otomatik istek atılır. YouTube transkriptlerini toplu çekmek ayrıca
+> kullanım şartları ihlalidir (telifden ayrı bir başlık) ve Türkçe otomatik
+> transkriptler teknik terimleri bozduğu için LLM'e verildiğinde
+> **kendinden emin saçmalık** üretir — projenin "her cümlenin arkasında
+> izlenebilir bir kayıt var" iddiasının tam tersi. Video ve makale
+> **ipucudur**; kaydı insan yazar, kaynak künyesi `source_note`'a girer.
+
+### 5) Kullanıcı bildirimleri (crowdsource)
 
 Bu, **Togg, Chery ve Hongqi için tek kaynaktır** — hiçbir yabancı açık veri
 kaynağında yoklar. Aynı şekilde TR'ye özel motor varyantları, yakıt kalitesi

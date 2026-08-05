@@ -35,6 +35,15 @@ class ChronicIssueSourceType(str, enum.Enum):
     # Ayri bir tip olmasinin sebebi: bu kayitlar ABD pazari verisine dayanir ve
     # arayuzde "kaynak: NHTSA" olarak ayirt edilebilmelidir.
     NHTSA = "nhtsa"
+    # Resmi/hukuki kaynak: yargi karari, bilirkisi raporu, resmi kurum
+    # bildirimi. Ayri bir tip cunku bu kayitlarin epistemik statusu
+    # farklidir -- editoryal arastirma bir derleyicinin kanaatidir,
+    # community kullanici beyanidir; yargi karari ise bilirkisi teknik
+    # tespitine dayanir ve dosya numarasiyla dogrulanabilir.
+    #
+    # Ayrica telif acisindan en guvenli kaynak: Turkiye'de mevzuat ve
+    # yargi kararlari FSEK m.31 uyarinca telif korumasi disindadir.
+    OFFICIAL = "official"
 
 
 class ChronicIssueConfidence(str, enum.Enum):

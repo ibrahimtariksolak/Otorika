@@ -1,0 +1,85 @@
+[
+  {
+    "_aciklama": [
+      "BU BIR SABLON DOSYASIDIR -- icindeki kayit uydurmadir, yuklenmemelidir.",
+      "Kendi kayitlariniz icin bu klasore yeni bir .json dosyasi acin",
+      "(ornegin renault.json, togg.json) ve bu bicimi izleyin.",
+      "",
+      "ALTIN KURAL: kaynaktan METIN KOPYALAMAYIN.",
+      "Kaynagi okuyun, OLGUYU ogrenin, kendi cumlelerinizle yazin.",
+      "Telif hakki olgulari korumaz, anlatimi korur.",
+      "",
+      "'sources' alanina kaynagin NE OLDUGU yazilir, ne DEDIGI degil.",
+      "En az iki bagimsiz kaynak gerekir (ya da tek bir resmi kaynak).",
+      "Bu sart, tek bir siteden sistematik kopyalamayi yapisal olarak engeller."
+    ],
+
+    "brand": "Renault",
+    "model": "Megane",
+    "engine_code": "1.5 dCi",
+    "year_from": 2014,
+    "year_to": 2019,
+
+    "title": "Enjektör geri dönüş hattında kaçak",
+    "symptom": "Soğuk çalıştırmada zor ateşleme, rölantide düzensiz çalışma ve motor uyarı lambasının aralıklı yanması. İleri aşamada güç kaybı görülür.",
+    "probable_cause": "Enjektör geri dönüş hortumlarının conta yüzeylerinde zamanla sertleşme oluşuyor ve yakıt basıncı düşüyor.",
+
+    "estimated_cost_min_try": null,
+    "estimated_cost_max_try": null,
+
+    "confidence": "low",
+
+    "sources": [
+      {
+        "kind": "technical",
+        "reference": "Bağımsız teknik inceleme yayını, 1.5 dCi motor ailesi analizi",
+        "accessed": "2026-08-05",
+        "note": "Kaynağın ne olduğu yazılır; metni kopyalanmaz."
+      },
+      {
+        "kind": "social",
+        "reference": "Sahip forumu — aynı belirtiyi bildiren 4 ayrı kullanıcı",
+        "accessed": "2026-08-05",
+        "note": ""
+      }
+    ],
+
+    "notes": "Maliyet bilerek boş: rapor bunu 'bilinmiyor' olarak doğru işler. Bir sitenin tahminini kopyalamak yerine yetkili servisten teyit alın."
+  },
+
+  {
+    "_aciklama": [
+      "IKINCI ORNEK: resmi kaynakli kayit.",
+      "Yargi kararlari FSEK m.31 uyarinca telif korumasi disindadir --",
+      "hem en guvenilir hem telif acisindan en guvenli kaynak turudur.",
+      "Bilirkisi tespitine dayandigi icin TEK BASINA yeterlidir ve",
+      "'high' guven seviyesini hak eder."
+    ],
+
+    "brand": "Fiat",
+    "model": "Egea",
+    "engine_code": "1.6 Multijet",
+    "year_from": 2016,
+    "year_to": 2021,
+
+    "title": "Debriyaj balatasında erken aşınma",
+    "symptom": "Kalkışta debriyaj pedalının kavrama noktası belirgin şekilde yükseliyor, yokuşta kaymalı kavrama ve yanık kokusu ortaya çıkıyor.",
+    "probable_cause": "Bilirkişi raporunda balata malzemesinin beklenen ömründen erken aşındığı tespit edilmiş; kullanım hatası bulunmamıştır.",
+
+    "estimated_cost_min_try": null,
+    "estimated_cost_max_try": null,
+
+    "confidence": "high",
+
+    "sources": [
+      {
+        "kind": "official",
+        "reference": "Örnek: Yargıtay [Daire] E.[YYYY]/[No], K.[YYYY]/[No] — ayıplı mal",
+        "accessed": "2026-08-05",
+        "note": "Dosya numarası doğrulanabilir olmalı. Karar metnini kopyalamayın; tespiti kendi cümlenizle özetleyin."
+      }
+    ],
+
+    "notes": "Bu şablondaki dosya numarası uydurmadır; gerçek kayıtta karararama.yargitay.gov.tr üzerinden doğrulanmış numara yazılmalıdır."
+  }
+]
