@@ -212,7 +212,7 @@ def test_report_with_auth_is_recorded(client, register_and_login):
     assert len(history) == 1
     assert history[0]["brand"] == brand
     assert history[0]["engine_code"] == "1.2 PureTech"
-    assert history[0]["verdict"] == "veri_yok"
+    assert history[0]["issue_count"] == 0
 
 
 def test_invalid_token_does_not_break_public_report(client):

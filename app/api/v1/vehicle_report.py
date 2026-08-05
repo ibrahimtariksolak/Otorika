@@ -75,9 +75,8 @@ def _record_query(db: Session, user: User, report) -> None:
             engine_code=report.engine_code,
             year=report.year,
             mileage_km=report.mileage_km,
-            overall_score=report.overall_score,
-            verdict=report.verdict,
-            issue_count=len(report.known_issues),
+            issue_count=report.issue_count,
+            safety_critical_count=report.safety_critical_count,
         )
     )
     db.flush()

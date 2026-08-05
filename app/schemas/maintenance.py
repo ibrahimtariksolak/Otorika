@@ -68,7 +68,6 @@ class ReportQueryRead(BaseModel):
     engine_code: str | None
     year: int | None
     mileage_km: int | None
-    overall_score: int
-    verdict: str
+    safety_critical_count: int
     issue_count: int
     created_at: datetime

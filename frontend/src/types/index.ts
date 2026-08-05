@@ -44,23 +44,21 @@ export interface ChronicIssueMatch {
   similarity: number | null;
 }
 
-/** Satın alma öncesi raporun sistem bazlı skor kırılımı. */
-export interface CategoryScore {
+/**
+ * Bir sistemde KAÇ kayıt olduğu -- puan DEĞİL.
+ *
+ * Puanlama kaldırıldı: şikayet sayısı bir kesirin yalnızca payı. Kaç
+ * aracın yolda olduğunu bilmediğimiz için "34 kayıt"ın ne kadar kötü
+ * olduğunu söyleyemeyiz -- ve en çok satan araç en çok şikayeti
+ * topladığı için skor, güvenilirliği değil satış hacmini ölçüyordu.
+ */
+export interface CategorySummary {
   category: string;
   label: string;
-  /**
-   * 0-100, yüksek = iyi. `null` ise veritabanında bu sisteme ait kayıt YOK.
-   * Bu 100 ile aynı şey değildir: 100 "tarandı, temiz", null "bilgimiz yok".
-   */
-  score: number | null;
   issue_count: number;
+  /** Fren / süspansiyon: kaza riski, sayıdan bağımsız olarak vurgulanır. */
+  safety_critical: boolean;
 }
-
-export type Verdict =
-  | "alinabilir"
-  | "pazarlikla_alinir"
-  | "dikkatli_olun"
-  | "veri_yok";
 
 export interface VehicleReport {
   brand: string;
@@ -68,14 +66,20 @@ export interface VehicleReport {
   engine_code: string | null;
   year: number | null;
   mileage_km: number | null;
-  overall_score: number;
-  verdict: Verdict;
-  verdict_reason: string;
   known_issues: ChronicIssue[];
-  category_scores: CategoryScore[];
+  category_summaries: CategorySummary[];
   top_risks: ChronicIssue[];
   seller_questions: string[];
   inspection_checklist: string[];
+
+  // --- Veri kapsamı: rapor puan vermediği için bunlar asıl bilgidir ---
+  issue_count: number;
+  /** Seçilen motora ait kayıt sayısı. */
+  engine_specific_count: number;
+  /** Motoru belirtilmemiş, model geneline ait kayıt sayısı. */
+  model_wide_count: number;
+  safety_critical_count: number;
+
   total_verifications: number;
   data_confidence: "low" | "medium" | "high";
 }
@@ -87,9 +91,8 @@ export interface ReportQuery {
   engine_code: string | null;
   year: number | null;
   mileage_km: number | null;
-  overall_score: number;
-  verdict: Verdict;
   issue_count: number;
+  safety_critical_count: number;
   created_at: string;
 }
 

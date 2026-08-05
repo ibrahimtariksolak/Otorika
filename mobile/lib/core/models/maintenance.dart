@@ -106,8 +106,7 @@ class ReportQuery {
   final String? engineCode;
   final int? year;
   final int? mileageKm;
-  final int overallScore;
-  final String verdict;
+  final int safetyCriticalCount;
   final int issueCount;
   final DateTime createdAt;
 
@@ -118,8 +117,7 @@ class ReportQuery {
     required this.engineCode,
     required this.year,
     required this.mileageKm,
-    required this.overallScore,
-    required this.verdict,
+    required this.safetyCriticalCount,
     required this.issueCount,
     required this.createdAt,
   });
@@ -132,8 +130,7 @@ class ReportQuery {
       engineCode: json['engine_code'] as String?,
       year: json['year'] as int?,
       mileageKm: json['mileage_km'] as int?,
-      overallScore: json['overall_score'] as int,
-      verdict: json['verdict'] as String,
+      safetyCriticalCount: (json['safety_critical_count'] as int?) ?? 0,
       issueCount: (json['issue_count'] as int?) ?? 0,
       createdAt: DateTime.parse(json['created_at'] as String),
     );

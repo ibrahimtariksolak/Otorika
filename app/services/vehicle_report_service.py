@@ -8,16 +8,29 @@ iddialar ortaya atmak demekti. Bunun yerine rapordaki her cümle mevcut
 `chronic_issues` kayıtlarından türetiliyor -- yani her ifadenin arkasında
 `verification_count` ve `source_note` ile izlenebilir bir kayıt var.
 
-Rapor altı bölümden oluşur:
-  1. known_issues        -> eşleşen kronik arıza kayıtları
-  2. category_scores     -> motor/şanzıman/elektrik... kırılımlı risk skoru
-  3. top_risks           -> en çok doğrulanmış 5 kayıt, aciliyet sırasıyla
-  4. seller_questions    -> kayıtlardan üretilmiş, satıcıya sorulacak sorular
-  5. inspection_checklist-> muayenede bakılacak maddeler
-  6. verdict             -> tek cümlelik karar + gerekçe
+PUAN VERİLMEZ -- ve bu bilinçli bir karar.
 
-Kilometre ve model yılı, kaydın "bu araca ne kadar uyduğunu" belirler:
-yüksek km ve yaş, aynı kaydı daha yüksek riskli yapar (bkz. _issue_weight).
+Rapor eskiden 0-100 arası bir skor ve "ALINABİLİR / DİKKATLİ OLUN" gibi
+bir hüküm üretiyordu. İkisi de kaldırıldı, çünkü elimizdeki şikayet
+sayısı bir kesirin yalnızca PAYI: kaç aracın yolda olduğunu (payda)
+bilmiyoruz. Sonuç, güvenilirliği değil SATIŞ HACMİNİ ölçüyordu --
+dünyanın en çok satan otomobili en çok şikayeti de topladığı için
+Toyota Corolla 63 kayıtla "DİKKATLİ OLUN", yılda birkaç yüz satan bir
+araç 3 kayıtla "temiz" görünüyordu.
+
+Aynı ilkeyi muayene verisinde (inspection_stats) zaten uyguluyoruz:
+orada payda (test_count) ve baseline var, o yüzden orada oran yayınlamak
+meşru. Burada yok, dolayısıyla oran da yok.
+
+Rapor artık beş bölümden oluşur ve hepsi OLGUSALDIR:
+  1. known_issues         -> eşleşen kronik arıza kayıtları
+  2. category_summaries   -> hangi sistemde KAÇ kayıt var (puan değil)
+  3. top_risks            -> en çok doğrulanmış 5 kayıt
+  4. seller_questions     -> kayıtlardan üretilmiş, satıcıya sorulacak sorular
+  5. inspection_checklist -> muayenede bakılacak maddeler
+
+Ayrıca veri kapsamı açıkça bildirilir: kaç kayıt seçilen motora ait, kaçı
+model geneline ait, kaçı güvenlik kategorisinde.
 """
 from __future__ import annotations
 
@@ -34,88 +47,34 @@ from app.services.issue_category import (
     categorize,
 )
 
-# Güven seviyesi, kaydın skora katkısını doğrudan ölçekler. Düşük güvenli
-# (az doğrulanmış) bir kayıt, yüksek güvenli bir kayıt kadar ağır basmamalı.
-_CONFIDENCE_WEIGHT = {"high": 1.0, "medium": 0.65, "low": 0.35}
-
-# Bir kategori için tek kayıtta düşülebilecek azami puan. Kategori skoru
-# 100'den başlar ve kayıtların ağırlıklı toplamı kadar düşer.
-_MAX_PENALTY_PER_ISSUE = 22.0
-
-# Yüksek kilometre eşiği: bu değerin üstünde aşınmaya bağlı arızaların
-# gerçekleşme olasılığı belirgin artar, kayıtlar daha ağır sayılır.
+# Kontrol listesinde "kilometre yüksek" uyarısı için eşik. Skorlamada
+# değil, yalnızca metinsel bir hatırlatmada kullanılır -- bu bir puan
+# çarpanı değil, kullanıcıya somut bir soru sordurma amacı taşır.
 _HIGH_MILEAGE_KM = 150_000
-_VERY_HIGH_MILEAGE_KM = 250_000
-
-# --------------------------------------------------------------------------
-# Ciddiyet ağırlığı: her kronik arıza eşit değildir
-# --------------------------------------------------------------------------
-#
-# Eskiden her kayıt aynı puanı düşürüyordu; bu, torpido gıcırtısı ile
-# şanzıman patlamasını eşitliyordu. Ciddiyet iki bileşenden hesaplanır:
-#
-#   M (maliyet)  -> tahmini onarım tutarı
-#   G (güvenlik) -> arızanın sürüş güvenliğine etkisi
-#
-# Güvenlik etkisi kategoriden türetilir: fren/direksiyon/süspansiyon
-# arızası yolda kalma değil kaza riskidir; multimedya donması değildir.
-_SAFETY_WEIGHT: dict[IssueCategory, float] = {
-    IssueCategory.BRAKES: 1.5,
-    IssueCategory.SUSPENSION: 1.35,  # direksiyon da bu kategoride
-    IssueCategory.ENGINE: 1.15,
-    IssueCategory.TRANSMISSION: 1.15,
-    IssueCategory.FUEL: 1.0,
-    IssueCategory.ELECTRICAL: 0.9,
-    IssueCategory.BODY: 0.7,
-    IssueCategory.OTHER: 0.9,
-}
-
-# Maliyet eşikleri (TL). Onarımı 5.000 TL olan bir arıza ile 60.000 TL
-# olan aynı ağırlıkta değerlendirilmemeli.
-_COST_TIERS: tuple[tuple[float, float], ...] = (
-    (10_000, 0.7),   # ucuz onarım
-    (30_000, 1.0),   # orta
-    (60_000, 1.35),  # pahalı
-)
-_COST_WEIGHT_MAX = 1.6
-
-
-def _cost_weight(issue: ChronicIssue) -> float:
-    """
-    Onarım maliyetine göre ağırlık.
-
-    Maliyet bilinmiyorsa (None) 1.0 döner -- bilinmeyeni "pahalı" varsayıp
-    skoru düşürmek, veri eksikliğini araç aleyhine yorumlamak olurdu.
-
-    Garanti kapsamında ücretsiz onarılan arızalarda maliyet 0'dır.
-    Bu, arızanın önemsiz olduğu anlamına GELMEZ -- güvenlik etkisi ayrıca
-    hesaplanır -- ama cebe etkisi olmadığı için maliyet çarpanı düşüktür.
-    """
-    cost = issue.estimated_cost_max_try
-    if cost is None:
-        return 1.0
-    cost = float(cost)
-    if cost <= 0:
-        return 0.75
-    for threshold, weight in _COST_TIERS:
-        if cost <= threshold:
-            return weight
-    return _COST_WEIGHT_MAX
-
-
-def _severity_weight(issue: ChronicIssue, category: IssueCategory) -> float:
-    """Maliyet ve güvenlik etkisinin birleşik ciddiyet çarpanı."""
-    return _cost_weight(issue) * _SAFETY_WEIGHT.get(category, 1.0)
 
 
 @dataclass
-class CategoryScore:
+class CategorySummary:
+    """
+    Bir sistemde KAÇ kayıt olduğu -- puan DEĞİL.
+
+    Puanlama neden kaldırıldı: elimizdeki şikayet sayısı bir kesirin
+    yalnızca PAYI. Kaç aracın yolda olduğunu (payda) bilmediğimiz için
+    "34 kayıt" ne kadar kötü olduğunu söylemez. Dünyanın en çok satan
+    otomobili en çok şikayeti de toplar; Corolla 63 kayıtla "riskli",
+    yılda 200 satan bir araç 3 kayıtla "temiz" görünüyordu.
+
+    Aynı ilkeyi muayene verisinde (inspection_stats) zaten uyguluyoruz:
+    orada payda (test_count) ve baseline var, o yüzden orada oran
+    yayınlamak meşru. Burada yok.
+    """
+
     category: IssueCategory
     label: str
-    # None = bu sistemde veritabanında kayıt YOK. 100 ile karıştırılmamalı:
-    # 100 "tarandı, temiz çıktı" demek olurdu; None "hakkında bilgimiz yok".
-    score: int | None
     issue_count: int
+    # Bu kategorideki kayıtlardan kaçı güvenlik açısından kritik bir
+    # sistemde (fren, direksiyon/süspansiyon). Sayıdan daha bilgilendirici.
+    safety_critical: bool = False
 
 
 @dataclass
@@ -126,59 +85,31 @@ class VehicleReport:
     year: int | None
     mileage_km: int | None
 
-    overall_score: int
-    verdict: str
-    verdict_reason: str
-
     known_issues: list[ChronicIssue] = field(default_factory=list)
-    category_scores: list[CategoryScore] = field(default_factory=list)
+    category_summaries: list[CategorySummary] = field(default_factory=list)
     top_risks: list[ChronicIssue] = field(default_factory=list)
     seller_questions: list[str] = field(default_factory=list)
     inspection_checklist: list[str] = field(default_factory=list)
 
-    # Rapor kalitesini kullanıcıya dürüstçe bildirmek için: kaç kayda
-    # dayanıyor ve bunların kaçı doğrulanmış. Veri azsa arayüz bunu söylemeli.
+    # --- Veri kapsamı: kullanıcı neye baktığını bilmeli ---------------
+    #
+    # Rapor artık puan vermediği için, "ne kadar bilgiye dayanıyor"
+    # sorusunun cevabı ürünün kendisi. Bu alanlar onu açıkça söyler.
+    issue_count: int = 0
+    # Seçilen motora AİT kayıt sayısı.
+    engine_specific_count: int = 0
+    # Motoru belirtilmemiş, model geneline ait kayıt sayısı. NHTSA
+    # verisinin %77'sinde motor kodu yok; bunları "senin motorunun
+    # sorunu" gibi göstermek yanıltıcı olurdu.
+    model_wide_count: int = 0
+    # Güvenlik açısından kritik sistemlerde (fren, direksiyon/süspansiyon)
+    # kayıt sayısı -- toplam sayıdan daha anlamlı bir uyarı.
+    safety_critical_count: int = 0
     total_verifications: int = 0
     data_confidence: str = "low"
 
 
-def _mileage_factor(mileage_km: int | None) -> float:
-    """Yüksek kilometre, aşınmaya bağlı kayıtların ağırlığını artırır."""
-    if mileage_km is None:
-        return 1.0
-    if mileage_km >= _VERY_HIGH_MILEAGE_KM:
-        return 1.35
-    if mileage_km >= _HIGH_MILEAGE_KM:
-        return 1.15
-    return 1.0
 
-
-def _age_factor(year: int | None) -> float:
-    """Araç yaşı arttıkça elektrik/conta kaynaklı arıza olasılığı artar."""
-    if year is None:
-        return 1.0
-    age = date.today().year - year
-    if age >= 15:
-        return 1.25
-    if age >= 8:
-        return 1.1
-    return 1.0
-
-
-def _issue_weight(issue: ChronicIssue, mileage_km: int | None, year: int | None) -> float:
-    """
-    Bir kaydın skora katkı ağırlığı.
-
-    Üç çarpan: kaydın güven seviyesi, aracın kilometresi ve yaşı. Doğrulama
-    sayısı da hafifçe etki eder ama logaritmik değil, tavanlı bir katkıyla --
-    500 şikayetli bir kayıt, 20 şikayetlilinin 25 katı ağır olmamalı.
-    """
-    confidence = _CONFIDENCE_WEIGHT.get(
-        issue.confidence.value if hasattr(issue.confidence, "value") else str(issue.confidence),
-        0.5,
-    )
-    verification_bonus = min((issue.verification_count or 0) / 40.0, 0.5)
-    return (confidence + verification_bonus) * _mileage_factor(mileage_km) * _age_factor(year)
 
 
 def _category_of(issue: ChronicIssue) -> IssueCategory:
@@ -190,61 +121,45 @@ def _category_of(issue: ChronicIssue) -> IssueCategory:
     )
 
 
-def _build_category_scores(
-    issues: list[ChronicIssue], mileage_km: int | None, year: int | None
-) -> list[CategoryScore]:
+#: Guvenlik acisindan kritik sistemler. Bu kategorilerdeki bir kayit,
+#: sayidan bagimsiz olarak kullaniciya ayrica bildirilir: fren ya da
+#: direksiyon arizasi yolda kalma degil KAZA riskidir.
+SAFETY_CRITICAL_CATEGORIES: frozenset[IssueCategory] = frozenset(
+    {IssueCategory.BRAKES, IssueCategory.SUSPENSION}
+)
+
+
+def _build_category_summaries(issues: list[ChronicIssue]) -> list[CategorySummary]:
     """
-    Her kategori için 0-100 arası bir skor.
+    Kategori basina KAYIT SAYISI -- puan degil.
 
-    ÖNEMLİ: Kaydı olmayan kategorinin skoru `None`'dır, 100 DEĞİL.
+    Puanlama kaldirildi cunku sikayet sayisi bir kesirin yalnizca PAYI:
+    kac aracin yolda oldugunu bilmeden "34 kayit" ne kadar kotu oldugunu
+    soylemez. Dunyanin en cok satan otomobili en cok sikayeti de toplar.
 
-    Eskiden kayıtsız kategoriler 100 puanla listeleniyordu ve arayüzde
-    dolu yeşil çubuk olarak görünüyordu. Bu yanlıştı: "veritabanımızda
-    kayıt yok" ile "bu sistemde sorun yok" aynı şey değil. Veri
-    eksikliğini aracın lehine yorumlamak, raporun geri kalanındaki
-    dürüstlük iddiasını çürütüyordu -- özellikle veritabanının henüz
-    dolmadığı markalarda araç olduğundan iyi görünüyordu.
-
-    Kategori listede kalmaya devam eder (kullanıcı hangi sistemlerin
-    tarandığını görmeli) ama nötr "kayıt yok" durumuyla.
+    Kaydi olmayan kategori listede GORUNMEZ. Eskiden gorunuyordu ve
+    "kayit yok" yaziyordu; ama artik gosterilecek bir puan olmadigi icin
+    bos satirlar yalnizca gurultu. Hangi sistemlerin tarandigi bilgisi
+    rapor metninde veriliyor.
     """
-    penalties: dict[IssueCategory, float] = {}
     counts: dict[IssueCategory, int] = {}
-
     for issue in issues:
         category = _category_of(issue)
-        # Puan kesintisi üç şeyin çarpımı: kaydın güvenilirliği (_issue_weight),
-        # arızanın ciddiyeti (maliyet x güvenlik) ve taban kesinti.
-        # Ciddiyet çarpanı olmadan torpido gıcırtısı ile şanzıman patlaması
-        # aynı puanı düşürüyordu.
-        weight = _issue_weight(issue, mileage_km, year) * _severity_weight(issue, category)
-        penalties[category] = penalties.get(category, 0.0) + weight * _MAX_PENALTY_PER_ISSUE
         counts[category] = counts.get(category, 0) + 1
 
-    scores: list[CategoryScore] = []
-    for category in IssueCategory:
-        if category is IssueCategory.OTHER and category not in counts:
-            continue  # kaydı yoksa "Diğer" kovasını hiç gösterme
-        count = counts.get(category, 0)
-        if count == 0:
-            # Kayıt yok -> skor da yok. Bkz. yukarıdaki açıklama.
-            score: int | None = None
-        else:
-            penalty = penalties.get(category, 0.0)
-            score = int(round(max(0.0, 100.0 - penalty)))
-        scores.append(
-            CategoryScore(
-                category=category,
-                label=CATEGORY_LABELS_TR[category],
-                score=score,
-                issue_count=count,
-            )
+    summaries = [
+        CategorySummary(
+            category=category,
+            label=CATEGORY_LABELS_TR[category],
+            issue_count=count,
+            safety_critical=category in SAFETY_CRITICAL_CATEGORIES,
         )
-
-    # En riskli kategori en üstte, kayıtsız olanlar en sonda: skoru olmayan
-    # kategoriyi listenin başına koymak, "en riskli" izlenimi verirdi.
-    scores.sort(key=lambda item: (item.score is None, item.score or 0, -item.issue_count))
-    return scores
+        for category, count in counts.items()
+    ]
+    # Guvenlik kategorileri once, sonra kayit sayisina gore. Siralama
+    # "en cok kayit en riskli" demek DEGIL -- yalnizca okuma sirasi.
+    summaries.sort(key=lambda s: (not s.safety_critical, -s.issue_count, s.label))
+    return summaries
 
 
 def _seller_questions(issues: list[ChronicIssue]) -> list[str]:
@@ -362,35 +277,6 @@ def _inspection_checklist(
     return checklist
 
 
-def _verdict(overall_score: int, issue_count: int) -> tuple[str, str]:
-    """Tek cümlelik karar + gerekçe."""
-    if issue_count == 0:
-        return (
-            "veri_yok",
-            "Bu araç için veritabanımızda kayıtlı kronik arıza bulunamadı. "
-            "Bu, aracın sorunsuz olduğu anlamına gelmez — yalnızca elimizde "
-            "kayıt olmadığını gösterir. Yetkili serviste ekspertiz yaptırın.",
-        )
-    if overall_score >= 75:
-        return (
-            "alinabilir",
-            "Bilinen kronik arıza sayısı sınırlı. Yine de aşağıdaki kontrol "
-            "listesini uygulayıp ekspertiz yaptırmadan karar vermeyin.",
-        )
-    if overall_score >= 50:
-        return (
-            "pazarlikla_alinir",
-            "Bu araç/motor grubunda bilinen kronik arızalar var. Onarım "
-            "maliyetlerini pazarlık payı olarak kullanabilirsiniz; alım öncesi "
-            "ilgili sistemleri mutlaka kontrol ettirin.",
-        )
-    return (
-        "dikkatli_olun",
-        "Bu araç/motor grubunda yaygın ve maliyetli kronik arıza kayıtları var. "
-        "Servis geçmişi eksiksiz belgelenmiyorsa uzak durmanız önerilir.",
-    )
-
-
 def build_report(
     db: Session,
     brand: str,
@@ -420,19 +306,35 @@ def build_report(
 
     issues = list(db.execute(stmt).scalars().all())
 
-    category_scores = _build_category_scores(issues, mileage_km, year)
+    category_summaries = _build_category_summaries(issues)
 
-    # Genel skor: SADECE kayıt bulunan kategorilerin ortalaması. Kaydı
-    # olmayan kategorileri ortalamaya katmak skoru yapay olarak yukarı
-    # çekerdi -- 8 kategoriden 1'i sorunluysa ortalama 88 çıkardı.
+    # --- Veri kapsami ---------------------------------------------------
     #
-    # Hiç kayıt yoksa 100 döner AMA bu "araç temiz" demek değildir; o
-    # durumda verdict "veri_yok" olur ve arayüz skoru hiç göstermez.
-    # API tüketicisi de skora değil verdict'e bakmalı: `veri_yok` iken
-    # overall_score anlamsızdır.
-    scored = [c for c in category_scores if c.issue_count > 0]
-    overall_score = (
-        int(round(sum(c.score for c in scored) / len(scored))) if scored else 100
+    # Rapor artik puan vermiyor, dolayisiyla "ne kadar bilgiye dayaniyor"
+    # sorusunun cevabini acikca vermek zorunda.
+    #
+    # Motoru belirtilmemis kayitlari AYIRIYORUZ. NHTSA verisinin %77'sinde
+    # motor kodu yok ve bunlar sorguda "her motora uyar" sayiliyor; yani
+    # kullanici hangi motoru secerse secsin ayni kayitlari goruyordu.
+    # Bunlari "senin motorunun sorunu" gibi sunmak yaniltici olur.
+    wanted_engine = (engine_code or "").strip().lower()
+    engine_specific = 0
+    model_wide = 0
+    for issue in issues:
+        code = (issue.engine_code or "").strip().lower()
+        if not code:
+            model_wide += 1
+        elif wanted_engine and wanted_engine in code:
+            engine_specific += 1
+        else:
+            # Motor kodu var ama sorgudaki motorla eslesmiyor: kullanici
+            # motor secmemis demektir, kayit yine model geneline ait sayilir.
+            model_wide += 1
+
+    safety_critical_count = sum(
+        summary.issue_count
+        for summary in category_summaries
+        if summary.safety_critical
     )
 
     top_risks = sorted(
@@ -448,22 +350,21 @@ def build_report(
     else:
         data_confidence = "low"
 
-    verdict, verdict_reason = _verdict(overall_score, len(issues))
-
     return VehicleReport(
         brand=brand.strip(),
         model=model.strip(),
         engine_code=(engine_code or "").strip() or None,
         year=year,
         mileage_km=mileage_km,
-        overall_score=overall_score,
-        verdict=verdict,
-        verdict_reason=verdict_reason,
         known_issues=issues,
-        category_scores=category_scores,
+        category_summaries=category_summaries,
         top_risks=top_risks,
         seller_questions=_seller_questions(issues),
         inspection_checklist=_inspection_checklist(issues, mileage_km, year),
+        issue_count=len(issues),
+        engine_specific_count=engine_specific,
+        model_wide_count=model_wide,
+        safety_critical_count=safety_critical_count,
         total_verifications=total_verifications,
         data_confidence=data_confidence,
     )

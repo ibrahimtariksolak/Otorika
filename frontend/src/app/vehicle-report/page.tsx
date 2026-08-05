@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Gauge,
   HelpCircle,
+  Info,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
@@ -14,39 +15,12 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { CategoryScoreBar } from "@/components/CategoryScoreBar";
 import { VehiclePicker } from "@/components/VehiclePicker";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FadeIn } from "@/components/motion/FadeIn";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import type { ReportQuery, VehicleReport, Verdict } from "@/types";
-
-const VERDICT_META: Record<
-  Verdict,
-  { label: string; className: string; dotClassName: string }
-> = {
-  alinabilir: {
-    label: "ALINABİLİR",
-    className: "bg-success/10 text-success",
-    dotClassName: "bg-success",
-  },
-  pazarlikla_alinir: {
-    label: "PAZARLIKLA ALINIR",
-    className: "bg-accent/10 text-accent",
-    dotClassName: "bg-accent",
-  },
-  dikkatli_olun: {
-    label: "DİKKATLİ OLUN",
-    className: "bg-danger/10 text-danger",
-    dotClassName: "bg-danger",
-  },
-  veri_yok: {
-    label: "VERİ YOK",
-    className: "bg-surface-muted text-foreground-muted",
-    dotClassName: "bg-foreground-muted",
-  },
-};
+import type { ReportQuery, VehicleReport } from "@/types";
 
 const DATA_CONFIDENCE_TEXT: Record<string, string> = {
   high: "Bu rapor geniş bir kayıt tabanına dayanıyor.",
@@ -159,8 +133,8 @@ export default function VehicleReportPage() {
             </h1>
             <p className="mt-2 text-foreground-muted leading-relaxed">
               Almayı düşündüğün aracın bilgilerini gir; bilinen kronik arızaları,
-              sistem bazlı risk skorunu, satıcıya soracağın soruları ve kontrol
-              listesini tek ekranda gör.
+              satıcıya soracağın soruları ve muayene kontrol listesini tek
+              ekranda gör. Puan vermiyoruz — kayıtları olduğu gibi gösteriyoruz.
             </p>
           </FadeIn>
 
@@ -202,25 +176,34 @@ export default function VehicleReportPage() {
 
           {report && (
             <div className="mt-10 flex flex-col gap-4">
-              <VerdictCard report={report} />
+              <CoverageCard report={report} />
 
-              <SectionCard
-                icon={Gauge}
-                title="Sistem bazlı risk"
-                /* Eski metin "Yüksek puan = kayıt yok" diyordu; skorlama
-                   değişikliğinden sonra bu yanlış. Kaydı olan kategori puan
-                   alır, kaydı olmayan hiç puan almaz (null). */
-                subtitle="Yüksek puan = bu sistemde daha az/hafif kayıt. Kaydı olmayan sistemler puansız gösterilir."
-              >
-                {report.category_scores.map((c) => (
-                  <CategoryScoreBar
-                    key={c.category}
-                    label={c.label}
-                    score={c.score}
-                    issueCount={c.issue_count}
-                  />
-                ))}
-              </SectionCard>
+              {report.category_summaries.length > 0 && (
+                <SectionCard
+                  icon={Gauge}
+                  title="Hangi sistemlerde kayıt var"
+                  subtitle="Kayıt sayısı — puan değil. Güvenlik sistemleri önce listelenir."
+                >
+                  <div className="flex flex-col gap-2.5">
+                    {report.category_summaries.map((c) => (
+                      <div
+                        key={c.category}
+                        className="flex items-center justify-between gap-3"
+                      >
+                        <span className="flex items-center gap-2 text-sm">
+                          {c.safety_critical && (
+                            <AlertTriangle size={14} className="text-danger" />
+                          )}
+                          {c.label}
+                        </span>
+                        <span className="text-sm tabular-nums text-foreground-muted">
+                          {c.issue_count} kayıt
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </SectionCard>
+              )}
 
               {report.top_risks.length > 0 && (
                 <SectionCard
@@ -324,49 +307,96 @@ export default function VehicleReportPage() {
   );
 }
 
-function VerdictCard({ report }: { report: VehicleReport }) {
-  const meta = VERDICT_META[report.verdict] ?? VERDICT_META.veri_yok;
-  const scoreColor =
-    report.overall_score >= 70
-      ? "var(--success)"
-      : report.overall_score >= 40
-        ? "var(--accent)"
-        : "var(--danger)";
+/**
+ * Raporun başlık kartı: PUAN DEĞİL, VERİ KAPSAMI.
+ *
+ * Eskiden burada 0-100 arası bir skor ve "ALINABİLİR / DİKKATLİ OLUN"
+ * hükmü vardı. İkisi de kaldırıldı: şikayet sayısı bir kesirin yalnızca
+ * payı, kaç aracın yolda olduğunu bilmiyoruz. Sonuç güvenilirliği değil
+ * SATIŞ HACMİNİ ölçüyordu -- Toyota Corolla, dünyanın en çok satan
+ * otomobili olduğu için en çok şikayeti de toplayıp "DİKKATLİ OLUN"
+ * çıkıyordu.
+ *
+ * Yerine kullanıcının gerçekten kullanabileceği şey duruyor: kaç kayıt
+ * var, kaçı senin motoruna ait, kaçı güvenlik sistemlerinde.
+ */
+function CoverageCard({ report }: { report: VehicleReport }) {
+  const hasIssues = report.issue_count > 0;
 
   return (
     <FadeIn>
       <div className="rounded-2xl border border-border bg-surface p-6">
-        <div className="flex items-start gap-5">
-          {report.verdict !== "veri_yok" && (
-            <div
-              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-4"
-              style={{ borderColor: scoreColor }}
-            >
-              <span className="text-lg font-bold tabular-nums" style={{ color: scoreColor }}>
-                {report.overall_score}
-              </span>
+        <p className="font-medium">
+          {[report.brand, report.model, report.engine_code, report.year]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+
+        {!hasIssues ? (
+          <p className="mt-3 text-sm leading-relaxed text-foreground-muted">
+            Bu araç için veritabanımızda kayıtlı kronik arıza bulunamadı. Bu,
+            aracın sorunsuz olduğu anlamına <strong>gelmez</strong> — yalnızca
+            elimizde kayıt olmadığını gösterir. Aşağıdaki kontrol listesini
+            uygulayın ve yetkili serviste ekspertiz yaptırın.
+          </p>
+        ) : (
+          <>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Chip label={`${report.issue_count} kayıt`} />
+              {report.engine_specific_count > 0 && (
+                <Chip
+                  label={`${report.engine_specific_count} tanesi bu motora ait`}
+                  tone="brand"
+                />
+              )}
+              {report.safety_critical_count > 0 && (
+                <Chip
+                  label={`${report.safety_critical_count} tanesi güvenlik sistemlerinde`}
+                  tone="danger"
+                />
+              )}
             </div>
-          )}
-          <div className="min-w-0">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold tracking-wide ${meta.className}`}
-            >
-              <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClassName}`} />
-              {meta.label}
-            </span>
-            <p className="mt-2.5 font-medium">
-              {[report.brand, report.model, report.engine_code, report.year]
-                .filter(Boolean)
-                .join(" · ")}
+
+            {/* Motoru belirtilmemiş kayıtları AÇIKÇA ayırıyoruz: NHTSA
+                verisinin %77'sinde motor kodu yok ve bunları "senin
+                motorunun sorunu" gibi göstermek yanıltıcı olurdu. */}
+            {report.model_wide_count > 0 && (
+              <p className="mt-3 flex gap-2 text-xs leading-relaxed text-foreground-muted">
+                <Info size={13} className="mt-0.5 shrink-0 text-accent" />
+                {report.model_wide_count} kayıt motor belirtilmeden girilmiş;
+                bunlar bu modelin geneline ait, seçtiğin motora özel değil.
+              </p>
+            )}
+
+            <p className="mt-4 text-sm leading-relaxed text-foreground-muted">
+              Bu liste bir puan ya da hüküm değildir. Kayıt sayısı, aracın ne
+              kadar yaygın olduğuna da bağlıdır — çok satan bir modelde daha
+              çok bildirim birikir. Kayıtları tek tek okuyup ekspertizde
+              kontrol ettirin.
             </p>
-            <p className="text-sm text-foreground-muted">
-              {report.known_issues.length} bilinen kronik arıza kaydı
-            </p>
-          </div>
-        </div>
-        <p className="mt-4 text-sm leading-relaxed">{report.verdict_reason}</p>
+          </>
+        )}
       </div>
     </FadeIn>
+  );
+}
+
+function Chip({
+  label,
+  tone = "neutral",
+}: {
+  label: string;
+  tone?: "neutral" | "brand" | "danger";
+}) {
+  const styles = {
+    neutral: "bg-surface-muted text-foreground-muted",
+    brand: "bg-brand/10 text-brand",
+    danger: "bg-danger/10 text-danger",
+  }[tone];
+  return (
+    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${styles}`}>
+      {label}
+    </span>
   );
 }
 
@@ -448,18 +478,24 @@ function HistoryRow({
   onOpen: () => void;
   onDelete: () => void;
 }) {
-  const meta = VERDICT_META[query.verdict] ?? VERDICT_META.veri_yok;
   const date = new Date(query.created_at).toLocaleDateString("tr-TR");
+  // Rozette artık PUAN değil KAYIT SAYISI var. Güvenlik kategorisinde
+  // kayıt varsa kırmızı: sayıdan bağımsız olarak dikkat çekmeli.
+  const tone =
+    query.issue_count === 0
+      ? "bg-surface-muted text-foreground-muted"
+      : query.safety_critical_count > 0
+        ? "bg-danger/10 text-danger"
+        : "bg-brand/10 text-brand";
 
   return (
     <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3 transition-colors hover:border-brand">
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <span
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold tabular-nums ${meta.className}`}
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold tabular-nums ${tone}`}
+          title={`${query.issue_count} kayıt`}
         >
-          {/* Kayıt bulunamamış sorguda skor gösterme: 100 yazmak
-              "temiz araç" izlenimi verirdi, oysa elimizde veri yok. */}
-          {query.verdict === "veri_yok" ? "–" : query.overall_score}
+          {query.issue_count === 0 ? "–" : query.issue_count}
         </span>
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium">

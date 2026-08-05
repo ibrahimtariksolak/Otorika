@@ -12,9 +12,7 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_badge.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/vehicle_picker.dart';
-import '../../shared/widgets/category_score_bar.dart';
 import '../../shared/widgets/error_banner.dart';
-import '../../shared/widgets/score_ring.dart';
 
 /// Satin alma oncesi rapor ekrani.
 ///
@@ -132,9 +130,10 @@ class _VehicleReportScreenState extends ConsumerState<VehicleReportScreen> {
           padding: const EdgeInsets.all(20),
           children: [
             Text(
-              'Almayı düşündüğün aracın bilgilerini gir; bilinen kronik arızaları, '
-              'sistem bazlı risk skorunu, satıcıya soracağın soruları ve kontrol '
-              'listesini tek ekranda gör.',
+              'Almayı düşündüğün aracın bilgilerini gir; bilinen kronik '
+              'arızaları, satıcıya soracağın soruları ve muayene kontrol '
+              'listesini gör. Puan vermiyoruz — kayıtları olduğu gibi '
+              'gösteriyoruz.',
               style: Theme.of(context).textTheme.bodySmall,
             ).animate().fadeIn(duration: 250.ms),
             const SizedBox(height: 18),
@@ -167,27 +166,49 @@ class _VehicleReportScreenState extends ConsumerState<VehicleReportScreen> {
 
             if (report != null) ...[
               const SizedBox(height: 28),
-              _VerdictCard(report: report),
+              _CoverageCard(report: report),
               const SizedBox(height: 20),
-              _SectionCard(
-                icon: Icons.donut_large_rounded,
-                title: 'Sistem bazlı risk',
-                // Eski metin "Yüksek puan = kayıt yok" diyordu; skorlama
-                // değişikliğinden sonra bu yanlış. Artık kaydı olan
-                // kategori puan alır, kaydı olmayan hiç puan almaz (null).
-                subtitle: 'Yüksek puan = bu sistemde daha az/hafif kayıt. '
-                    'Kaydı olmayan sistemler puansız gösterilir.',
-                child: Column(
-                  children: [
-                    for (final category in report.categoryScores)
-                      CategoryScoreBar(
-                        label: category.label,
-                        score: category.score,
-                        issueCount: category.issueCount,
-                      ),
-                  ],
+              if (report.categorySummaries.isNotEmpty)
+                _SectionCard(
+                  icon: Icons.donut_large_rounded,
+                  title: 'Hangi sistemlerde kayıt var',
+                  subtitle: 'Kayıt sayısı — puan değil. '
+                      'Güvenlik sistemleri önce listelenir.',
+                  child: Column(
+                    children: [
+                      for (final category in report.categorySummaries)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Row(
+                            children: [
+                              if (category.safetyCritical) ...[
+                                Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 15,
+                                  color: context.appColors.danger,
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  category.label,
+                                  style: const TextStyle(fontSize: 13.5),
+                                ),
+                              ),
+                              Text(
+                                '${category.issueCount} kayıt',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: context.appColors.foregroundMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
+              if (report.categorySummaries.isNotEmpty) const SizedBox(height: 14),
               if (report.topRisks.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 _SectionCard(
@@ -280,12 +301,13 @@ class _HistoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final (label, color) = switch (query.verdict) {
-      'alinabilir' => ('Alınabilir', colors.success),
-      'pazarlikla_alinir' => ('Pazarlıkla', colors.accent),
-      'dikkatli_olun' => ('Dikkat', colors.danger),
-      _ => ('Veri yok', colors.foregroundMuted),
-    };
+    // Rozette artik PUAN degil KAYIT SAYISI var. Guvenlik kategorisinde
+    // kayit varsa kirmizi: sayidan bagimsiz olarak dikkat cekmeli.
+    final (label, color) = query.issueCount == 0
+        ? ('Kayıt yok', colors.foregroundMuted)
+        : query.safetyCriticalCount > 0
+            ? ('${query.issueCount} kayıt', colors.danger)
+            : ('${query.issueCount} kayıt', Theme.of(context).colorScheme.primary);
 
     final d = query.createdAt.toLocal();
     final dateText =
@@ -327,9 +349,7 @@ class _HistoryTile extends StatelessWidget {
                     // Kayit bulunamamis sorguda skor gosterme: 100 yazmak
                     // "temiz arac" izlenimi verirdi, oysa elimizde veri yok.
                     child: Text(
-                      query.verdict == 'veri_yok'
-                          ? '–'
-                          : '${query.overallScore}',
+                      query.issueCount == 0 ? '–' : '${query.issueCount}',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
@@ -393,21 +413,17 @@ class _HistoryTile extends StatelessWidget {
 
 /// Motor kodu girilmediginde gosterilen uyari. Engelleyici degil,
 /// bilgilendirici -- kullaniciyi akistan atmadan dogru davranisa yonlendirir.
-class _VerdictCard extends StatelessWidget {
+class _CoverageCard extends StatelessWidget {
   final VehicleReport report;
 
-  const _VerdictCard({required this.report});
+  const _CoverageCard({required this.report});
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
 
-    final (label, color, icon) = switch (report.verdict) {
-      'alinabilir' => ('ALINABİLİR', colors.success, Icons.thumb_up_outlined),
-      'pazarlikla_alinir' => ('PAZARLIKLA ALINIR', colors.accent, Icons.handshake_outlined),
-      'dikkatli_olun' => ('DİKKATLİ OLUN', colors.danger, Icons.report_problem_outlined),
-      _ => ('VERİ YOK', colors.foregroundMuted, Icons.help_outline_rounded),
-    };
+    final hasIssues = report.issueCount > 0;
+    final brand = Theme.of(context).colorScheme.primary;
 
     return Card(
       child: Padding(
@@ -415,42 +431,78 @@ class _VerdictCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                if (report.verdict != 'veri_yok')
-                  ScoreRing(score: report.overallScore, size: 66)
-                else
-                  Icon(icon, size: 44, color: color),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AppBadge.pill(label: label, color: color, icon: icon),
-                      const SizedBox(height: 10),
-                      Text(
-                        [
-                          '${report.brand} ${report.model}',
-                          if (report.engineCode != null) report.engineCode!,
-                          if (report.year != null) '${report.year}',
-                        ].join(' · '),
-                        style: AppTheme.display(15),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${report.knownIssues.length} bilinen kronik arıza kaydı',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
+            Text(
+              [
+                '${report.brand} ${report.model}',
+                if (report.engineCode != null) report.engineCode!,
+                if (report.year != null) '${report.year}',
+              ].join(' · '),
+              style: AppTheme.display(15),
+            ),
+            const SizedBox(height: 12),
+            if (!hasIssues)
+              Text(
+                'Bu araç için veritabanımızda kayıtlı kronik arıza '
+                'bulunamadı. Bu, aracın sorunsuz olduğu anlamına GELMEZ — '
+                'yalnızca elimizde kayıt olmadığını gösterir. Aşağıdaki '
+                'kontrol listesini uygulayın ve ekspertiz yaptırın.',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(height: 1.45),
+              )
+            else ...[
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  AppBadge.pill(
+                    label: '${report.issueCount} kayıt',
+                    color: colors.foregroundMuted,
+                  ),
+                  if (report.engineSpecificCount > 0)
+                    AppBadge.pill(
+                      label:
+                          '${report.engineSpecificCount} tanesi bu motora ait',
+                      color: brand,
+                    ),
+                  if (report.safetyCriticalCount > 0)
+                    AppBadge.pill(
+                      label: '${report.safetyCriticalCount} tanesi güvenlik '
+                          'sistemlerinde',
+                      color: colors.danger,
+                      icon: Icons.warning_amber_rounded,
+                    ),
+                ],
+              ),
+              // Motoru belirtilmemis kayitlari ACIKCA ayiriyoruz: NHTSA
+              // verisinin %77'sinde motor kodu yok ve bunlari "senin
+              // motorunun sorunu" gibi gostermek yaniltici olurdu.
+              if (report.modelWideCount > 0) ...[
+                const SizedBox(height: 10),
+                Text(
+                  '${report.modelWideCount} kayıt motor belirtilmeden '
+                  'girilmiş; bunlar bu modelin geneline ait, seçtiğin '
+                  'motora özel değil.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.45,
+                    color: colors.foregroundMuted,
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 14),
-            Text(
-              report.verdictReason,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.45),
-            ),
+              const SizedBox(height: 12),
+              Text(
+                'Bu liste bir puan ya da hüküm değildir. Kayıt sayısı, '
+                'aracın ne kadar yaygın olduğuna da bağlıdır — çok satan '
+                'bir modelde daha çok bildirim birikir.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.45,
+                  color: colors.foregroundMuted,
+                ),
+              ),
+            ],
           ],
         ),
       ),

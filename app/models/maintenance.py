@@ -96,8 +96,12 @@ class ReportQuery(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     mileage_km: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # Ozet sonuc -- liste ekraninda raporu yeniden hesaplamadan gostermek icin.
-    overall_score: Mapped[int] = mapped_column(Integer, nullable=False)
-    verdict: Mapped[str] = mapped_column(String(32), nullable=False)
+    #
+    # Eskiden burada overall_score ve verdict tutuluyordu. Ikisi de
+    # kaldirildi: sikayet sayisindan uretilen skor, guvenilirligi degil
+    # satis hacmini olcuyordu (bkz. vehicle_report_service basligi).
+    # Yerine OLGUSAL iki sayi: kac kayit ve kaci guvenlik kategorisinde.
     issue_count: Mapped[int] = mapped_column(Integer, default=0)
+    safety_critical_count: Mapped[int] = mapped_column(Integer, default=0)
 
     user: Mapped["User"] = relationship(back_populates="report_queries")

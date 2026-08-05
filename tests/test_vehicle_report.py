@@ -135,19 +135,28 @@ def _add_issue(
     return issue
 
 
-def test_report_with_no_matching_issues_returns_veri_yok(db_session):
+def test_report_with_no_matching_issues_is_empty(db_session):
+    """
+    Kayıt yoksa rapor BOŞ döner ama kontrol listesi ve sorular yine gelir.
+
+    Not: eskiden burada `overall_score == 100` iddiası vardı. Puanlama
+    kaldırıldı çünkü şikayet sayısı bir kesirin yalnızca payıydı --
+    payda (yoldaki araç sayısı) bilinmeden skor, güvenilirliği değil
+    satış hacmini ölçüyordu.
+    """
     report = build_report(
         db_session, brand=f"Marka{uuid.uuid4().hex[:6]}", model="Model", engine_code=None
     )
-    assert report.verdict == "veri_yok"
     assert report.known_issues == []
-    assert report.overall_score == 100
+    assert report.issue_count == 0
+    assert report.category_summaries == []
     # Kayıt yokken bile genel kontrol maddeleri ve sorular dönmeli.
     assert len(report.seller_questions) >= 2
     assert any("OBD" in item for item in report.inspection_checklist)
 
 
-def test_report_finds_issue_and_scores_category(db_session):
+def test_report_counts_issues_per_category(db_session):
+    """Kategori özeti PUAN değil SAYI taşır."""
     brand = f"Marka{uuid.uuid4().hex[:6]}"
     _add_issue(db_session, brand=brand)
 
@@ -156,119 +165,70 @@ def test_report_finds_issue_and_scores_category(db_session):
     )
 
     assert len(report.known_issues) == 1
-    engine = next(c for c in report.category_scores if c.category is IssueCategory.ENGINE)
-    assert engine.issue_count == 1
-    assert engine.score < 100
-
-    # Kaydı olmayan kategori listede kalır (kullanıcı hangi sistemlerin
-    # tarandığını görmeli) ama skoru None'dır, 100 DEĞİL.
-    #
-    # "Veritabanımızda kayıt yok" ile "bu sistemde sorun yok" aynı şey
-    # değil; 100 vermek veri eksikliğini aracın lehine yorumlamak olurdu.
-    electrical = next(
-        c for c in report.category_scores if c.category is IssueCategory.ELECTRICAL
+    engine = next(
+        c for c in report.category_summaries if c.category is IssueCategory.ENGINE
     )
-    assert electrical.score is None
-    assert electrical.issue_count == 0
+    assert engine.issue_count == 1
+    assert not hasattr(engine, "score"), "kategori özeti puan taşımamalı"
 
 
-def test_categories_without_records_sort_last(db_session):
-    """Skoru olmayan kategori listenin başına gelmemeli -- orada olması
-    'en riskli sistem' izlenimi verirdi."""
+def test_categories_without_records_are_absent(db_session):
+    """
+    Kaydı olmayan kategori listede HİÇ görünmez.
+
+    Eskiden "kayıt yok" satırı olarak görünüyordu; gösterilecek bir puan
+    kalmayınca bu satırlar yalnızca gürültü.
+    """
     brand = f"Marka{uuid.uuid4().hex[:6]}"
     _add_issue(db_session, brand=brand)
 
     report = build_report(db_session, brand=brand, model="308")
-    scored = [c for c in report.category_scores if c.score is not None]
-    unscored = [c for c in report.category_scores if c.score is None]
-
-    assert scored, "en az bir kategoride kayıt olmalı"
-    first_unscored = report.category_scores.index(unscored[0])
-    last_scored = report.category_scores.index(scored[-1])
-    assert last_scored < first_unscored
+    categories = {c.category for c in report.category_summaries}
+    assert IssueCategory.ELECTRICAL not in categories
 
 
-def test_report_higher_mileage_lowers_score(db_session):
+def test_safety_critical_categories_are_flagged(db_session):
+    """
+    Fren ve süspansiyon ayrıca işaretlenir: bu sistemlerdeki bir arıza
+    yolda kalma değil KAZA riskidir ve sayıdan bağımsız olarak
+    kullanıcıya bildirilmelidir.
+    """
     brand = f"Marka{uuid.uuid4().hex[:6]}"
-    _add_issue(db_session, brand=brand)
-
-    low = build_report(db_session, brand=brand, model="308", mileage_km=40_000)
-    high = build_report(db_session, brand=brand, model="308", mileage_km=280_000)
-
-    assert high.overall_score < low.overall_score
-
-
-# --------------------------------------------------------------------------
-# Ciddiyet ağırlığı: her kronik arıza eşit değildir
-# --------------------------------------------------------------------------
-#
-# Bu testler olmadan skorlama sessizce "her kayıt aynı puanı düşürür"
-# haline geri dönebilir -- ki bu, torpido gıcırtısını şanzıman patlamasıyla
-# eşitleyen ve raporun tüm iddiasını çürüten bir regresyondur.
-
-
-def test_safety_critical_category_penalized_more(db_session):
-    """Aynı maliyette fren arızası, multimedya arızasından ağır basmalı."""
-    brake_brand = f"Marka{uuid.uuid4().hex[:6]}"
-    elec_brand = f"Marka{uuid.uuid4().hex[:6]}"
-
     _add_issue(
         db_session,
-        brand=brake_brand,
+        brand=brand,
         title="Fren diski titreşimi",
         symptom="Frene basınca direksiyon titriyor",
         probable_cause="Disk yüzeyi düzensiz aşınıyor",
-        cost=(15_000, 25_000),
-    )
-    _add_issue(
-        db_session,
-        brand=elec_brand,
-        title="Multimedya ekranı donuyor",
-        symptom="Ekran donup yeniden başlıyor",
-        probable_cause="Yazılım hatası",
-        cost=(15_000, 25_000),
     )
 
-    brake = build_report(db_session, brand=brake_brand, model="308", year=2018)
-    elec = build_report(db_session, brand=elec_brand, model="308", year=2018)
-
-    assert brake.overall_score < elec.overall_score, (
-        "Fren arızası kaza riskidir; multimedya donmasıyla aynı puanı "
-        "düşürmemeli."
+    report = build_report(db_session, brand=brand, model="308")
+    brakes = next(
+        c for c in report.category_summaries if c.category is IssueCategory.BRAKES
     )
+    assert brakes.safety_critical
+    assert report.safety_critical_count == 1
 
 
-def test_expensive_repair_penalized_more(db_session):
-    """Aynı kategoride pahalı onarım, ucuz onarımdan ağır basmalı."""
-    cheap_brand = f"Marka{uuid.uuid4().hex[:6]}"
-    pricey_brand = f"Marka{uuid.uuid4().hex[:6]}"
-
-    _add_issue(db_session, brand=cheap_brand, cost=(3_000, 8_000))
-    _add_issue(db_session, brand=pricey_brand, cost=(50_000, 90_000))
-
-    cheap = build_report(db_session, brand=cheap_brand, model="308", year=2018)
-    pricey = build_report(db_session, brand=pricey_brand, model="308", year=2018)
-
-    assert pricey.overall_score < cheap.overall_score
-
-
-def test_unknown_cost_is_not_treated_as_worst_case(db_session):
+def test_engine_unspecified_records_are_counted_separately(db_session):
     """
-    Maliyeti bilinmeyen kayıt, en pahalı kayıt kadar ceza almamalı.
+    Motoru belirtilmemiş kayıtlar AYRI sayılır.
 
-    Veri eksikliğini araç aleyhine yorumlamak, kayıtsız kategoriyi 100
-    saymanın ayna görüntüsü: ikisi de elimizde olmayan bilgiyi uydurur.
+    NHTSA verisinin %77'sinde motor kodu yok ve bunlar sorguda "her
+    motora uyar" sayılıyor. Kullanıcı hangi motoru seçerse seçsin aynı
+    kayıtları görüyordu; bunları "senin motorunun sorunu" gibi sunmak
+    yanıltıcı olur.
     """
-    unknown_brand = f"Marka{uuid.uuid4().hex[:6]}"
-    pricey_brand = f"Marka{uuid.uuid4().hex[:6]}"
+    brand = f"Marka{uuid.uuid4().hex[:6]}"
+    _add_issue(db_session, brand=brand, engine_code="1.2 PureTech", title="Motora özel")
+    _add_issue(db_session, brand=brand, engine_code=None, title="Model geneli")
 
-    _add_issue(db_session, brand=unknown_brand, cost=(None, None))
-    _add_issue(db_session, brand=pricey_brand, cost=(50_000, 90_000))
-
-    unknown = build_report(db_session, brand=unknown_brand, model="308", year=2018)
-    pricey = build_report(db_session, brand=pricey_brand, model="308", year=2018)
-
-    assert unknown.overall_score > pricey.overall_score
+    report = build_report(
+        db_session, brand=brand, model="308", engine_code="1.2 PureTech"
+    )
+    assert report.issue_count == 2
+    assert report.engine_specific_count == 1
+    assert report.model_wide_count == 1
 
 
 def test_report_year_filter_excludes_out_of_range_issues(db_session):
@@ -299,8 +259,10 @@ def test_report_is_deterministic(db_session):
     first = build_report(db_session, brand=brand, model="308", year=2018, mileage_km=120_000)
     second = build_report(db_session, brand=brand, model="308", year=2018, mileage_km=120_000)
 
-    assert first.overall_score == second.overall_score
-    assert first.verdict == second.verdict
+    assert first.issue_count == second.issue_count
+    assert [c.issue_count for c in first.category_summaries] == [
+        c.issue_count for c in second.category_summaries
+    ]
     assert first.seller_questions == second.seller_questions
     assert first.inspection_checklist == second.inspection_checklist
 
@@ -313,8 +275,10 @@ def test_report_endpoint_requires_no_auth(client):
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["verdict"] == "veri_yok"
-    assert "category_scores" in body
+    assert body["issue_count"] == 0
+    assert body["category_summaries"] == []
+    assert "overall_score" not in body, "puan alanı kaldırıldı"
+    assert "verdict" not in body, "hüküm alanı kaldırıldı"
     assert "seller_questions" in body
 
 

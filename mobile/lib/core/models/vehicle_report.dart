@@ -13,17 +13,29 @@ class VehicleReport {
   final int? year;
   final int? mileageKm;
 
-  final int overallScore;
-
-  /// "alinabilir" | "pazarlikla_alinir" | "dikkatli_olun" | "veri_yok"
-  final String verdict;
-  final String verdictReason;
-
+  // PUAN YOK -- bilincli karar. Sikayet sayisi bir kesirin yalnizca PAYI;
+  // kac aracin yolda oldugunu bilmeden skor, guvenilirligi degil SATIS
+  // HACMINI olcuyordu. Dunyanin en cok satan otomobili en cok sikayeti de
+  // toplar. Ayrintili gerekce: app/services/vehicle_report_service.py
   final List<ChronicIssue> knownIssues;
-  final List<CategoryScore> categoryScores;
+  final List<CategorySummary> categorySummaries;
   final List<ChronicIssue> topRisks;
   final List<String> sellerQuestions;
   final List<String> inspectionChecklist;
+
+  /// Toplam kayit sayisi.
+  final int issueCount;
+
+  /// Secilen motora AIT kayit sayisi.
+  final int engineSpecificCount;
+
+  /// Motoru belirtilmemis, model geneline ait kayit sayisi. NHTSA
+  /// verisinin %77'sinde motor kodu yok; bunlari "senin motorunun sorunu"
+  /// gibi gostermek yaniltici olurdu.
+  final int modelWideCount;
+
+  /// Fren / suspansiyon gibi guvenlik sistemlerindeki kayit sayisi.
+  final int safetyCriticalCount;
 
   final int totalVerifications;
 
@@ -38,14 +50,15 @@ class VehicleReport {
     required this.engineCode,
     required this.year,
     required this.mileageKm,
-    required this.overallScore,
-    required this.verdict,
-    required this.verdictReason,
     required this.knownIssues,
-    required this.categoryScores,
+    required this.categorySummaries,
     required this.topRisks,
     required this.sellerQuestions,
     required this.inspectionChecklist,
+    required this.issueCount,
+    required this.engineSpecificCount,
+    required this.modelWideCount,
+    required this.safetyCriticalCount,
     required this.totalVerifications,
     required this.dataConfidence,
   });
@@ -64,23 +77,25 @@ class VehicleReport {
       engineCode: json['engine_code'] as String?,
       year: json['year'] as int?,
       mileageKm: json['mileage_km'] as int?,
-      overallScore: json['overall_score'] as int,
-      verdict: json['verdict'] as String,
-      verdictReason: json['verdict_reason'] as String,
       knownIssues: issues('known_issues'),
-      categoryScores: ((json['category_scores'] as List?) ?? const [])
-          .map((c) => CategoryScore.fromJson(c as Map<String, dynamic>))
+      categorySummaries: ((json['category_summaries'] as List?) ?? const [])
+          .map((c) => CategorySummary.fromJson(c as Map<String, dynamic>))
           .toList(),
       topRisks: issues('top_risks'),
       sellerQuestions: strings('seller_questions'),
       inspectionChecklist: strings('inspection_checklist'),
+      issueCount: (json['issue_count'] as int?) ?? 0,
+      engineSpecificCount: (json['engine_specific_count'] as int?) ?? 0,
+      modelWideCount: (json['model_wide_count'] as int?) ?? 0,
+      safetyCriticalCount: (json['safety_critical_count'] as int?) ?? 0,
       totalVerifications: (json['total_verifications'] as int?) ?? 0,
       dataConfidence: (json['data_confidence'] as String?) ?? 'low',
     );
   }
 }
 
-class CategoryScore {
+/// Bir sistemde KAC kayit oldugu -- puan DEGIL.
+class CategorySummary {
   /// Makine okunur kategori anahtari: engine, transmission, suspension,
   /// electrical, brakes, fuel, body, other.
   final String category;
@@ -88,27 +103,25 @@ class CategoryScore {
   /// Kullaniciya gosterilecek Turkce etiket (backend uretir).
   final String label;
 
-  /// 0-100, yuksek = iyi. `null` ise veritabaninda bu sisteme ait KAYIT YOK.
-  ///
-  /// Bu 100 ile ayni sey DEGILDIR: 100 "tarandi, temiz cikti", null ise
-  /// "hakkinda bilgimiz yok". Arayuz ikisini ayirt etmeli -- veri
-  /// eksikligini aracin lehine yorumlamak yaniltici olur.
-  final int? score;
   final int issueCount;
 
-  const CategoryScore({
+  /// Fren / suspansiyon: bu kategorilerdeki kayit, sayidan bagimsiz olarak
+  /// vurgulanir -- yolda kalma degil KAZA riski.
+  final bool safetyCritical;
+
+  const CategorySummary({
     required this.category,
     required this.label,
-    required this.score,
     required this.issueCount,
+    required this.safetyCritical,
   });
 
-  factory CategoryScore.fromJson(Map<String, dynamic> json) {
-    return CategoryScore(
+  factory CategorySummary.fromJson(Map<String, dynamic> json) {
+    return CategorySummary(
       category: json['category'] as String,
       label: json['label'] as String,
-      score: json['score'] as int?,
       issueCount: json['issue_count'] as int,
+      safetyCritical: (json['safety_critical'] as bool?) ?? false,
     );
   }
 }
