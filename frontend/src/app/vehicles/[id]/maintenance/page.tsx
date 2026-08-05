@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Plus, Trash2, Wrench } from "lucide-react";
+import { ArrowLeft, Pencil, Plus, Trash2, Wrench } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
@@ -50,6 +50,8 @@ function MaintenanceContent() {
   const [summary, setSummary] = useState<MaintenanceSummary | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [showForm, setShowForm] = useState(false);
+  // null = yeni kayit, dolu = duzenlenen kaydin kimligi.
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -82,27 +84,75 @@ function MaintenanceContent() {
     setError(null);
     setSaving(true);
     try {
-      await api.createMaintenance(
-        vehicleId,
-        {
-          type: form.type,
-          title: form.title.trim(),
-          performed_on: form.performed_on,
-          mileage_km: form.mileage_km ? Number(form.mileage_km) : undefined,
-          cost_try: form.cost_try ? Number(form.cost_try.replace(",", ".")) : undefined,
-          service_name: form.service_name.trim() || undefined,
-          notes: form.notes.trim() || undefined,
-        },
-        token
-      );
-      setForm(emptyForm);
-      setShowForm(false);
+      if (editingId) {
+        // Düzenlemede boş bırakılan alanlar `null` gönderilir ki kullanıcı
+        // bir tutarı ya da notu gerçekten SİLEBİLSİN. `undefined` "değiştirme"
+        // demek olurdu ve temizleme imkânsızlaşırdı.
+        await api.updateMaintenance(
+          vehicleId,
+          editingId,
+          {
+            type: form.type,
+            title: form.title.trim(),
+            performed_on: form.performed_on,
+            mileage_km: form.mileage_km ? Number(form.mileage_km) : null,
+            cost_try: form.cost_try ? Number(form.cost_try.replace(",", ".")) : null,
+            service_name: form.service_name.trim() || null,
+            notes: form.notes.trim() || null,
+          },
+          token
+        );
+      } else {
+        await api.createMaintenance(
+          vehicleId,
+          {
+            type: form.type,
+            title: form.title.trim(),
+            performed_on: form.performed_on,
+            mileage_km: form.mileage_km ? Number(form.mileage_km) : undefined,
+            cost_try: form.cost_try ? Number(form.cost_try.replace(",", ".")) : undefined,
+            service_name: form.service_name.trim() || undefined,
+            notes: form.notes.trim() || undefined,
+          },
+          token
+        );
+      }
+      closeForm();
       await load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Kayıt eklenemedi.");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : editingId
+            ? "Kayıt güncellenemedi."
+            : "Kayıt eklenemedi."
+      );
     } finally {
       setSaving(false);
     }
+  }
+
+  function closeForm() {
+    setForm(emptyForm);
+    setEditingId(null);
+    setShowForm(false);
+    setError(null);
+  }
+
+  /** Kaydı forma yükleyip düzenleme moduna geçer. */
+  function startEdit(record: MaintenanceRecord) {
+    setForm({
+      type: record.type,
+      title: record.title,
+      performed_on: record.performed_on,
+      mileage_km: record.mileage_km?.toString() ?? "",
+      cost_try: record.cost_try?.toString() ?? "",
+      service_name: record.service_name ?? "",
+      notes: record.notes ?? "",
+    });
+    setEditingId(record.id);
+    setShowForm(true);
+    setError(null);
   }
 
   async function remove(record: MaintenanceRecord) {
@@ -236,23 +286,24 @@ function MaintenanceContent() {
 
                   <div className="mt-5 flex gap-3">
                     <Button type="submit" loading={saving} className="flex-1">
-                      Kaydet
+                      {editingId ? "Değişiklikleri kaydet" : "Kaydet"}
                     </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => {
-                        setShowForm(false);
-                        setError(null);
-                      }}
-                    >
+                    <Button type="button" variant="secondary" onClick={closeForm}>
                       Vazgeç
                     </Button>
                   </div>
                 </form>
               </FadeIn>
             ) : (
-              <Button onClick={() => setShowForm(true)} className="w-full">
+              <Button
+                onClick={() => {
+                  // Önce düzenleme yapılmışsa form dolu kalırdı; temiz aç.
+                  setForm(emptyForm);
+                  setEditingId(null);
+                  setShowForm(true);
+                }}
+                className="w-full"
+              >
                 <Plus size={16} />
                 Kayıt ekle
               </Button>
@@ -272,7 +323,11 @@ function MaintenanceContent() {
               <Stagger className="flex flex-col gap-3">
                 {records.map((record) => (
                   <StaggerItem key={record.id}>
-                    <RecordCard record={record} onDelete={() => remove(record)} />
+                    <RecordCard
+                      record={record}
+                      onEdit={() => startEdit(record)}
+                      onDelete={() => remove(record)}
+                    />
                   </StaggerItem>
                 ))}
               </Stagger>
@@ -294,9 +349,11 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 function RecordCard({
   record,
+  onEdit,
   onDelete,
 }: {
   record: MaintenanceRecord;
+  onEdit: () => void;
   onDelete: () => void;
 }) {
   return (
@@ -309,6 +366,14 @@ function RecordCard({
               {record.cost_try.toLocaleString("tr-TR")} TL
             </span>
           )}
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label="Kaydı düzenle"
+            className="rounded-md p-1 text-foreground-muted transition-colors hover:bg-brand/10 hover:text-brand"
+          >
+            <Pencil size={15} />
+          </button>
           <button
             type="button"
             onClick={onDelete}

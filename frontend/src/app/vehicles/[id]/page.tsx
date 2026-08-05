@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight, HeartPulse, Stethoscope, Wrench } from "lucide-react";
+import { ArrowRight, HeartPulse, Pencil, Stethoscope, Wrench } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
 import type { DiagnosisResult, HealthPassport, Vehicle } from "@/types";
@@ -69,6 +70,8 @@ function VehicleDetailContent() {
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
   const [passport, setPassport] = useState<HealthPassport | null>(null);
   const [diagnoses, setDiagnoses] = useState<DiagnosisResult[]>([]);
+  const [confirmClearDiagnoses, setConfirmClearDiagnoses] = useState(false);
+  const [clearingDiagnoses, setClearingDiagnoses] = useState(false);
 
   useEffect(() => {
     if (!token || !params.id) return;
@@ -76,6 +79,22 @@ function VehicleDetailContent() {
     api.getHealthPassport(params.id, token).catch(() => null).then((p) => p && setPassport(p));
     api.listDiagnoses(params.id, token).then(setDiagnoses);
   }, [token, params.id]);
+
+  async function clearDiagnoses() {
+    if (!token || !params.id) return;
+    setClearingDiagnoses(true);
+    try {
+      await api.clearDiagnoses(params.id, token);
+      setDiagnoses([]);
+      setConfirmClearDiagnoses(false);
+    } catch {
+      // Başarısızsa listeyi sunucudan tazele: ekranda silinmiş görünüp
+      // aslında duran kayıt bırakmamalıyız.
+      api.listDiagnoses(params.id, token).then(setDiagnoses).catch(() => null);
+    } finally {
+      setClearingDiagnoses(false);
+    }
+  }
 
   if (!vehicle) {
     return (
@@ -100,6 +119,16 @@ function VehicleDetailContent() {
         .join(" · ")}
     >
       <div className="max-w-3xl">
+        <div className="mb-5 flex justify-end">
+          <Link
+            href={`/vehicles/${vehicle.id}/edit`}
+            className="inline-flex items-center gap-1.5 text-sm text-foreground-muted transition-colors hover:text-brand"
+          >
+            <Pencil size={14} />
+            Aracı düzenle
+          </Link>
+        </div>
+
         {passport && (
           <FadeIn className="flex items-center gap-6 rounded-[22px] border border-border bg-surface p-6">
             <ScoreRing score={passport.score} />
@@ -162,7 +191,18 @@ function VehicleDetailContent() {
         </FadeIn>
 
         <div className="mt-10">
-          <h2 className="font-medium">Teşhis geçmişi</h2>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="font-medium">Teşhis geçmişi</h2>
+            {diagnoses.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setConfirmClearDiagnoses(true)}
+                className="text-sm text-foreground-muted underline-offset-2 transition-colors hover:text-danger hover:underline"
+              >
+                Geçmişi temizle
+              </button>
+            )}
+          </div>
 
           {diagnoses.length === 0 ? (
             <p className="mt-3 text-sm text-foreground-muted">
@@ -198,6 +238,17 @@ function VehicleDetailContent() {
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmClearDiagnoses}
+        title="Teşhis geçmişi temizlensin mi?"
+        description={`Bu araca ait ${diagnoses.length} teşhis kaydı kalıcı olarak silinecek. Bu işlem geri alınamaz.`}
+        confirmLabel="Tümünü sil"
+        destructive
+        busy={clearingDiagnoses}
+        onConfirm={clearDiagnoses}
+        onCancel={() => setConfirmClearDiagnoses(false)}
+      />
     </AppShell>
   );
 }

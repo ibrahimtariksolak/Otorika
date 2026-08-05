@@ -91,6 +91,34 @@ export const api = {
       token,
     }),
 
+  /**
+   * Kısmi güncelleme: yalnızca gönderilen alanlar değişir. Bu yüzden
+   * çağıran tarafın tüm alanları göndermesi GEREKMEZ — sadece kilometre
+   * güncellenirken plaka korunur.
+   */
+  updateVehicle: (
+    id: string,
+    data: Partial<{
+      brand: string;
+      model: string;
+      engine_code: string | null;
+      year: number;
+      mileage_km: number;
+      plate: string | null;
+      vin: string | null;
+    }>,
+    token: string
+  ) =>
+    request<Vehicle>(`/vehicles/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+      token,
+    }),
+
+  /** Aracı ve ona bağlı bakım/teşhis kayıtlarını siler. Geri alınamaz. */
+  deleteVehicle: (id: string, token: string) =>
+    request<void>(`/vehicles/${id}`, { method: "DELETE", token }),
+
   createDiagnosis: (data: { vehicle_id: string; user_description: string }, token: string) =>
     request<DiagnosisResult>("/diagnosis", {
       method: "POST",
@@ -243,11 +271,41 @@ export const api = {
       token,
     }),
 
+  updateMaintenance: (
+    vehicleId: string,
+    recordId: string,
+    data: Partial<{
+      type: MaintenanceTypeKey;
+      title: string;
+      performed_on: string;
+      mileage_km: number | null;
+      cost_try: number | null;
+      service_name: string | null;
+      notes: string | null;
+    }>,
+    token: string
+  ) =>
+    request<MaintenanceRecord>(`/vehicles/${vehicleId}/maintenance/${recordId}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+      token,
+    }),
+
   deleteMaintenance: (vehicleId: string, recordId: string, token: string) =>
     request<void>(`/vehicles/${vehicleId}/maintenance/${recordId}`, {
       method: "DELETE",
       token,
     }),
+
+  deleteDiagnosis: (vehicleId: string, diagnosisId: string, token: string) =>
+    request<void>(`/diagnosis/${diagnosisId}?vehicle_id=${vehicleId}`, {
+      method: "DELETE",
+      token,
+    }),
+
+  /** Aracın tüm teşhis geçmişini siler. */
+  clearDiagnoses: (vehicleId: string, token: string) =>
+    request<void>(`/diagnosis?vehicle_id=${vehicleId}`, { method: "DELETE", token }),
 
   // --- Yönetici paneli ---
   // Bu çağrıların hepsi backend'de `require_admin` ile korunuyor;

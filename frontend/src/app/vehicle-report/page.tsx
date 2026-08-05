@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Autocomplete } from "@/components/ui/Autocomplete";
 import { CategoryScoreBar } from "@/components/CategoryScoreBar";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FadeIn } from "@/components/motion/FadeIn";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -70,6 +71,8 @@ export default function VehicleReportPage() {
   const [history, setHistory] = useState<ReportQuery[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearing, setClearing] = useState(false);
 
   useEffect(() => {
     if (!token) return;
@@ -124,6 +127,22 @@ export default function VehicleReportPage() {
     };
     setForm(values);
     runReport(values);
+  }
+
+  async function clearHistory() {
+    if (!token) return;
+    setClearing(true);
+    try {
+      await api.clearReportQueries(token);
+      setHistory([]);
+      setConfirmClear(false);
+    } catch {
+      // Silme başarısızsa listeyi sunucudaki gerçek durumla tazele --
+      // ekranda silinmiş görünüp aslında duran kayıt bırakmamalıyız.
+      api.listReportQueries(token).then(setHistory).catch(() => null);
+    } finally {
+      setClearing(false);
+    }
   }
 
   async function deleteQuery(query: ReportQuery) {
@@ -309,9 +328,18 @@ export default function VehicleReportPage() {
             <section className="mt-12">
               <div className="flex items-baseline justify-between gap-3">
                 <h2 className="font-medium">Sorgulama geçmişi</h2>
-                <span className="text-sm text-foreground-muted">
-                  {history.length} kayıt
-                </span>
+                <div className="flex items-baseline gap-3">
+                  <span className="text-sm text-foreground-muted">
+                    {history.length} kayıt
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(true)}
+                    className="text-sm text-foreground-muted underline-offset-2 transition-colors hover:text-danger hover:underline"
+                  >
+                    Tümünü temizle
+                  </button>
+                </div>
               </div>
               <div className="mt-4 flex flex-col gap-2">
                 {history.map((query) => (
@@ -328,6 +356,18 @@ export default function VehicleReportPage() {
         </div>
       </main>
       <Footer />
+
+      <ConfirmDialog
+        open={confirmClear}
+        title="Sorgulama geçmişi temizlensin mi?"
+        // Sayıyı yazmak önemli: kullanıcı ne kaybedeceğini bilmeli.
+        description={`${history.length} kayıt kalıcı olarak silinecek. Bu işlem geri alınamaz — ama raporlar deterministik üretildiği için aynı aracı tekrar sorgulayabilirsin.`}
+        confirmLabel="Tümünü sil"
+        destructive
+        busy={clearing}
+        onConfirm={clearHistory}
+        onCancel={() => setConfirmClear(false)}
+      />
     </>
   );
 }
