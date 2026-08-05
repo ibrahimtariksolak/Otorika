@@ -9,6 +9,12 @@ interface AutocompleteProps {
   suggestions: string[];
   placeholder?: string;
   required?: boolean;
+  /**
+   * Kademeli seçimde üst seviye boşken alt seviye kapatılır: marka
+   * seçilmeden model listesi anlamsızdır ve boş liste kullanıcıya hata
+   * gibi görünür.
+   */
+  disabled?: boolean;
 }
 
 export function Autocomplete({
@@ -18,6 +24,7 @@ export function Autocomplete({
   suggestions,
   placeholder,
   required,
+  disabled = false,
 }: AutocompleteProps) {
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
@@ -85,18 +92,19 @@ export function Autocomplete({
       <input
         value={value}
         required={required}
+        disabled={disabled}
         placeholder={placeholder}
         onChange={(e) => {
           onChange(e.target.value);
           setHighlight(0);
           setOpen(true);
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => !disabled && setOpen(true)}
         onKeyDown={onKeyDown}
-        className="rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-brand"
+        className="rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-brand disabled:cursor-not-allowed disabled:opacity-50"
         autoComplete="off"
       />
-      {open && filtered.length > 0 && (
+      {open && !disabled && filtered.length > 0 && (
         <ul
           ref={listRef}
           className="absolute top-full mt-1 w-full z-50 rounded-lg border border-border bg-surface shadow-lg py-1 max-h-72 overflow-y-auto"

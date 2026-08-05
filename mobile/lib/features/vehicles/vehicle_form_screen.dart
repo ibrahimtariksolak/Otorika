@@ -3,12 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exception.dart';
-import '../../core/data/car_data.dart';
 import '../../core/providers/api_provider.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/providers/vehicle_provider.dart';
 import '../../shared/widgets/app_button.dart';
-import '../../shared/widgets/autocomplete_field.dart';
+import '../../shared/widgets/vehicle_picker.dart';
 import '../../shared/widgets/error_banner.dart';
 
 class VehicleFormScreen extends ConsumerStatefulWidget {
@@ -20,10 +19,7 @@ class VehicleFormScreen extends ConsumerStatefulWidget {
 
 class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
   final _formKey = GlobalKey<FormState>();
-  String _brand = '';
-  String _model = '';
-  String _engineCode = '';
-  final _yearController = TextEditingController(text: DateTime.now().year.toString());
+  VehicleSelection _selection = VehicleSelection(year: DateTime.now().year);
   final _mileageController = TextEditingController(text: '0');
   final _plateController = TextEditingController();
   final _vinController = TextEditingController();
@@ -32,7 +28,6 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
 
   @override
   void dispose() {
-    _yearController.dispose();
     _mileageController.dispose();
     _plateController.dispose();
     _vinController.dispose();
@@ -40,7 +35,7 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
   }
 
   Future<void> _submit() async {
-    if (_brand.trim().isEmpty || _model.trim().isEmpty) {
+    if (_selection.brand.trim().isEmpty || _selection.model.trim().isEmpty) {
       setState(() => _error = 'Marka ve model gerekli.');
       return;
     }
@@ -55,10 +50,12 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
     });
     try {
       final vehicle = await ref.read(apiClientProvider).createVehicle(
-            brand: _brand.trim(),
-            model: _model.trim(),
-            engineCode: _engineCode.trim().isEmpty ? null : _engineCode.trim(),
-            year: int.tryParse(_yearController.text) ?? DateTime.now().year,
+            brand: _selection.brand.trim(),
+            model: _selection.model.trim(),
+            engineCode: _selection.engineCode.trim().isEmpty
+                ? null
+                : _selection.engineCode.trim(),
+            year: _selection.year ?? DateTime.now().year,
             mileageKm: int.tryParse(_mileageController.text) ?? 0,
             plate: _plateController.text.trim().isEmpty ? null : _plateController.text.trim(),
             vin: _vinController.text.trim().isEmpty ? null : _vinController.text.trim(),
@@ -90,45 +87,16 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 20),
-                AutocompleteField(
-                  label: 'Marka',
-                  required: true,
-                  suggestions: carBrands,
-                  initialValue: _brand,
-                  onChanged: (v) => setState(() => _brand = v),
-                ),
-                const SizedBox(height: 14),
-                AutocompleteField(
-                  label: 'Model',
-                  required: true,
-                  suggestions: carModels[_brand] ?? allModels,
-                  initialValue: _model,
-                  onChanged: (v) => setState(() => _model = v),
-                ),
-                const SizedBox(height: 14),
-                AutocompleteField(
-                  label: 'Motor kodu (opsiyonel)',
-                  suggestions: engineCodes[_brand] ?? allEngineCodes,
-                  initialValue: _engineCode,
-                  onChanged: (v) => setState(() => _engineCode = v),
+                VehiclePicker(
+                  value: _selection,
+                  onChanged: (v) => setState(() => _selection = v),
+                  yearRequired: true,
                 ),
                 const SizedBox(height: 24),
                 Text('Araç detayları', style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _yearController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Yıl',
-                          prefixIcon: Icon(Icons.event_outlined, size: 20),
-                        ),
-                        validator: (v) => (v == null || v.isEmpty) ? 'Gerekli' : null,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
                     Expanded(
                       child: TextFormField(
                         controller: _mileageController,

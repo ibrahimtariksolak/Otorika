@@ -3,7 +3,6 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exception.dart';
-import '../../core/data/car_data.dart';
 import '../../core/models/chronic_issue.dart';
 import '../../core/models/maintenance.dart';
 import '../../core/models/vehicle_report.dart';
@@ -12,7 +11,7 @@ import '../../core/providers/auth_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_badge.dart';
 import '../../shared/widgets/app_button.dart';
-import '../../shared/widgets/autocomplete_field.dart';
+import '../../shared/widgets/vehicle_picker.dart';
 import '../../shared/widgets/category_score_bar.dart';
 import '../../shared/widgets/error_banner.dart';
 import '../../shared/widgets/score_ring.dart';
@@ -31,10 +30,7 @@ class VehicleReportScreen extends ConsumerStatefulWidget {
 }
 
 class _VehicleReportScreenState extends ConsumerState<VehicleReportScreen> {
-  String _brand = '';
-  String _model = '';
-  String _engine = '';
-  final _yearController = TextEditingController();
+  VehicleSelection _selection = const VehicleSelection();
   final _mileageController = TextEditingController();
 
   bool _loading = false;
@@ -52,7 +48,6 @@ class _VehicleReportScreenState extends ConsumerState<VehicleReportScreen> {
 
   @override
   void dispose() {
-    _yearController.dispose();
     _mileageController.dispose();
     super.dispose();
   }
@@ -73,10 +68,12 @@ class _VehicleReportScreenState extends ConsumerState<VehicleReportScreen> {
   /// buyudukce eski sorgu da guncel veriyle iyilesir.
   void _rerun(ReportQuery query) {
     setState(() {
-      _brand = query.brand;
-      _model = query.model;
-      _engine = query.engineCode ?? '';
-      _yearController.text = query.year?.toString() ?? '';
+      _selection = VehicleSelection(
+        brand: query.brand,
+        model: query.model,
+        engineCode: query.engineCode ?? '',
+        year: query.year,
+      );
       _mileageController.text = query.mileageKm?.toString() ?? '';
     });
     _submit();
@@ -94,13 +91,8 @@ class _VehicleReportScreenState extends ConsumerState<VehicleReportScreen> {
     }
   }
 
-  /// Motor kodu teknik olarak opsiyonel ama rapor kalitesi icin kritik.
-  /// Bos birakildiginda engellemek yerine gorunur bir uyari gosteriyoruz --
-  /// kullanici motor kodunu bilmiyor olabilir ve onu akistan atmak dogru degil.
-  bool get _engineMissing => _engine.trim().isEmpty;
-
   Future<void> _submit() async {
-    if (_brand.trim().isEmpty || _model.trim().isEmpty) {
+    if (_selection.brand.trim().isEmpty || _selection.model.trim().isEmpty) {
       setState(() => _error = 'Marka ve model gerekli.');
       return;
     }
@@ -110,10 +102,12 @@ class _VehicleReportScreenState extends ConsumerState<VehicleReportScreen> {
     });
     try {
       final report = await ref.read(apiClientProvider).vehicleReport(
-            brand: _brand.trim(),
-            model: _model.trim(),
-            engineCode: _engine.trim().isEmpty ? null : _engine.trim(),
-            year: int.tryParse(_yearController.text.trim()),
+            brand: _selection.brand.trim(),
+            model: _selection.model.trim(),
+            engineCode: _selection.engineCode.trim().isEmpty
+                ? null
+                : _selection.engineCode.trim(),
+            year: _selection.year,
             mileageKm: int.tryParse(_mileageController.text.trim()),
             // Token gonderilirse backend sorguyu gecmise kaydeder.
             token: ref.read(authProvider).token,
@@ -145,58 +139,18 @@ class _VehicleReportScreenState extends ConsumerState<VehicleReportScreen> {
             ).animate().fadeIn(duration: 250.ms),
             const SizedBox(height: 18),
 
-            AutocompleteField(
-              label: 'Marka',
-              required: true,
-              suggestions: carBrands,
-              initialValue: _brand,
-              onChanged: (v) => setState(() => _brand = v),
+            VehiclePicker(
+              value: _selection,
+              onChanged: (v) => setState(() => _selection = v),
             ),
             const SizedBox(height: 12),
-            AutocompleteField(
-              label: 'Model',
-              required: true,
-              suggestions: carModels[_brand] ?? allModels,
-              initialValue: _model,
-              onChanged: (v) => setState(() => _model = v),
-            ),
-            const SizedBox(height: 12),
-            AutocompleteField(
-              label: 'Motor / donanım',
-              required: true,
-              suggestions: engineCodes[_brand] ?? allEngineCodes,
-              initialValue: _engine,
-              onChanged: (v) => setState(() => _engine = v),
-            ),
-            if (_engineMissing) ...[
-              const SizedBox(height: 8),
-              const _EngineHint(),
-            ],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _yearController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Model yılı',
-                      hintText: '2018',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _mileageController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Kilometre',
-                      hintText: '120000',
-                    ),
-                  ),
-                ),
-              ],
+            TextField(
+              controller: _mileageController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Kilometre (opsiyonel)',
+                hintText: '120000',
+              ),
             ),
             const SizedBox(height: 16),
             AppButton(
@@ -439,37 +393,6 @@ class _HistoryTile extends StatelessWidget {
 
 /// Motor kodu girilmediginde gosterilen uyari. Engelleyici degil,
 /// bilgilendirici -- kullaniciyi akistan atmadan dogru davranisa yonlendirir.
-class _EngineHint extends StatelessWidget {
-  const _EngineHint();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: colors.accent.withOpacity(0.10),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline_rounded, size: 16, color: colors.accent),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Motor kodunu girmen rapor doğruluğunu belirgin artırır. Aynı modelin '
-              '1.6 dizeli ile 2.0 benzinlisi tamamen farklı arızalar yaşar. '
-              'Bilmiyorsan ruhsatta yazan motor hacmi/yakıt tipiyle eşleşeni seçebilirsin.',
-              style: TextStyle(fontSize: 12, color: colors.foregroundMuted, height: 1.4),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _VerdictCard extends StatelessWidget {
   final VehicleReport report;
 

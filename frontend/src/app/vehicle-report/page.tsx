@@ -7,7 +7,6 @@ import {
   ClipboardList,
   Gauge,
   HelpCircle,
-  Info,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
@@ -15,19 +14,12 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { Autocomplete } from "@/components/ui/Autocomplete";
 import { CategoryScoreBar } from "@/components/CategoryScoreBar";
+import { VehiclePicker } from "@/components/VehiclePicker";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FadeIn } from "@/components/motion/FadeIn";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import {
-  ALL_ENGINE_CODES,
-  ALL_MODELS,
-  CAR_BRANDS,
-  CAR_MODELS,
-  ENGINE_CODES,
-} from "@/lib/car-data";
 import type { ReportQuery, VehicleReport, Verdict } from "@/types";
 
 const VERDICT_META: Record<
@@ -156,8 +148,6 @@ export default function VehicleReportPage() {
     }
   }
 
-  const engineMissing = form.engine_code.trim() === "";
-
   return (
     <>
       <Navbar />
@@ -179,60 +169,22 @@ export default function VehicleReportPage() {
               onSubmit={onSubmit}
               className="mt-8 rounded-2xl border border-border bg-surface p-6"
             >
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Autocomplete
-                  label="Marka"
-                  required
-                  placeholder="Marka giriniz"
-                  suggestions={CAR_BRANDS}
-                  value={form.brand}
-                  onChange={(v) => setForm({ ...form, brand: v })}
-                />
-                <Autocomplete
-                  label="Model"
-                  required
-                  placeholder="Model giriniz"
-                  suggestions={CAR_MODELS[form.brand] ?? ALL_MODELS}
-                  value={form.model}
-                  onChange={(v) => setForm({ ...form, model: v })}
-                />
-              </div>
+              <VehiclePicker
+                value={{
+                  brand: form.brand,
+                  model: form.model,
+                  engine_code: form.engine_code,
+                  year: form.year,
+                }}
+                onChange={(v) => setForm({ ...form, ...v })}
+              />
 
               <div className="mt-4">
-                <Autocomplete
-                  label="Motor / donanım"
-                  required
-                  placeholder="Motor kodu giriniz"
-                  suggestions={ENGINE_CODES[form.brand] ?? ALL_ENGINE_CODES}
-                  value={form.engine_code}
-                  onChange={(v) => setForm({ ...form, engine_code: v })}
-                />
-                {engineMissing && (
-                  <div className="mt-2 flex gap-2 rounded-lg bg-accent/10 px-3 py-2.5">
-                    <Info size={15} className="mt-0.5 shrink-0 text-accent" />
-                    <p className="text-xs leading-relaxed text-foreground-muted">
-                      Motor kodunu girmen rapor doğruluğunu belirgin artırır. Aynı
-                      modelin 1.6 dizeli ile 2.0 benzinlisi tamamen farklı arızalar
-                      yaşar.
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Input
-                  label="Model yılı (opsiyonel)"
-                  type="number"
-                  min={1950}
-                  max={2100}
-                  placeholder="2018"
-                  value={form.year}
-                  onChange={(e) => setForm({ ...form, year: e.target.value })}
-                />
                 <Input
                   label="Kilometre (opsiyonel)"
                   type="number"
                   min={0}
+                  max={3000000}
                   placeholder="120000"
                   value={form.mileage_km}
                   onChange={(e) => setForm({ ...form, mileage_km: e.target.value })}
