@@ -164,7 +164,7 @@ class _VoteButton extends StatelessWidget {
     final colors = context.appColors;
     return Expanded(
       child: Material(
-        color: selected ? color.withOpacity(0.12) : colors.surfaceMuted,
+        color: selected ? color.withValues(alpha: 0.12) : colors.surfaceMuted,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),

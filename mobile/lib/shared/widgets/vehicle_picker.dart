@@ -86,6 +86,19 @@ class VehiclePicker extends StatelessWidget {
     final years =
         engineInTree ? yearsOf(value.brand, value.model, value.engineCode) : <int>[];
 
+    // COCUK SAYISI SABIT tutuluyor -- kosullu ekleme/cikarma YOK.
+    //
+    // Eskiden "Once marka secin" gibi ipuclari `if (...) ...[]` ile
+    // listeye giriyor/cikiyordu. Marka secilince Column'un cocuk sayisi
+    // degisiyor, ListView (sliver) icindeki element eslesmesi kayiyor ve
+    // acik olan otomatik tamamlama katmani sahipsiz kaliyordu. Sonuc:
+    //   '_dependents.isEmpty': is not true
+    //   'child == null || indexOf(child) > index': is not true
+    //   'attached': is not true
+    // ve uygulama coküyordu.
+    //
+    // Ipuclari artik her zaman var; gosterilecek bir sey yoksa bos
+    // SizedBox ciziliyor.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -102,6 +115,11 @@ class VehiclePicker extends StatelessWidget {
         const SizedBox(height: 12),
 
         AutocompleteField(
+          // ANAHTAR KRITIK: marka degisince bu alan YENIDEN OLUSTURULMALI.
+          // RawAutocomplete `initialValue`i yalnizca ilk yapimda okur ve
+          // kendi denetleyicisini tutar; anahtar olmadan marka degisse bile
+          // eski model metni ekranda kaliyordu.
+          key: ValueKey('model-${value.brand}'),
           label: 'Model',
           required: true,
           suggestions: models,
@@ -110,16 +128,14 @@ class VehiclePicker extends StatelessWidget {
             VehicleSelection(brand: value.brand, model: v),
           ),
         ),
-        if (value.brand.isEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            'Önce marka seçin.',
-            style: TextStyle(fontSize: 11.5, color: colors.foregroundDim),
-          ),
-        ],
+        _Hint(
+          text: value.brand.isEmpty ? 'Önce marka seçin.' : '',
+          color: colors.foregroundDim,
+        ),
         const SizedBox(height: 12),
 
         AutocompleteField(
+          key: ValueKey('engine-${value.brand}-${value.model}'),
           label: 'Motor / donanım',
           required: true,
           suggestions: engines,
@@ -132,33 +148,58 @@ class VehiclePicker extends StatelessWidget {
             ),
           ),
         ),
-        if (value.model.isEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            'Önce model seçin.',
-            style: TextStyle(fontSize: 11.5, color: colors.foregroundDim),
-          ),
-        ],
+        _Hint(
+          text: value.model.isEmpty ? 'Önce model seçin.' : '',
+          color: colors.foregroundDim,
+        ),
         const SizedBox(height: 12),
 
         // Motor biliniyorsa yil SECILIR, yazilmaz -- 2030 gibi bir deger
-        // artik girilemez cunku listede yok.
-        if (years.isNotEmpty)
-          _YearDropdown(
-            years: years,
-            value: value.year,
-            engineLabel: value.engineCode,
-            onChanged: (year) => onChanged(value.copyWith(year: year)),
-          )
-        else
-          _YearFreeInput(
-            value: value.year,
-            required: yearRequired,
-            onChanged: (year) => onChanged(
-              year == null ? value.copyWith(clearYear: true) : value.copyWith(year: year),
-            ),
-          ),
+        // artik girilemez cunku listede yok. Iki alan da AYNI konumda
+        // duruyor; anahtar sayesinde gecis temiz oluyor.
+        years.isNotEmpty
+            ? _YearDropdown(
+                key: ValueKey('year-${value.brand}-${value.model}-${value.engineCode}'),
+                years: years,
+                value: value.year,
+                engineLabel: value.engineCode,
+                onChanged: (year) => onChanged(value.copyWith(year: year)),
+              )
+            : _YearFreeInput(
+                // Anahtar YIL'I ICERMEZ: icerseydi her tus vurusunda alan
+                // yeniden olusur ve imlec basa atlardi. Arac degisince
+                // (gecmisten bir sorgu acildiginda) yenilenmesi yeterli.
+                key: ValueKey(
+                  'year-free-${value.brand}-${value.model}-${value.engineCode}',
+                ),
+                value: value.year,
+                required: yearRequired,
+                onChanged: (year) => onChanged(
+                  year == null
+                      ? value.copyWith(clearYear: true)
+                      : value.copyWith(year: year),
+                ),
+              ),
       ],
+    );
+  }
+}
+
+/// Alanin altindaki kucuk ipucu. Metin bossa yer kaplamaz ama widget
+/// agacindan DUSMEZ -- cocuk sayisinin sabit kalmasi icin (bkz. yukaridaki
+/// cokme notu).
+class _Hint extends StatelessWidget {
+  final String text;
+  final Color color;
+
+  const _Hint({required this.text, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    if (text.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(text, style: TextStyle(fontSize: 11.5, color: color)),
     );
   }
 }
@@ -170,6 +211,7 @@ class _YearDropdown extends StatelessWidget {
   final ValueChanged<int?> onChanged;
 
   const _YearDropdown({
+    super.key,
     required this.years,
     required this.value,
     required this.engineLabel,
@@ -182,16 +224,27 @@ class _YearDropdown extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DropdownButtonFormField<int>(
-          // Secili deger listede yoksa (motor degismis olabilir) null
-          // gostermek gerekir; aksi halde Flutter assert atar.
-          value: years.contains(value) ? value : null,
+        // DropdownButtonFormField.value yeni Flutter'da kullanimdan
+        // kaldirildi ve yerine gelen `initialValue` yalnizca ILK degeri
+        // belirliyor -- bize denetlenen (controlled) bir alan lazim.
+        // InputDecorator + DropdownButton ayni gorunumu verir ve `value`
+        // burada kullanimdan kaldirilmis degil.
+        InputDecorator(
           decoration: const InputDecoration(labelText: 'Model yılı'),
-          items: [
-            for (final year in years)
-              DropdownMenuItem(value: year, child: Text('$year')),
-          ],
-          onChanged: onChanged,
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<int>(
+              isExpanded: true,
+              // Secili deger listede yoksa (motor degismis olabilir) null
+              // gostermek gerekir; aksi halde Flutter assert atar.
+              value: years.contains(value) ? value : null,
+              hint: const Text('Yıl seçin'),
+              items: [
+                for (final year in years)
+                  DropdownMenuItem(value: year, child: Text('$year')),
+              ],
+              onChanged: onChanged,
+            ),
+          ),
         ),
         const SizedBox(height: 4),
         Text(
@@ -209,6 +262,7 @@ class _YearFreeInput extends StatelessWidget {
   final ValueChanged<int?> onChanged;
 
   const _YearFreeInput({
+    super.key,
     required this.value,
     required this.required,
     required this.onChanged,

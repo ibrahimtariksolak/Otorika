@@ -322,7 +322,7 @@ class _HistoryTile extends StatelessWidget {
         padding: const EdgeInsets.only(right: 20),
         margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(
-          color: colors.danger.withOpacity(0.12),
+          color: colors.danger.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(Icons.delete_outline_rounded, color: colors.danger, size: 20),
@@ -343,7 +343,7 @@ class _HistoryTile extends StatelessWidget {
                     height: 38,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: color.withOpacity(0.12),
+                      color: color.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     // Kayit bulunamamis sorguda skor gosterme: 100 yazmak

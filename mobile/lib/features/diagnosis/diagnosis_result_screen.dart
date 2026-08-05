@@ -124,7 +124,7 @@ class DiagnosisResultScreen extends ConsumerWidget {
                                   children: [
                                     CircleAvatar(
                                       radius: 11,
-                                      backgroundColor: brand.withOpacity(0.12),
+                                      backgroundColor: brand.withValues(alpha: 0.12),
                                       child: Text('${entry.key + 1}',
                                           style: TextStyle(fontSize: 11, color: brand)),
                                     ),
@@ -165,9 +165,9 @@ class DiagnosisResultScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     Container(
                       decoration: BoxDecoration(
-                        color: brand.withOpacity(0.06),
+                        color: brand.withValues(alpha: 0.06),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: brand.withOpacity(0.3), width: 1.5),
+                        border: Border.all(color: brand.withValues(alpha: 0.3), width: 1.5),
                       ),
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -244,7 +244,7 @@ class _Pill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.15),
+        color: Colors.white.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
@@ -269,7 +269,7 @@ class _FailedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Theme.of(context).colorScheme.error.withOpacity(0.06),
+      color: Theme.of(context).colorScheme.error.withValues(alpha: 0.06),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(

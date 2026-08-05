@@ -4,12 +4,11 @@
 // yerine gecti -- bizim kok widget'imiz `OtoIqApp` (bkz. lib/main.dart),
 // varsayilan sablondaki `MyApp` degil.
 //
-// Kapsam bilinclu olarak dar tutuldu: uygulamanin cokmeden ayaga kalkip
+// Kapsam bilincli olarak dar tutuldu: uygulamanin cokmeden ayaga kalkip
 // splash ekranini gosterdigini dogrular. Auth/API akislarini test etmek
 // icin ApiClient'in mock'lanmasi gerekir -- bu, bir sonraki artimda
 // eklenebilecek bir gelistirme.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -25,4 +24,3 @@ void main() {
     expect(find.text('OtoIQ'), findsOneWidget);
   });
 }
-cd

@@ -46,7 +46,7 @@ class AppBadge extends StatelessWidget {
         vertical: pill ? 8 : 5,
       ),
       decoration: BoxDecoration(
-        color: outlined ? colors.surfaceMuted : color.withOpacity(0.12),
+        color: outlined ? colors.surfaceMuted : color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(pill ? AppRadius.pill : AppRadius.badge),
         border: Border.all(
           color: outlined ? colors.borderStrong : color.withValues(alpha: 0.35),
@@ -94,7 +94,7 @@ class AppIconTile extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(AppRadius.tile),
       ),
       child: Icon(icon, size: size * 0.45, color: color),

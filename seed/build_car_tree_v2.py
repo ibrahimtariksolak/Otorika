@@ -141,8 +141,40 @@ export function yearsOf(brand: string, model: string, engine: string): number[] 
 """
 
 
+def _dart_literal(value: Any, indent: int = 0) -> str:
+    """
+    Dart kaynak kodu uretir -- JSON DEGIL.
+
+    json.dumps cift tirnak kullanir; Dart'in varsayilan lint kurali
+    (prefer_single_quotes) bunu 400'den fazla uyariyla isaretliyordu.
+    Uretilen dosya elle duzenlenmedigi icin uyarilari bastirmak yerine
+    dogru bicimde uretmek daha temiz.
+    """
+    pad = "  " * indent
+    inner = "  " * (indent + 1)
+    if isinstance(value, dict):
+        if not value:
+            return "{}"
+        items = ",\n".join(
+            f"{inner}{_dart_string(k)}: {_dart_literal(v, indent + 1)}"
+            for k, v in value.items()
+        )
+        return "{\n" + items + ",\n" + pad + "}"
+    if isinstance(value, list):
+        return "[" + ", ".join(_dart_literal(v, indent) for v in value) + "]"
+    if isinstance(value, str):
+        return _dart_string(value)
+    return str(value)
+
+
+def _dart_string(text: str) -> str:
+    """Tek tirnakli Dart dizesi; icerideki tirnak ve ters bolu kacirilir."""
+    escaped = text.replace("\\", "\\\\").replace("'", "\\'").replace("$", "\\$")
+    return f"'{escaped}'"
+
+
 def emit_dart(tree: dict[str, Any]) -> str:
-    body = json.dumps(tree, ensure_ascii=False, indent=2)
+    body = _dart_literal(tree)
     return f"""{_dart_header()}
 
 /// marka -> model -> motor -> [ilk yil, son yil]

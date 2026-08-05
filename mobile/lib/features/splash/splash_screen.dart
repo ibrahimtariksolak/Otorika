@@ -26,7 +26,7 @@ class SplashScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: RadialGradient(
-                        colors: [brand.withOpacity(0.18), brand.withOpacity(0.0)],
+                        colors: [brand.withValues(alpha: 0.18), brand.withValues(alpha: 0.0)],
                       ),
                     ),
                   ).animate().fadeIn(duration: 600.ms),
@@ -34,7 +34,7 @@ class SplashScreen extends StatelessWidget {
                     width: 64,
                     height: 64,
                     decoration: BoxDecoration(
-                      color: brand.withOpacity(0.12),
+                      color: brand.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(18),
                     ),
                     child: Icon(Icons.bolt_rounded, color: brand, size: 32),

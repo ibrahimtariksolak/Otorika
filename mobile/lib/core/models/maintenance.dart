@@ -1,6 +1,6 @@
-/// Bakim kaydi ve sorgulama gecmisi modelleri.
-///
-/// Backend karsiliklari: app/schemas/maintenance.py
+// Bakim kaydi ve sorgulama gecmisi modelleri.
+//
+// Backend karsiliklari: app/schemas/maintenance.py
 
 /// Bakim turu. Anahtarlar backend'deki MaintenanceType enum degerleriyle
 /// birebir ayni olmali -- API'ye bu string gonderiliyor.

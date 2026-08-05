@@ -30,7 +30,7 @@ class HomeScreen extends ConsumerWidget {
               width: 28,
               height: 28,
               decoration: BoxDecoration(
-                color: brand.withOpacity(0.12),
+                color: brand.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(Icons.bolt_rounded, color: brand, size: 16),
@@ -186,7 +186,7 @@ class _HomeTile extends StatelessWidget {
                 height: 42,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: brand.withOpacity(0.12),
+                  color: brand.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(AppRadius.tile),
                 ),
                 child: Icon(icon, size: 19, color: brand),

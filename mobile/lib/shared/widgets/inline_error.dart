@@ -36,7 +36,7 @@ class InlineError extends StatelessWidget {
           Container(
             width: 56,
             height: 56,
-            decoration: BoxDecoration(color: danger.withOpacity(0.1), shape: BoxShape.circle),
+            decoration: BoxDecoration(color: danger.withValues(alpha: 0.1), shape: BoxShape.circle),
             child: Icon(Icons.cloud_off_rounded, size: 26, color: danger),
           ),
           const SizedBox(height: 14),

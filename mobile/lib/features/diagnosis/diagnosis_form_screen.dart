@@ -164,7 +164,7 @@ class _ScanningIndicator extends StatelessWidget {
                 alignment: Alignment.center,
                 children: [
                   Container(
-                    decoration: BoxDecoration(color: brand.withOpacity(0.12), shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: brand.withValues(alpha: 0.12), shape: BoxShape.circle),
                   )
                       .animate(onPlay: (c) => c.repeat())
                       .scale(

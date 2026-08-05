@@ -238,7 +238,7 @@ class _RecordTile extends StatelessWidget {
         padding: const EdgeInsets.only(right: 20),
         margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(
-          color: colors.danger.withOpacity(0.12),
+          color: colors.danger.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(Icons.delete_outline_rounded, color: colors.danger, size: 20),
@@ -273,7 +273,7 @@ class _RecordTile extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withOpacity(0.10),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(

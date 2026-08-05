@@ -159,7 +159,7 @@ class VehicleDetailScreen extends ConsumerWidget {
                     },
                     leading: CircleAvatar(
                       backgroundColor:
-                          Theme.of(context).colorScheme.primary.withOpacity(0.12),
+                          Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       foregroundColor: Theme.of(context).colorScheme.primary,
                       child: const Icon(Icons.build_outlined, size: 19),
                     ),
@@ -236,7 +236,7 @@ class _DiagnosisHistoryTile extends StatelessWidget {
           trailing: (text != null && color != null)
               ? Chip(
                   label: Text(text, style: const TextStyle(fontSize: 11)),
-                  backgroundColor: color.withOpacity(0.12),
+                  backgroundColor: color.withValues(alpha: 0.12),
                   labelStyle: TextStyle(color: color),
                   visualDensity: VisualDensity.compact,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,

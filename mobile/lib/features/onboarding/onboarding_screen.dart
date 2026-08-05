@@ -140,7 +140,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           width: 96,
                           height: 96,
                           decoration: BoxDecoration(
-                            color: brand.withOpacity(0.12),
+                            color: brand.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(28),
                           ),
                           child: Icon(slide.icon, size: 44, color: brand),
