@@ -218,7 +218,11 @@ class _VehicleReportScreenState extends ConsumerState<VehicleReportScreen> {
               _SectionCard(
                 icon: Icons.donut_large_rounded,
                 title: 'Sistem bazlı risk',
-                subtitle: 'Yüksek puan = bu sistemde bilinen kronik arıza kaydı yok',
+                // Eski metin "Yüksek puan = kayıt yok" diyordu; skorlama
+                // değişikliğinden sonra bu yanlış. Artık kaydı olan
+                // kategori puan alır, kaydı olmayan hiç puan almaz (null).
+                subtitle: 'Yüksek puan = bu sistemde daha az/hafif kayıt. '
+                    'Kaydı olmayan sistemler puansız gösterilir.',
                 child: Column(
                   children: [
                     for (final category in report.categoryScores)

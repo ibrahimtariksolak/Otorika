@@ -236,7 +236,10 @@ export default function VehicleReportPage() {
               <SectionCard
                 icon={Gauge}
                 title="Sistem bazlı risk"
-                subtitle="Yüksek puan = bu sistemde bilinen kronik arıza kaydı yok"
+                /* Eski metin "Yüksek puan = kayıt yok" diyordu; skorlama
+                   değişikliğinden sonra bu yanlış. Kaydı olan kategori puan
+                   alır, kaydı olmayan hiç puan almaz (null). */
+                subtitle="Yüksek puan = bu sistemde daha az/hafif kayıt. Kaydı olmayan sistemler puansız gösterilir."
               >
                 {report.category_scores.map((c) => (
                   <CategoryScoreBar
