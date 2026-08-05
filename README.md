@@ -382,12 +382,26 @@ Toplu dosyanın API'de olmayan iki ciddiyet sinyali var: ölüm sayısı ve
 **aracın çekiciyle götürülme sayısı** — "yolda bıraktı mı" sorusunun en
 dolaysız ölçüsü.
 
-> **Kişisel veri uyarısı.** Toplu dosya, API'nin döndürmediği alanlar
-> içerir: şikayetçinin şehri, aracın VIN'inin ilk 11 hanesi, bayi adı ve
-> telefonu, araç kullanıcısının adı. Hat bu alanları **hiç okumaz** ve bir
-> test (`tests/test_nhtsa_bulk.py::test_personal_data_is_never_read`) bunu
-> doğrular. KVKK açısından "topladık ama kullanmadık" savunulabilir bir
-> konum değildir; veri hiç alınmamalıdır.
+> **Kişisel veri — iki ayrı katman.**
+>
+> **1. Yapısal alanlar hiç okunmaz.** Toplu dosya, API'nin döndürmediği
+> alanlar içerir: şikayetçinin şehri, aracın VIN'inin ilk 11 hanesi, bayi
+> adı ve telefonu, araç kullanıcısının adı. Hat bu alanları **hiç okumaz**
+> (`tests/test_nhtsa_bulk.py::test_personal_data_is_never_read`). KVKK
+> açısından "topladık ama kullanmadık" savunulabilir bir konum değildir.
+>
+> **2. Serbest metin maskelenir.** Şikayetin `CDESCR` alanı tüketicinin
+> kendi yazdığı metindir ve NHTSA metne yazılanı filtrelemez — gerçek
+> kayıtlarda telefon, VIN, bayi adresi geçer. `seed/redact.py` bunları
+> ingest anında maskeler (e-posta, telefon, VIN, plaka, adres, URL, uzun
+> numara) ve teknik anlatıyı bozmaz.
+>
+> **Dürüst sınır:** serbest metne gömülü **kişi adları** desenle
+> güvenilir şekilde kaldırılamaz. "TOOK IT TO MIKE" ile "TOOK IT TO THE
+> SHOP" arasındaki farkı regex ayıramaz. Bu yüzden `--mode llm` (metni
+> yurt dışına gönderen tek yol) artık **açık onay ister**. Varsayılan
+> `--mode template` şikayet metnini hiç kullanmaz — en güvenli yol zaten
+> varsayılandır.
 
 Eski API tabanlı hat da duruyor (yavaş ama aynı çıktıyı verir):
 

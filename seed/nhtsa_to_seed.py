@@ -44,6 +44,7 @@ from pathlib import Path
 from typing import Any
 
 from seed.nhtsa_config import cause_for_component, translate_component
+from seed.redact import redact_free_text
 
 INPUT_FILE = Path(__file__).parent / "nhtsa_grouped.json"
 OUTPUT_FILE = Path(__file__).parent / "chronic_issues_nhtsa.json"
@@ -249,8 +250,12 @@ def _build_user_message(group: dict) -> str:
     if flags:
         header += "\nGüvenlik işaretleri: " + ", ".join(flags)
 
+    # İkinci savunma hattı: metin ingest sırasında zaten maskelendi, ama
+    # elle düzenlenmiş ya da eski bir nhtsa_grouped.json yüklenmiş olabilir.
+    # Yurt dışına veri gönderen tek nokta burası; maskelemeyi burada da
+    # uygulamak ucuz, atlamak pahalı.
     body = "\n\n".join(
-        f"--- Şikayet {i + 1} ---\n{text}"
+        f"--- Şikayet {i + 1} ---\n{redact_free_text(text)}"
         for i, text in enumerate(group.get("sample_complaints", []))
     )
     return f"{header}\n\nŞikayetler:\n\n{body}"
@@ -359,6 +364,36 @@ def _load_existing() -> tuple[list[dict], set[str]]:
     return records, {r["_source_key"] for r in records if "_source_key" in r}
 
 
+def _confirm_cross_border_transfer(assume_yes: bool) -> None:
+    """
+    LLM modu, şikayet metinlerini yurt dışındaki bir servise gönderir.
+
+    Metin ingest sırasında maskelenir (e-posta, telefon, VIN, adres, plaka)
+    ama serbest metne gömülü KİŞİ ADLARI desenle güvenilir şekilde
+    kaldırılamaz. Bu yüzden aktarım sessizce olmamalı: kullanıcı ne
+    gönderdiğini bilerek onaylamalı.
+
+    Varsayılan mod (template) bu metni hiç kullanmaz -- en güvenli yol
+    zaten varsayılandır.
+    """
+    print(
+        "\n⚠  YURT DIŞI VERİ AKTARIMI\n"
+        "   --mode llm, NHTSA şikayet metinlerini Anthropic'e (yurt dışı) gönderir.\n"
+        "   Metinlerdeki e-posta, telefon, VIN, adres ve plaka maskelenmiştir\n"
+        "   (bkz. seed/redact.py), ANCAK serbest metne gömülü kişi adları\n"
+        "   desenle güvenilir şekilde kaldırılamaz.\n"
+        "   Ücretsiz ve aktarımsız alternatif: --mode template (varsayılan).\n",
+        file=sys.stderr,
+    )
+    if assume_yes:
+        print("   --yes verildi, devam ediliyor.\n", file=sys.stderr)
+        return
+    answer = input("   Devam etmek için 'evet' yazın: ").strip().lower()
+    if answer != "evet":
+        print("İptal edildi.", file=sys.stderr)
+        raise SystemExit(1)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="NHTSA gruplarını kronik arıza kaydına çevirir.")
     parser.add_argument("--input", default=str(INPUT_FILE))
@@ -378,6 +413,11 @@ def main() -> None:
             "llm: Claude ile daha akıcı metin/maliyet tahmini, kredi harcar."
         ),
     )
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="--mode llm için yurt dışı aktarım onayını sormadan geç (CI için)",
+    )
     args = parser.parse_args()
 
     input_path = Path(args.input)
@@ -393,6 +433,7 @@ def main() -> None:
         groups = [g for g in groups if g["complaint_count"] >= args.min_complaints]
 
     if args.mode == "llm":
+        _confirm_cross_border_transfer(args.yes)
         convert_llm(groups, args.limit)
     else:
         convert_template(groups, args.limit)

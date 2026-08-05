@@ -46,6 +46,7 @@ from typing import Any
 import httpx
 
 from seed.nhtsa_config import BRAND_MAP, SKIP_COMPONENTS, normalize_model
+from seed.redact import redact_free_text
 
 API_BASE = "https://api.nhtsa.gov"
 CACHE_DIR = Path(__file__).parent / ".nhtsa_cache"
@@ -219,8 +220,10 @@ def ingest(
                 # alıyoruz -- uzun metinler genelde daha ayrıntılı ve teşhis
                 # için daha bilgilendirici oluyor. Token maliyetini sınırlamak
                 # için her biri 1200 karaktere kırpılır.
+                # Kisisel veri maskesi -- bkz. seed/redact.py. Sikayet metni
+                # tuketici tarafindan yazilir ve telefon/VIN/adres icerebilir.
                 "sample_complaints": [
-                    text[:1200]
+                    redact_free_text(text[:1200])
                     for text in sorted(data["complaints"], key=len, reverse=True)[:12]
                 ],
             }

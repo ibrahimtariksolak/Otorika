@@ -41,6 +41,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from seed.nhtsa_config import BRAND_MAP, SKIP_COMPONENTS, normalize_model
+from seed.redact import redact_free_text
 
 BULK_URL = "https://static.nhtsa.gov/odi/ffdd/cmpl/FLAT_CMPL.zip"
 OUTPUT_FILE = Path(__file__).parent / "nhtsa_grouped.json"
@@ -217,8 +218,12 @@ def build_groups(
                 # bıraktı mı" sorusunun en dolaysız ölçüsü çekici kaydıdır.
                 "death_count": data["deaths"],
                 "towed_count": data["towed"],
+                # Sikayet metni tuketicinin KENDI YAZDIGI serbest metindir;
+                # NHTSA yapisal alanlari ayirir ama metne yazilan telefon/
+                # VIN/adresi filtrelemez. Diske yazmadan once maskeliyoruz --
+                # bu dosya LLM moduna girdi olur, yani yurt disina gidebilir.
                 "sample_complaints": [
-                    text[:1200]
+                    redact_free_text(text[:1200])
                     for text in sorted(data["complaints"], key=len, reverse=True)[:12]
                 ],
             }
