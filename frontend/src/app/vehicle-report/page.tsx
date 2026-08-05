@@ -462,7 +462,9 @@ function HistoryRow({
         <span
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold tabular-nums ${meta.className}`}
         >
-          {query.overall_score}
+          {/* Kayıt bulunamamış sorguda skor gösterme: 100 yazmak
+              "temiz araç" izlenimi verirdi, oysa elimizde veri yok. */}
+          {query.verdict === "veri_yok" ? "–" : query.overall_score}
         </span>
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium">

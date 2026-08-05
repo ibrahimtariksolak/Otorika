@@ -10,6 +10,7 @@ import '../../core/models/vehicle_report.dart';
 import '../../core/providers/api_provider.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/app_badge.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/autocomplete_field.dart';
 import '../../shared/widgets/category_score_bar.dart';
@@ -365,8 +366,12 @@ class _HistoryTile extends StatelessWidget {
                       color: color.withOpacity(0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
+                    // Kayit bulunamamis sorguda skor gosterme: 100 yazmak
+                    // "temiz arac" izlenimi verirdi, oysa elimizde veri yok.
                     child: Text(
-                      '${query.overallScore}',
+                      query.verdict == 'veri_yok'
+                          ? '–'
+                          : '${query.overallScore}',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
@@ -494,38 +499,17 @@ class _VerdictCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: color.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(icon, size: 13, color: color),
-                            const SizedBox(width: 5),
-                            Text(
-                              label,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: color,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
+                      AppBadge.pill(label: label, color: color, icon: icon),
+                      const SizedBox(height: 10),
                       Text(
                         [
                           '${report.brand} ${report.model}',
                           if (report.engineCode != null) report.engineCode!,
                           if (report.year != null) '${report.year}',
                         ].join(' · '),
-                        style: const TextStyle(fontWeight: FontWeight.w600),
+                        style: AppTheme.display(15),
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         '${report.knownIssues.length} bilinen kronik arıza kaydı',
                         style: Theme.of(context).textTheme.bodySmall,
@@ -577,7 +561,8 @@ class _SectionCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text(title, style: AppTheme.display(15)),
+                      const SizedBox(height: 2),
                       Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
                     ],
                   ),

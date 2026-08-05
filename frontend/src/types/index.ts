@@ -48,8 +48,11 @@ export interface ChronicIssueMatch {
 export interface CategoryScore {
   category: string;
   label: string;
-  /** 0-100. Yüksek = iyi (bu sistemde bilinen kronik arıza kaydı yok). */
-  score: number;
+  /**
+   * 0-100, yüksek = iyi. `null` ise veritabanında bu sisteme ait kayıt YOK.
+   * Bu 100 ile aynı şey değildir: 100 "tarandı, temiz", null "bilgimiz yok".
+   */
+  score: number | null;
   issue_count: number;
 }
 

@@ -88,8 +88,12 @@ class CategoryScore {
   /// Kullaniciya gosterilecek Turkce etiket (backend uretir).
   final String label;
 
-  /// 0-100. 100 = bu sistemde bilinen kronik ariza kaydi yok.
-  final int score;
+  /// 0-100, yuksek = iyi. `null` ise veritabaninda bu sisteme ait KAYIT YOK.
+  ///
+  /// Bu 100 ile ayni sey DEGILDIR: 100 "tarandi, temiz cikti", null ise
+  /// "hakkinda bilgimiz yok". Arayuz ikisini ayirt etmeli -- veri
+  /// eksikligini aracin lehine yorumlamak yaniltici olur.
+  final int? score;
   final int issueCount;
 
   const CategoryScore({
@@ -103,7 +107,7 @@ class CategoryScore {
     return CategoryScore(
       category: json['category'] as String,
       label: json['label'] as String,
-      score: json['score'] as int,
+      score: json['score'] as int?,
       issueCount: json['issue_count'] as int,
     );
   }
