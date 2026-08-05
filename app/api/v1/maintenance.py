@@ -22,6 +22,7 @@ from app.models.vehicle import Vehicle
 from app.schemas.maintenance import (
     MaintenanceRecordCreate,
     MaintenanceRecordRead,
+    MaintenanceRecordUpdate,
     MaintenanceSummary,
 )
 
@@ -113,6 +114,30 @@ def maintenance_summary(
         last_performed_on=row[2],
         last_mileage_km=row[3],
     )
+
+
+@router.patch("/{record_id}", response_model=MaintenanceRecordRead)
+def update_maintenance_record(
+    vehicle_id: uuid.UUID,
+    record_id: uuid.UUID,
+    payload: MaintenanceRecordUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> MaintenanceRecord:
+    _owned_vehicle(db, vehicle_id, current_user)
+
+    record = db.get(MaintenanceRecord, record_id)
+    if record is None or record.vehicle_id != vehicle_id:
+        raise HTTPException(status_code=404, detail="Bakım kaydı bulunamadı")
+
+    # exclude_unset: gönderilmeyen alan değişmemeli. Bu olmadan kullanıcı
+    # yalnızca tutarı düzeltirken notunu ve servis adını silmiş olurdu.
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(record, field, value)
+
+    db.commit()
+    db.refresh(record)
+    return record
 
 
 @router.delete("/{record_id}", status_code=204)

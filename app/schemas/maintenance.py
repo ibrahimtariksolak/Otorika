@@ -17,6 +17,24 @@ class MaintenanceRecordCreate(BaseModel):
     notes: str | None = Field(None, max_length=2000)
 
 
+class MaintenanceRecordUpdate(BaseModel):
+    """
+    Kısmi güncelleme (PATCH). Tüm alanlar opsiyonel; yalnızca gönderilenler
+    değişir -- kullanıcı sadece tutarı düzeltirken notunu kaybetmemeli.
+
+    Doğrulama sınırları Create ile aynı: güncellemede gevşetilirse kayıt
+    önce geçerli açılıp sonra geçersiz hâle getirilebilirdi.
+    """
+
+    type: MaintenanceType | None = None
+    title: str | None = Field(None, min_length=2, max_length=255)
+    performed_on: date | None = None
+    mileage_km: int | None = Field(None, ge=0, le=3_000_000)
+    cost_try: float | None = Field(None, ge=0, le=10_000_000)
+    service_name: str | None = Field(None, max_length=255)
+    notes: str | None = Field(None, max_length=2000)
+
+
 class MaintenanceRecordRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

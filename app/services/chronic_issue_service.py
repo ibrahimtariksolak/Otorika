@@ -41,9 +41,103 @@ def find_similar_issues(
     if engine_code:
         stmt = stmt.where(ChronicIssue.engine_code.ilike(f"%{engine_code}%"))
 
-    stmt = stmt.order_by(ChronicIssue.embedding.cosine_distance(query_embedding)).limit(top_k)
+    # top_k'dan FAZLA çekiyoruz: aşağıdaki tekilleştirme sonuç sayısını
+    # düşürebilir ve kullanıcıya 5 yerine 2 kayıt göstermek istemiyoruz.
+    stmt = stmt.order_by(ChronicIssue.embedding.cosine_distance(query_embedding)).limit(
+        top_k * _DEDUP_FETCH_FACTOR
+    )
 
-    return [(row[0], float(row[1])) for row in db.execute(stmt).all()]
+    # Embedding'i olmayan kayıtları ELE. `embedding` nullable olduğu için
+    # (ör. elle girilen kayıtlarda üretilmemiş olabilir) cosine_distance
+    # NULL döner ve float(None) tüm aramayı çökertirdi -- tek bir eksik
+    # embedding, herkesin aramasını bozardı.
+    stmt = stmt.where(ChronicIssue.embedding.isnot(None))
+
+    rows = [
+        (row[0], float(row[1]))
+        for row in db.execute(stmt).all()
+        if row[1] is not None
+    ]
+    return _deduplicate(rows, model=model)[:top_k]
+
+
+#: Tekilleştirme sonucu eleme yapabildiği için havuzu bu katsayıyla büyütüp
+#: çekiyoruz. 4 deneysel bir denge: yeterince yedek bırakır ama sorguyu
+#: gereksiz büyütmez.
+_DEDUP_FETCH_FACTOR = 4
+
+
+#: Türkçe büyük/küçük harf eşlemesi.
+#
+# Python'un `casefold()`'u Türkçe'yi bilmez: "İ".casefold() -> "i̇" (i +
+# birleşen nokta), "I".casefold() -> "i". Yani "TRİGER" ile "Triger" farklı
+# anahtar üretir ve tekilleştirme sessizce başarısız olur. Türkçe içerikli
+# bir uygulamada bu, gözden kaçması en kolay hatalardan.
+_TR_LOWER = str.maketrans({"İ": "i", "I": "ı", "Ş": "ş", "Ğ": "ğ", "Ü": "ü",
+                           "Ö": "ö", "Ç": "ç"})
+
+
+def _tr_normalize(text: str) -> str:
+    """Türkçe duyarlı küçültme + boşluk sadeleştirme."""
+    return " ".join((text or "").translate(_TR_LOWER).lower().split())
+
+
+def _dedup_key(issue: ChronicIssue) -> tuple[str, str]:
+    """
+    İki kaydı "aynı bilgi" sayan anahtar: başlık + motor kodu.
+
+    Model ADI kasıtlı olarak DIŞARIDA. Aynı motoru paylaşan model
+    varyantları (C4 / C4 Cactus, 308 / 308 SW) için editoryal seed aynı
+    arızayı ayrı kayıtlar hâlinde tutar; kullanıcı arattığında bu, birbirinin
+    kopyası iki kart olarak görünür.
+    """
+    return (_tr_normalize(issue.title), _tr_normalize(issue.engine_code or ""))
+
+
+def _deduplicate(
+    rows: list[tuple[ChronicIssue, float]], model: str | None
+) -> list[tuple[ChronicIssue, float]]:
+    """
+    Aynı arızayı anlatan kayıtlardan yalnızca birini bırakır.
+
+    Sorun şuradan çıkıyordu: model araması `ilike '%C4%'` olduğu için
+    kullanıcı "C4" yazınca "C4 Cactus" da eşleşiyor. İki kayıt aynı motoru
+    ve aynı arıza metnini taşıdığı için ekranda birbirinin aynı iki kart
+    çıkıyordu.
+
+    Hangi kaydın kalacağı önemli: kullanıcının yazdığı modele TAM uyan
+    kayıt tercih edilir. "C4" arayan kullanıcıya "C4 Cactus" kaydını
+    göstermek, bilgi aynı olsa bile yanlış araca bakıyormuş hissi verir.
+    """
+    wanted = _tr_normalize(model or "")
+
+    def exactness(issue: ChronicIssue) -> int:
+        name = _tr_normalize(issue.model or "")
+        if not wanted:
+            return 0
+        if name == wanted:
+            return 2  # tam eşleşme
+        if name.startswith(wanted):
+            return 1  # "C4" -> "C4 Cactus"
+        return 0
+
+    best: dict[tuple[str, str], tuple[ChronicIssue, float]] = {}
+    order: list[tuple[str, str]] = []
+
+    for issue, similarity in rows:
+        key = _dedup_key(issue)
+        if key not in best:
+            best[key] = (issue, similarity)
+            order.append(key)
+            continue
+        current_issue, current_similarity = best[key]
+        # Önce model uyumu, eşitlikte benzerlik skoru.
+        challenger = (exactness(issue), similarity)
+        incumbent = (exactness(current_issue), current_similarity)
+        if challenger > incumbent:
+            best[key] = (issue, similarity)
+
+    return [best[key] for key in order]
 
 
 #: Arama sonucu üst sınırı.

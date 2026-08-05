@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user
@@ -71,3 +71,48 @@ def list_diagnoses(
         .order_by(DiagnosisRequest.created_at.desc())
         .all()
     )
+
+
+@router.delete("/{diagnosis_id}", status_code=204)
+def delete_diagnosis(
+    vehicle_id: uuid.UUID,
+    diagnosis_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    """Tek bir teşhis kaydını siler."""
+    vehicle = db.get(Vehicle, vehicle_id)
+    if vehicle is None or vehicle.owner_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Araç bulunamadı")
+
+    diagnosis = db.get(DiagnosisRequest, diagnosis_id)
+    if diagnosis is None or diagnosis.vehicle_id != vehicle_id:
+        raise HTTPException(status_code=404, detail="Teşhis kaydı bulunamadı")
+
+    db.delete(diagnosis)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.delete("", status_code=204)
+def clear_diagnosis_history(
+    vehicle_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    """
+    Aracın tüm teşhis geçmişini siler.
+
+    Yalnızca oturum sahibinin kendi aracı için çalışır; sahiplik kontrolü
+    silme sorgusundan ÖNCE yapılır -- sorguya owner koşulu eklemek yerine
+    aracı doğrulamak, aynı korumayı okunabilir biçimde verir.
+    """
+    vehicle = db.get(Vehicle, vehicle_id)
+    if vehicle is None or vehicle.owner_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Araç bulunamadı")
+
+    db.query(DiagnosisRequest).filter(
+        DiagnosisRequest.vehicle_id == vehicle_id
+    ).delete(synchronize_session=False)
+    db.commit()
+    return Response(status_code=204)

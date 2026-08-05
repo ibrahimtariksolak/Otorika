@@ -18,6 +18,7 @@ from pathlib import Path
 from sqlalchemy import select
 
 from app.db.session import SessionLocal
+from app.services.embedding_service import get_embedding_provider
 from app.models.chronic_issue import (
     ChronicIssue,
     ChronicIssueConfidence,
@@ -76,6 +77,7 @@ def load(directory: Path, dry_run: bool) -> int:
         return 1 if invalid else 0
 
     created = updated = 0
+    provider = get_embedding_provider()
     with SessionLocal() as session:
         for record, _result in valid:
             existing = session.execute(
@@ -99,9 +101,16 @@ def load(directory: Path, dry_run: bool) -> int:
                 "confidence": ChronicIssueConfidence(record.confidence),
             }
 
+            # Embedding ZORUNLU. Olmadan kayit RAG aramasinda hic gorunmez
+            # ve (duzeltilmeden once) tum benzerlik aramasini cokertiyordu.
+            # Metin degistiginde yeniden uretilmeli, yoksa arama eski metne
+            # gore eslesmeye devam eder.
+            embedding = provider.embed(f"{record.symptom} {record.probable_cause}")
+
             if existing is not None:
                 for key, value in values.items():
                     setattr(existing, key, value)
+                existing.embedding = embedding
                 updated += 1
             else:
                 session.add(
@@ -112,6 +121,7 @@ def load(directory: Path, dry_run: bool) -> int:
                         # Elle girilen kayit dogrulama sayaciyla baslamaz;
                         # "ben de yasadim" onaylari zamanla artirir.
                         verification_count=0,
+                        embedding=embedding,
                         **values,
                     )
                 )
