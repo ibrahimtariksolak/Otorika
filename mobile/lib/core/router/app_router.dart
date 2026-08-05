@@ -10,12 +10,14 @@ import '../../features/diagnosis/diagnosis_result_screen.dart';
 import '../../features/dtc/dtc_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/maintenance/maintenance_screen.dart';
+import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/report/vehicle_report_screen.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/vehicles/vehicle_detail_screen.dart';
 import '../../features/vehicles/vehicle_form_screen.dart';
 import '../../features/vehicles/vehicles_list_screen.dart';
 import '../providers/auth_provider.dart';
+import '../providers/onboarding_provider.dart';
 
 /// Riverpod'un AuthState degisikliklerini GoRouter'in Listenable
 /// beklentisine kopruleyen kucuk bir adapter. redirect() her navigasyonda
@@ -24,6 +26,10 @@ import '../providers/auth_provider.dart';
 class _AuthRefreshNotifier extends ChangeNotifier {
   _AuthRefreshNotifier(Ref ref) {
     ref.listen<AuthState>(authProvider, (_, __) => notifyListeners());
+    // Tanitim durumu da yonlendirmeyi etkiliyor; degistiginde GoRouter'in
+    // yeniden degerlendirmesi gerekir. Bu satir olmadan tanitim
+    // tamamlandiginda ekran degismezdi.
+    ref.listen<OnboardingStatus>(onboardingProvider, (_, __) => notifyListeners());
   }
 }
 
@@ -36,10 +42,28 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: refreshNotifier,
     redirect: (context, state) {
       final auth = ref.read(authProvider);
+      final onboarding = ref.read(onboardingProvider);
       final loc = state.matchedLocation;
 
-      if (auth.status == AuthStatus.initial || auth.status == AuthStatus.loading) {
+      // Hem auth hem tanitim durumu cozulene kadar splash'te bekle.
+      // Tanitim durumu bilinmeden karar vermek, tanitimin bir an gorunup
+      // kaybolmasina ya da hic gorunmemesine yol acardi.
+      final resolving = auth.status == AuthStatus.initial ||
+          auth.status == AuthStatus.loading ||
+          onboarding == OnboardingStatus.unknown;
+      if (resolving) {
         return loc == '/splash' ? null : '/splash';
+      }
+
+      // Tanitim once gelir -- ama giris yapmis kullaniciya gosterilmez.
+      // Uygulamayi yeniden kuran ama hesabi olan biri icin tanitim
+      // gereksiz bir engel olurdu.
+      if (onboarding == OnboardingStatus.pending && !auth.isAuthenticated) {
+        return loc == '/onboarding' ? null : '/onboarding';
+      }
+      // Tanitim bitmisse orada kalinmamali.
+      if (onboarding == OnboardingStatus.done && loc == '/onboarding') {
+        return '/home';
       }
 
       // Auth durumu artik cozuldu. Web'deki gibi: ana ekran (kronik ariza
@@ -58,6 +82,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
+      GoRoute(
+        path: '/onboarding',
+        builder: (context, state) => const OnboardingScreen(),
+      ),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       GoRoute(path: '/register', builder: (context, state) => const RegisterScreen()),
       GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
