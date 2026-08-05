@@ -47,12 +47,74 @@ _MAX_PENALTY_PER_ISSUE = 22.0
 _HIGH_MILEAGE_KM = 150_000
 _VERY_HIGH_MILEAGE_KM = 250_000
 
+# --------------------------------------------------------------------------
+# Ciddiyet ağırlığı: her kronik arıza eşit değildir
+# --------------------------------------------------------------------------
+#
+# Eskiden her kayıt aynı puanı düşürüyordu; bu, torpido gıcırtısı ile
+# şanzıman patlamasını eşitliyordu. Ciddiyet iki bileşenden hesaplanır:
+#
+#   M (maliyet)  -> tahmini onarım tutarı
+#   G (güvenlik) -> arızanın sürüş güvenliğine etkisi
+#
+# Güvenlik etkisi kategoriden türetilir: fren/direksiyon/süspansiyon
+# arızası yolda kalma değil kaza riskidir; multimedya donması değildir.
+_SAFETY_WEIGHT: dict[IssueCategory, float] = {
+    IssueCategory.BRAKES: 1.5,
+    IssueCategory.SUSPENSION: 1.35,  # direksiyon da bu kategoride
+    IssueCategory.ENGINE: 1.15,
+    IssueCategory.TRANSMISSION: 1.15,
+    IssueCategory.FUEL: 1.0,
+    IssueCategory.ELECTRICAL: 0.9,
+    IssueCategory.BODY: 0.7,
+    IssueCategory.OTHER: 0.9,
+}
+
+# Maliyet eşikleri (TL). Onarımı 5.000 TL olan bir arıza ile 60.000 TL
+# olan aynı ağırlıkta değerlendirilmemeli.
+_COST_TIERS: tuple[tuple[float, float], ...] = (
+    (10_000, 0.7),   # ucuz onarım
+    (30_000, 1.0),   # orta
+    (60_000, 1.35),  # pahalı
+)
+_COST_WEIGHT_MAX = 1.6
+
+
+def _cost_weight(issue: ChronicIssue) -> float:
+    """
+    Onarım maliyetine göre ağırlık.
+
+    Maliyet bilinmiyorsa (None) 1.0 döner -- bilinmeyeni "pahalı" varsayıp
+    skoru düşürmek, veri eksikliğini araç aleyhine yorumlamak olurdu.
+
+    Garanti kapsamında ücretsiz onarılan arızalarda maliyet 0'dır.
+    Bu, arızanın önemsiz olduğu anlamına GELMEZ -- güvenlik etkisi ayrıca
+    hesaplanır -- ama cebe etkisi olmadığı için maliyet çarpanı düşüktür.
+    """
+    cost = issue.estimated_cost_max_try
+    if cost is None:
+        return 1.0
+    cost = float(cost)
+    if cost <= 0:
+        return 0.75
+    for threshold, weight in _COST_TIERS:
+        if cost <= threshold:
+            return weight
+    return _COST_WEIGHT_MAX
+
+
+def _severity_weight(issue: ChronicIssue, category: IssueCategory) -> float:
+    """Maliyet ve güvenlik etkisinin birleşik ciddiyet çarpanı."""
+    return _cost_weight(issue) * _SAFETY_WEIGHT.get(category, 1.0)
+
 
 @dataclass
 class CategoryScore:
     category: IssueCategory
     label: str
-    score: int
+    # None = bu sistemde veritabanında kayıt YOK. 100 ile karıştırılmamalı:
+    # 100 "tarandı, temiz çıktı" demek olurdu; None "hakkında bilgimiz yok".
+    score: int | None
     issue_count: int
 
 
@@ -132,16 +194,30 @@ def _build_category_scores(
     issues: list[ChronicIssue], mileage_km: int | None, year: int | None
 ) -> list[CategoryScore]:
     """
-    Her kategori için 0-100 arası bir skor. 100 = bu sistemde bilinen kronik
-    arıza kaydı yok. Kayıt olmayan kategoriler de listeye 100 ile girer --
-    kullanıcı "elektrik tarafı temiz" bilgisini de görmeli.
+    Her kategori için 0-100 arası bir skor.
+
+    ÖNEMLİ: Kaydı olmayan kategorinin skoru `None`'dır, 100 DEĞİL.
+
+    Eskiden kayıtsız kategoriler 100 puanla listeleniyordu ve arayüzde
+    dolu yeşil çubuk olarak görünüyordu. Bu yanlıştı: "veritabanımızda
+    kayıt yok" ile "bu sistemde sorun yok" aynı şey değil. Veri
+    eksikliğini aracın lehine yorumlamak, raporun geri kalanındaki
+    dürüstlük iddiasını çürütüyordu -- özellikle veritabanının henüz
+    dolmadığı markalarda araç olduğundan iyi görünüyordu.
+
+    Kategori listede kalmaya devam eder (kullanıcı hangi sistemlerin
+    tarandığını görmeli) ama nötr "kayıt yok" durumuyla.
     """
     penalties: dict[IssueCategory, float] = {}
     counts: dict[IssueCategory, int] = {}
 
     for issue in issues:
         category = _category_of(issue)
-        weight = _issue_weight(issue, mileage_km, year)
+        # Puan kesintisi üç şeyin çarpımı: kaydın güvenilirliği (_issue_weight),
+        # arızanın ciddiyeti (maliyet x güvenlik) ve taban kesinti.
+        # Ciddiyet çarpanı olmadan torpido gıcırtısı ile şanzıman patlaması
+        # aynı puanı düşürüyordu.
+        weight = _issue_weight(issue, mileage_km, year) * _severity_weight(issue, category)
         penalties[category] = penalties.get(category, 0.0) + weight * _MAX_PENALTY_PER_ISSUE
         counts[category] = counts.get(category, 0) + 1
 
@@ -149,19 +225,25 @@ def _build_category_scores(
     for category in IssueCategory:
         if category is IssueCategory.OTHER and category not in counts:
             continue  # kaydı yoksa "Diğer" kovasını hiç gösterme
-        penalty = penalties.get(category, 0.0)
-        score = int(round(max(0.0, 100.0 - penalty)))
+        count = counts.get(category, 0)
+        if count == 0:
+            # Kayıt yok -> skor da yok. Bkz. yukarıdaki açıklama.
+            score: int | None = None
+        else:
+            penalty = penalties.get(category, 0.0)
+            score = int(round(max(0.0, 100.0 - penalty)))
         scores.append(
             CategoryScore(
                 category=category,
                 label=CATEGORY_LABELS_TR[category],
                 score=score,
-                issue_count=counts.get(category, 0),
+                issue_count=count,
             )
         )
 
-    # En riskli kategori en üstte; eşitlikte kayıt sayısı çok olan önce.
-    scores.sort(key=lambda item: (item.score, -item.issue_count))
+    # En riskli kategori en üstte, kayıtsız olanlar en sonda: skoru olmayan
+    # kategoriyi listenin başına koymak, "en riskli" izlenimi verirdi.
+    scores.sort(key=lambda item: (item.score is None, item.score or 0, -item.issue_count))
     return scores
 
 
@@ -340,9 +422,14 @@ def build_report(
 
     category_scores = _build_category_scores(issues, mileage_km, year)
 
-    # Genel skor: kayıt bulunan kategorilerin ortalaması. Kaydı olmayan
-    # kategorileri (100 puan) ortalamaya katmak skoru yapay olarak yukarı
+    # Genel skor: SADECE kayıt bulunan kategorilerin ortalaması. Kaydı
+    # olmayan kategorileri ortalamaya katmak skoru yapay olarak yukarı
     # çekerdi -- 8 kategoriden 1'i sorunluysa ortalama 88 çıkardı.
+    #
+    # Hiç kayıt yoksa 100 döner AMA bu "araç temiz" demek değildir; o
+    # durumda verdict "veri_yok" olur ve arayüz skoru hiç göstermez.
+    # API tüketicisi de skora değil verdict'e bakmalı: `veri_yok` iken
+    # overall_score anlamsızdır.
     scored = [c for c in category_scores if c.issue_count > 0]
     overall_score = (
         int(round(sum(c.score for c in scored) / len(scored))) if scored else 100

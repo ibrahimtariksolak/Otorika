@@ -9,7 +9,10 @@ class CategoryScoreRead(BaseModel):
 
     category: str
     label: str
-    score: int
+    # null = veritabanında bu sisteme ait kayıt yok. Arayüz bunu 100 gibi
+    # değil, nötr "kayıt yok" olarak göstermelidir -- "veri yok" ile
+    # "sorun yok" aynı şey değil.
+    score: int | None
     issue_count: int
 
 
@@ -22,6 +25,8 @@ class VehicleReportRead(BaseModel):
     year: int | None
     mileage_km: int | None
 
+    # 0-100. DİKKAT: verdict "veri_yok" ise bu alan anlamsızdır (100 döner)
+    # ve gösterilmemelidir -- kayıt bulunamaması "araç temiz" demek değil.
     overall_score: int
     # "alinabilir" | "pazarlikla_alinir" | "dikkatli_olun" | "veri_yok"
     verdict: str

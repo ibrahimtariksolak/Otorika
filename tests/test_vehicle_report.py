@@ -160,13 +160,32 @@ def test_report_finds_issue_and_scores_category(db_session):
     assert engine.issue_count == 1
     assert engine.score < 100
 
-    # Kaydı olmayan kategoriler 100 puanla listelenmeli -- kullanıcı
-    # "elektrik tarafı temiz" bilgisini de görmeli.
+    # Kaydı olmayan kategori listede kalır (kullanıcı hangi sistemlerin
+    # tarandığını görmeli) ama skoru None'dır, 100 DEĞİL.
+    #
+    # "Veritabanımızda kayıt yok" ile "bu sistemde sorun yok" aynı şey
+    # değil; 100 vermek veri eksikliğini aracın lehine yorumlamak olurdu.
     electrical = next(
         c for c in report.category_scores if c.category is IssueCategory.ELECTRICAL
     )
-    assert electrical.score == 100
+    assert electrical.score is None
     assert electrical.issue_count == 0
+
+
+def test_categories_without_records_sort_last(db_session):
+    """Skoru olmayan kategori listenin başına gelmemeli -- orada olması
+    'en riskli sistem' izlenimi verirdi."""
+    brand = f"Marka{uuid.uuid4().hex[:6]}"
+    _add_issue(db_session, brand=brand)
+
+    report = build_report(db_session, brand=brand, model="308")
+    scored = [c for c in report.category_scores if c.score is not None]
+    unscored = [c for c in report.category_scores if c.score is None]
+
+    assert scored, "en az bir kategoride kayıt olmalı"
+    first_unscored = report.category_scores.index(unscored[0])
+    last_scored = report.category_scores.index(scored[-1])
+    assert last_scored < first_unscored
 
 
 def test_report_higher_mileage_lowers_score(db_session):
@@ -177,6 +196,79 @@ def test_report_higher_mileage_lowers_score(db_session):
     high = build_report(db_session, brand=brand, model="308", mileage_km=280_000)
 
     assert high.overall_score < low.overall_score
+
+
+# --------------------------------------------------------------------------
+# Ciddiyet ağırlığı: her kronik arıza eşit değildir
+# --------------------------------------------------------------------------
+#
+# Bu testler olmadan skorlama sessizce "her kayıt aynı puanı düşürür"
+# haline geri dönebilir -- ki bu, torpido gıcırtısını şanzıman patlamasıyla
+# eşitleyen ve raporun tüm iddiasını çürüten bir regresyondur.
+
+
+def test_safety_critical_category_penalized_more(db_session):
+    """Aynı maliyette fren arızası, multimedya arızasından ağır basmalı."""
+    brake_brand = f"Marka{uuid.uuid4().hex[:6]}"
+    elec_brand = f"Marka{uuid.uuid4().hex[:6]}"
+
+    _add_issue(
+        db_session,
+        brand=brake_brand,
+        title="Fren diski titreşimi",
+        symptom="Frene basınca direksiyon titriyor",
+        probable_cause="Disk yüzeyi düzensiz aşınıyor",
+        cost=(15_000, 25_000),
+    )
+    _add_issue(
+        db_session,
+        brand=elec_brand,
+        title="Multimedya ekranı donuyor",
+        symptom="Ekran donup yeniden başlıyor",
+        probable_cause="Yazılım hatası",
+        cost=(15_000, 25_000),
+    )
+
+    brake = build_report(db_session, brand=brake_brand, model="308", year=2018)
+    elec = build_report(db_session, brand=elec_brand, model="308", year=2018)
+
+    assert brake.overall_score < elec.overall_score, (
+        "Fren arızası kaza riskidir; multimedya donmasıyla aynı puanı "
+        "düşürmemeli."
+    )
+
+
+def test_expensive_repair_penalized_more(db_session):
+    """Aynı kategoride pahalı onarım, ucuz onarımdan ağır basmalı."""
+    cheap_brand = f"Marka{uuid.uuid4().hex[:6]}"
+    pricey_brand = f"Marka{uuid.uuid4().hex[:6]}"
+
+    _add_issue(db_session, brand=cheap_brand, cost=(3_000, 8_000))
+    _add_issue(db_session, brand=pricey_brand, cost=(50_000, 90_000))
+
+    cheap = build_report(db_session, brand=cheap_brand, model="308", year=2018)
+    pricey = build_report(db_session, brand=pricey_brand, model="308", year=2018)
+
+    assert pricey.overall_score < cheap.overall_score
+
+
+def test_unknown_cost_is_not_treated_as_worst_case(db_session):
+    """
+    Maliyeti bilinmeyen kayıt, en pahalı kayıt kadar ceza almamalı.
+
+    Veri eksikliğini araç aleyhine yorumlamak, kayıtsız kategoriyi 100
+    saymanın ayna görüntüsü: ikisi de elimizde olmayan bilgiyi uydurur.
+    """
+    unknown_brand = f"Marka{uuid.uuid4().hex[:6]}"
+    pricey_brand = f"Marka{uuid.uuid4().hex[:6]}"
+
+    _add_issue(db_session, brand=unknown_brand, cost=(None, None))
+    _add_issue(db_session, brand=pricey_brand, cost=(50_000, 90_000))
+
+    unknown = build_report(db_session, brand=unknown_brand, model="308", year=2018)
+    pricey = build_report(db_session, brand=pricey_brand, model="308", year=2018)
+
+    assert unknown.overall_score > pricey.overall_score
 
 
 def test_report_year_filter_excludes_out_of_range_issues(db_session):
