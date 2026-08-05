@@ -13,6 +13,7 @@ import '../../shared/widgets/app_badge.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/vehicle_picker.dart';
 import '../../shared/widgets/error_banner.dart';
+import '../../shared/widgets/no_data_notice.dart';
 
 /// Satin alma oncesi rapor ekrani.
 ///
@@ -148,7 +149,7 @@ class _VehicleReportScreenState extends ConsumerState<VehicleReportScreen> {
               keyboardType: TextInputType.number,
               decoration: const InputDecoration(
                 labelText: 'Kilometre (opsiyonel)',
-                hintText: '120000',
+                hintText: 'Kilometre giriniz (ör. 120000)',
               ),
             ),
             const SizedBox(height: 16),
@@ -441,16 +442,7 @@ class _CoverageCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             if (!hasIssues)
-              Text(
-                'Bu araç için veritabanımızda kayıtlı kronik arıza '
-                'bulunamadı. Bu, aracın sorunsuz olduğu anlamına GELMEZ — '
-                'yalnızca elimizde kayıt olmadığını gösterir. Aşağıdaki '
-                'kontrol listesini uygulayın ve ekspertiz yaptırın.',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(height: 1.45),
-              )
+              const NoDataNotice()
             else ...[
               Wrap(
                 spacing: 8,

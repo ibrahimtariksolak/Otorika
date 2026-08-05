@@ -3,7 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exception.dart';
-import '../../core/data/car_data.dart';
+import '../../core/data/car_tree.dart';
 import '../../core/models/chronic_issue.dart';
 import '../../core/providers/api_provider.dart';
 import '../../core/theme/app_theme.dart';
@@ -11,7 +11,7 @@ import '../../shared/widgets/app_badge.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/autocomplete_field.dart';
 import '../../shared/widgets/confirmation_bar.dart';
-import '../../shared/widgets/empty_state.dart';
+import '../../shared/widgets/no_data_notice.dart';
 import '../../shared/widgets/error_banner.dart';
 
 const _confidenceText = {
@@ -127,24 +127,39 @@ class _ChronicIssuesScreenState extends ConsumerState<ChronicIssuesScreen> {
               AutocompleteField(
                 label: 'Marka',
                 required: true,
-                suggestions: carBrands,
+                suggestions: treeBrands,
                 initialValue: _filterBrand,
-                onChanged: (v) => setState(() => _filterBrand = v),
+                // Marka degisince ALT seviyeler temizlenir; yoksa
+                // "Peugeot 308" secip markayi BMW yapinca model kalirdi.
+                onChanged: (v) => setState(() {
+                  _filterBrand = v;
+                  _filterModel = '';
+                  _filterEngine = '';
+                }),
               ),
               const SizedBox(height: 12),
               AutocompleteField(
                 label: 'Model',
                 required: true,
-                suggestions: carModels[_filterBrand] ?? allModels,
+                key: ValueKey('filter-model-$_filterBrand'),
+                suggestions: modelsOf(_filterBrand),
                 initialValue: _filterModel,
-                onChanged: (v) => setState(() => _filterModel = v),
+                enabled: _filterBrand.isNotEmpty,
+                disabledHint: 'Önce marka seçin',
+                onChanged: (v) => setState(() {
+                  _filterModel = v;
+                  _filterEngine = '';
+                }),
               ),
               const SizedBox(height: 12),
               AutocompleteField(
                 label: 'Motor / donanım',
                 required: true,
-                suggestions: engineCodes[_filterBrand] ?? allEngineCodes,
+                key: ValueKey('filter-engine-$_filterBrand-$_filterModel'),
+                suggestions: enginesOf(_filterBrand, _filterModel),
                 initialValue: _filterEngine,
+                enabled: _filterModel.isNotEmpty,
+                disabledHint: 'Önce model seçin',
                 onChanged: (v) => setState(() => _filterEngine = v),
               ),
               if (_filterEngine.trim().isEmpty) ...[
@@ -171,22 +186,35 @@ class _ChronicIssuesScreenState extends ConsumerState<ChronicIssuesScreen> {
               const SizedBox(height: 12),
               AutocompleteField(
                 label: 'Marka (opsiyonel)',
-                suggestions: carBrands,
+                suggestions: treeBrands,
                 initialValue: _similarBrand,
-                onChanged: (v) => setState(() => _similarBrand = v),
+                onChanged: (v) => setState(() {
+                  _similarBrand = v;
+                  _similarModel = '';
+                  _similarEngine = '';
+                }),
               ),
               const SizedBox(height: 12),
               AutocompleteField(
                 label: 'Model (opsiyonel)',
-                suggestions: carModels[_similarBrand] ?? allModels,
+                key: ValueKey('similar-model-$_similarBrand'),
+                suggestions: modelsOf(_similarBrand),
                 initialValue: _similarModel,
-                onChanged: (v) => setState(() => _similarModel = v),
+                enabled: _similarBrand.isNotEmpty,
+                disabledHint: 'Önce marka seçin',
+                onChanged: (v) => setState(() {
+                  _similarModel = v;
+                  _similarEngine = '';
+                }),
               ),
               const SizedBox(height: 12),
               AutocompleteField(
                 label: 'Motor kodu (opsiyonel)',
-                suggestions: engineCodes[_similarBrand] ?? allEngineCodes,
+                key: ValueKey('similar-engine-$_similarBrand-$_similarModel'),
+                suggestions: enginesOf(_similarBrand, _similarModel),
                 initialValue: _similarEngine,
+                enabled: _similarModel.isNotEmpty,
+                disabledHint: 'Önce model seçin',
                 onChanged: (v) => setState(() => _similarEngine = v),
               ),
               const SizedBox(height: 16),
@@ -204,10 +232,9 @@ class _ChronicIssuesScreenState extends ConsumerState<ChronicIssuesScreen> {
             if (_filterResults != null) ...[
               const SizedBox(height: 24),
               if (_filterResults!.isEmpty)
-                const EmptyState(
-                  icon: Icons.search_off_rounded,
-                  title: 'Kayıt bulunamadı',
-                  subtitle: 'Bu marka/model için kayıtlı kronik arıza bulunamadı.',
+                const NoDataNotice(
+                  headline:
+                      'Bu marka/model için kayıtlı kronik arıza bulunamadı.',
                 )
               else ...[
                 Text('${_filterResults!.length} kayıt bulundu',
@@ -219,10 +246,9 @@ class _ChronicIssuesScreenState extends ConsumerState<ChronicIssuesScreen> {
             if (_similarResults != null) ...[
               const SizedBox(height: 24),
               if (_similarResults!.isEmpty)
-                const EmptyState(
-                  icon: Icons.search_off_rounded,
-                  title: 'Benzer kayıt bulunamadı',
-                  subtitle: 'Belirtiyi farklı şekilde tarif etmeyi deneyebilirsin.',
+                const NoDataNotice(
+                  headline:
+                      'Tarif ettiğin belirtiye benzeyen bir kayıt bulunamadı.',
                 )
               else ...[
                 Text('${_similarResults!.length} benzer kayıt bulundu',

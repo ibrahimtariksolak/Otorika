@@ -83,6 +83,7 @@ export function VehicleForm({
           required
           min={0}
           max={3_000_000}
+          placeholder="Kilometre giriniz (ör. 120000)"
           value={form.mileage_km}
           onChange={(e) => setForm({ ...form, mileage_km: e.target.value })}
         />

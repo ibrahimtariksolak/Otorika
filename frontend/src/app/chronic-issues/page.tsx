@@ -5,7 +5,8 @@ import { Database, Search, Sparkles } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { Autocomplete } from "@/components/ui/Autocomplete";
-import { ALL_ENGINE_CODES, ALL_MODELS, CAR_BRANDS, CAR_MODELS, ENGINE_CODES } from "@/lib/car-data";
+import { TREE_BRANDS, enginesOf, modelsOf } from "@/lib/car-tree";
+import { NoDataNotice } from "@/components/NoDataNotice";
 import { Button } from "@/components/ui/Button";
 import { FadeIn, Stagger, StaggerItem } from "@/components/motion/FadeIn";
 import { ConfirmationBar } from "@/components/ConfirmationBar";
@@ -165,22 +166,31 @@ export default function ChronicIssuesPage() {
                   label="Marka"
                   required
                   placeholder="Marka giriniz"
-                  suggestions={CAR_BRANDS}
+                  suggestions={TREE_BRANDS}
                   value={filterForm.brand}
-                  onChange={(v) => setFilterForm({ ...filterForm, brand: v })}
+                  // Marka degisince alt seviyeler temizlenir; yoksa
+                  // "Peugeot 308" secip markayi BMW yapinca model kalirdi.
+                  onChange={(v) =>
+                    setFilterForm({ ...filterForm, brand: v, model: "", engine_code: "" })
+                  }
                 />
                 <Autocomplete
                   label="Model"
                   required
-                  placeholder="Model giriniz"
-                  suggestions={CAR_MODELS[filterForm.brand] ?? ALL_MODELS}
+                  placeholder={filterForm.brand ? "Model giriniz" : "Önce marka seçin"}
+                  // Marka seçilmeden TÜM modelleri listelemek, kullanıcının
+                  // "BMW + 308" gibi var olmayan bir çift kurmasına izin
+                  // veriyordu. Alan opsiyonel olsa bile sıra korunmalı.
+                  suggestions={modelsOf(filterForm.brand)}
+                  disabled={!filterForm.brand}
                   value={filterForm.model}
                   onChange={(v) => setFilterForm({ ...filterForm, model: v })}
                 />
                 <Autocomplete
                   label="Motor kodu (opsiyonel)"
-                  placeholder="Motor kodu giriniz"
-                  suggestions={ENGINE_CODES[filterForm.brand] ?? ALL_ENGINE_CODES}
+                  placeholder={filterForm.model ? "Motor kodu giriniz" : "Önce model seçin"}
+                  suggestions={enginesOf(filterForm.brand, filterForm.model)}
+                  disabled={!filterForm.model}
                   value={filterForm.engine_code}
                   onChange={(v) => setFilterForm({ ...filterForm, engine_code: v })}
                 />
@@ -207,20 +217,32 @@ export default function ChronicIssuesPage() {
                 <div className="grid gap-4 sm:grid-cols-3">
                   <Autocomplete
                     label="Marka (opsiyonel)"
-                    suggestions={CAR_BRANDS}
+                    suggestions={TREE_BRANDS}
                     value={similarForm.brand}
-                    onChange={(v) => setSimilarForm({ ...similarForm, brand: v })}
+                    onChange={(v) =>
+                      setSimilarForm({
+                        ...similarForm,
+                        brand: v,
+                        model: "",
+                        engine_code: "",
+                      })
+                    }
                   />
                   <Autocomplete
                     label="Model (opsiyonel)"
-                    suggestions={CAR_MODELS[similarForm.brand] ?? ALL_MODELS}
+                    placeholder={similarForm.brand ? "Model giriniz" : "Önce marka seçin"}
+                    suggestions={modelsOf(similarForm.brand)}
+                    disabled={!similarForm.brand}
                     value={similarForm.model}
                     onChange={(v) => setSimilarForm({ ...similarForm, model: v })}
                   />
                   <Autocomplete
                     label="Motor kodu (opsiyonel)"
-                    placeholder="Motor kodu giriniz"
-                    suggestions={ENGINE_CODES[similarForm.brand] ?? ALL_ENGINE_CODES}
+                    placeholder={
+                      similarForm.model ? "Motor kodu giriniz" : "Önce model seçin"
+                    }
+                    suggestions={enginesOf(similarForm.brand, similarForm.model)}
+                    disabled={!similarForm.model}
                     value={similarForm.engine_code}
                     onChange={(v) =>
                       setSimilarForm({ ...similarForm, engine_code: v })
@@ -243,9 +265,7 @@ export default function ChronicIssuesPage() {
                 {results.length} kayıt bulundu
               </p>
               {results.length === 0 ? (
-                <p className="text-sm text-foreground-muted">
-                  Bu marka/model için kayıtlı kronik arıza bulunamadı.
-                </p>
+                <NoDataNotice headline="Bu marka/model için kayıtlı kronik arıza bulunamadı." />
               ) : (
                 <Stagger className="flex flex-col gap-4">
                   {results.map((issue) => (
@@ -264,7 +284,7 @@ export default function ChronicIssuesPage() {
                 {similarResults.length} benzer kayıt bulundu
               </p>
               {similarResults.length === 0 ? (
-                <p className="text-sm text-foreground-muted">Benzer bir kayıt bulunamadı.</p>
+                <NoDataNotice headline="Tarif ettiğin belirtiye benzeyen bir kayıt bulunamadı." />
               ) : (
                 <Stagger className="flex flex-col gap-4">
                   {similarResults.map(({ issue, similarity }) => (

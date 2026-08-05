@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Autocomplete } from "@/components/ui/Autocomplete";
 import { FadeIn } from "@/components/motion/FadeIn";
 import { api, ApiError } from "@/lib/api";
-import { ALL_MODELS, CAR_BRANDS, CAR_MODELS } from "@/lib/car-data";
+import { TREE_BRANDS, modelsOf } from "@/lib/car-tree";
 import type { DtcResult } from "@/types";
 
 const URGENCY_META: Record<string, { label: string; className: string }> = {
@@ -81,14 +81,20 @@ export default function DtcPage() {
                 <Autocomplete
                   label="Marka (opsiyonel)"
                   placeholder="Marka giriniz"
-                  suggestions={CAR_BRANDS}
+                  suggestions={TREE_BRANDS}
                   value={brand}
-                  onChange={setBrand}
+                  // Marka degisince model temizlenir; yoksa "BMW + 308"
+                  // gibi var olmayan bir cift kalirdi.
+                  onChange={(v) => {
+                    setBrand(v);
+                    setModel("");
+                  }}
                 />
                 <Autocomplete
                   label="Model (opsiyonel)"
-                  placeholder="Model giriniz"
-                  suggestions={CAR_MODELS[brand] ?? ALL_MODELS}
+                  placeholder={brand ? "Model giriniz" : "Önce marka seçin"}
+                  suggestions={modelsOf(brand)}
+                  disabled={!brand}
                   value={model}
                   onChange={setModel}
                 />

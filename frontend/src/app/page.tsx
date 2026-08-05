@@ -1,11 +1,11 @@
 import Link from "next/link";
+import { DatabaseStatsBadge } from "@/components/DatabaseStatsBadge";
 import {
   Stethoscope,
   Database,
   LineChart,
   ShieldCheck,
   ArrowRight,
-  Sparkles,
   ClipboardList,
   ScanLine,
   Wrench,
@@ -87,10 +87,7 @@ export default function Home() {
         <section className="mx-auto max-w-6xl px-6 pt-20 pb-24 md:pt-28 md:pb-32">
           <div className="max-w-2xl">
             <FadeIn>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-brand bg-brand/10 px-3 py-1 rounded-full">
-                <Sparkles size={13} />
-                285 kronik arıza kaydı · 30 marka
-              </span>
+              <DatabaseStatsBadge />
             </FadeIn>
             <FadeIn delay={0.08}>
               <h1 className="mt-6 text-4xl md:text-5xl font-semibold tracking-tight leading-tight">

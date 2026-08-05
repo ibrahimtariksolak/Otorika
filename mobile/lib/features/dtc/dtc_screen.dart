@@ -3,7 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exception.dart';
-import '../../core/data/car_data.dart';
+import '../../core/data/car_tree.dart';
 import '../../core/models/dtc.dart';
 import '../../core/providers/api_provider.dart';
 import '../../core/theme/app_theme.dart';
@@ -109,7 +109,7 @@ class _DtcScreenState extends ConsumerState<DtcScreen> {
                 Expanded(
                   child: AutocompleteField(
                     label: 'Marka (opsiyonel)',
-                    suggestions: carBrands,
+                    suggestions: treeBrands,
                     initialValue: _brand,
                     onChanged: (v) => setState(() => _brand = v),
                   ),
@@ -118,7 +118,10 @@ class _DtcScreenState extends ConsumerState<DtcScreen> {
                 Expanded(
                   child: AutocompleteField(
                     label: 'Model (opsiyonel)',
-                    suggestions: carModels[_brand] ?? allModels,
+                    key: ValueKey('dtc-model-$_brand'),
+                    suggestions: modelsOf(_brand),
+                    enabled: _brand.isNotEmpty,
+                    disabledHint: 'Önce marka seçin',
                     initialValue: _model,
                     onChanged: (v) => setState(() => _model = v),
                   ),

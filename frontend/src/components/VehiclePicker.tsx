@@ -174,7 +174,10 @@ export function VehiclePicker({
               min={MIN_MODEL_YEAR}
               max={maxModelYear()}
               required={yearRequired}
-              placeholder="2018"
+              // Placeholder yalnizca "2018" yazdiginda kullanici bunu
+              // girilmis bir deger sanabiliyordu; ne yapmasi gerektigini
+              // soyleyen bir metin daha net.
+              placeholder="Model yılı giriniz (ör. 2018)"
               value={value.year}
               onChange={(e) => onChange({ ...value, year: e.target.value })}
               className="w-full rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-brand"

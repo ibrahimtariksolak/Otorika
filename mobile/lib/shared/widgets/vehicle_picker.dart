@@ -279,7 +279,7 @@ class _YearFreeInput extends StatelessWidget {
           keyboardType: TextInputType.number,
           decoration: InputDecoration(
             labelText: required ? 'Model yılı' : 'Model yılı (opsiyonel)',
-            hintText: '2018',
+            hintText: 'Model yılı giriniz (ör. 2018)',
           ),
           onChanged: (text) => onChanged(int.tryParse(text.trim())),
           validator: (text) {

@@ -13,6 +13,14 @@ class AutocompleteField extends StatelessWidget {
   final ValueChanged<String> onChanged;
   final bool required;
 
+  /// Kademeli secimde ust seviye bosken alt seviye kapatilir: marka
+  /// secilmeden model listesi anlamsizdir ve bos liste kullaniciya hata
+  /// gibi gorunur.
+  final bool enabled;
+
+  /// Alan kapaliyken gosterilecek yonlendirme ("Once marka secin").
+  final String? disabledHint;
+
   const AutocompleteField({
     super.key,
     required this.label,
@@ -20,6 +28,8 @@ class AutocompleteField extends StatelessWidget {
     required this.initialValue,
     required this.onChanged,
     this.required = false,
+    this.enabled = true,
+    this.disabledHint,
   });
 
   @override
@@ -51,8 +61,10 @@ class AutocompleteField extends StatelessWidget {
             return TextFormField(
               controller: controller,
               focusNode: focusNode,
+              enabled: enabled,
               decoration: InputDecoration(
                 labelText: required ? '$label *' : label,
+                hintText: enabled ? null : disabledHint,
                 suffixIcon: value.text.isEmpty
                     ? null
                     : IconButton(

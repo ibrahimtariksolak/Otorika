@@ -156,6 +156,12 @@ export const api = {
   listMyIssueReports: (token: string) =>
     request<IssueReport[]>("/issue-reports/mine", { token }),
 
+  /** Ana sayfadaki "N kayıt · M marka" rozeti -- canlı sayılır. */
+  chronicIssueStats: () =>
+    request<{ issue_count: number; brand_count: number; model_count: number }>(
+      "/chronic-issues/stats"
+    ),
+
   searchChronicIssues: (params: { brand: string; model: string; engine_code?: string }) => {
     const q = new URLSearchParams(params as Record<string, string>);
     return request<ChronicIssue[]>(`/chronic-issues/search?${q.toString()}`);

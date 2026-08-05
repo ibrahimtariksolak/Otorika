@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { VehiclePicker } from "@/components/VehiclePicker";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { NoDataNotice } from "@/components/NoDataNotice";
 import { FadeIn } from "@/components/motion/FadeIn";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -159,7 +160,7 @@ export default function VehicleReportPage() {
                   type="number"
                   min={0}
                   max={3000000}
-                  placeholder="120000"
+                  placeholder="Kilometre giriniz (ör. 120000)"
                   value={form.mileage_km}
                   onChange={(e) => setForm({ ...form, mileage_km: e.target.value })}
                 />
@@ -333,12 +334,9 @@ function CoverageCard({ report }: { report: VehicleReport }) {
         </p>
 
         {!hasIssues ? (
-          <p className="mt-3 text-sm leading-relaxed text-foreground-muted">
-            Bu araç için veritabanımızda kayıtlı kronik arıza bulunamadı. Bu,
-            aracın sorunsuz olduğu anlamına <strong>gelmez</strong> — yalnızca
-            elimizde kayıt olmadığını gösterir. Aşağıdaki kontrol listesini
-            uygulayın ve yetkili serviste ekspertiz yaptırın.
-          </p>
+          <div className="mt-4">
+            <NoDataNotice />
+          </div>
         ) : (
           <>
             <div className="mt-4 flex flex-wrap gap-2">
