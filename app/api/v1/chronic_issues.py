@@ -7,7 +7,7 @@ sayfası, "1.2 PureTech ara" gibi kullanım senaryosu).
 arama — diagnosis_service'in kullandığı aynı mantık, burada bağımsız olarak
 da dışarıya açılır (ör. "böyle bir arızam var, benzer var mı" sorgusu için).
 """
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import distinct, func
 from sqlalchemy.orm import Session
@@ -21,6 +21,7 @@ from app.services.chronic_issue_service import (
     find_similar_issues,
     search_by_vehicle,
 )
+from app.services.embedding_service import semantic_search_available
 
 router = APIRouter(prefix="/chronic-issues", tags=["chronic-issues"])
 
@@ -82,6 +83,18 @@ def similar(
     engine_code: str | None = None,
     db: Session = Depends(get_db),
 ) -> list[dict]:
+    # Anlamsal arama yapilandirilmamissa SESSIZCE bos donmek yanlis olur:
+    # kullanici "kayit yok" sanip veritabanini eksik zanneder. Oysa sorun
+    # veride degil, kurulumda.
+    if not semantic_search_available():
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Anlamsal arama şu an kullanılamıyor (embedding sağlayıcısı "
+                "yapılandırılmamış). Marka/model ile aramayı deneyebilirsiniz."
+            ),
+        )
+
     matches = find_similar_issues(
         db, query_text=description, brand=brand, model=model, engine_code=engine_code
     )

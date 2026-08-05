@@ -11,7 +11,22 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.chronic_issue import ChronicIssue
-from app.services.embedding_service import get_embedding_provider
+from app.services.embedding_service import (
+    get_embedding_provider,
+    semantic_search_available,
+)
+
+
+#: Bu esigin altindaki "benzerlik" gurultudur, sonuc degildir.
+#
+# Kullanici "sgu" gibi anlamsiz bir metin yazdiginda %2 eslesmeyle bir
+# kayit donuyordu. %2, "bu kayit senin tarifinle ilgisiz" demektir; onu
+# sonuc diye gostermek kullaniciyi yanlis kayda yonlendirir.
+#
+# 0.25 muhafazakar bir esik: gercek bir anlamsal eslesme genelde 0.4
+# uzerindedir, ama Turkce metinde daha dusuk cikabildigi icin kapiyi
+# tamamen kapatmiyoruz.
+MIN_SIMILARITY = 0.25
 
 
 #: İstemcinin "değer yok" niyetini taşıyan ama metin olarak gelen değerler.
@@ -47,6 +62,13 @@ def find_similar_issues(
     benzer kronik arıza kayıtlarını döndürür. Sonuç: (kayıt, benzerlik_skoru)
     ikilileri, benzerliğe göre azalan sırada.
     """
+    # Stub saglayici SHA-256 ozeti uretiyor; vektorlerin anlamsal karsiligi
+    # YOK. Bu durumda rastgele kayit dondurmektense HIC dondurmemek dogru:
+    # sahte bir eslesme, kullaniciyi yanlis ariza kaydina yonlendirir ve
+    # teshis akisinda LLM'e uydurma baglam besler.
+    if not semantic_search_available():
+        return []
+
     provider = get_embedding_provider()
     query_embedding = provider.embed(query_text)
 
@@ -77,10 +99,11 @@ def find_similar_issues(
     # embedding, herkesin aramasını bozardı.
     stmt = stmt.where(ChronicIssue.embedding.isnot(None))
 
+    # Esik altindaki eslesmeler ELENIR -- bkz. MIN_SIMILARITY.
     rows = [
         (row[0], float(row[1]))
         for row in db.execute(stmt).all()
-        if row[1] is not None
+        if row[1] is not None and float(row[1]) >= MIN_SIMILARITY
     ]
     return _deduplicate(rows, model=model)[:top_k]
 

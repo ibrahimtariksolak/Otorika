@@ -13,10 +13,20 @@ import { ConfirmationBar } from "@/components/ConfirmationBar";
 import { api, ApiError } from "@/lib/api";
 import type { ChronicIssue, ChronicIssueMatch } from "@/types";
 
+/**
+ * Kaydın KENDİ güvenilirliği -- aramayla ilgisi YOK.
+ *
+ * Eskiden yalnızca "Yüksek güven" yazıyordu ve hemen yanında "%2 eşleşme"
+ * duruyordu. İki rozet yan yana gelince sistem "senin tarifin bu arızayla
+ * yüksek güvenle eşleşiyor" diyormuş gibi okunuyordu. Oysa biri kaydın
+ * kaynak kalitesi, diğeri arama benzerliği -- tamamen ayrı şeyler.
+ *
+ * Etiket artık neyin ölçüldüğünü söylüyor: "Kaynak: yüksek".
+ */
 const confidenceLabel: Record<string, { text: string; className: string }> = {
-  low: { text: "Düşük güven", className: "bg-surface-muted text-foreground-muted" },
-  medium: { text: "Orta güven", className: "bg-accent/10 text-accent" },
-  high: { text: "Yüksek güven", className: "bg-success/10 text-success" },
+  low: { text: "Kaynak: düşük", className: "bg-surface-muted text-foreground-muted" },
+  medium: { text: "Kaynak: orta", className: "bg-accent/10 text-accent" },
+  high: { text: "Kaynak: yüksek", className: "bg-success/10 text-success" },
 };
 
 function IssueCard({ issue, similarity }: { issue: ChronicIssue; similarity?: number }) {
@@ -34,8 +44,11 @@ function IssueCard({ issue, similarity }: { issue: ChronicIssue; similarity?: nu
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0">
           {typeof similarity === "number" && (
-            <span className="text-xs font-medium text-brand bg-brand/10 px-2 py-1 rounded-full">
-              %{Math.round(similarity * 100)} eşleşme
+            <span
+              className="rounded-full bg-brand/10 px-2 py-1 text-xs font-medium text-brand"
+              title="Tarif ettiğin belirti ile bu kaydın metinsel benzerliği"
+            >
+              Tarifinle %{Math.round(similarity * 100)} benzer
             </span>
           )}
           <span className={`text-xs font-medium px-2 py-1 rounded-full ${conf.className}`}>

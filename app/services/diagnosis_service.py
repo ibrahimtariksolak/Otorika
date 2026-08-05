@@ -145,6 +145,11 @@ def _parse_fallback_text(text: str) -> dict | None:
 def run_diagnosis(db: Session, vehicle: Vehicle, user_description: str) -> DiagnosisRequest:
     """Ana giris noktasi: RAG + Claude cagrisi yapar, sonucu DB'ye kaydeder."""
 
+    # Anlamsal arama yapilandirilmamissa bu liste BOS doner (bkz.
+    # chronic_issue_service). Eskiden stub saglayici rastgele kayitlar
+    # donduruyordu ve bunlar Claude'a "bu araçta bilinen kronik arizalar"
+    # diye baglam olarak veriliyordu -- yani LLM uydurma veriyle
+    # besleniyordu. Bos baglam, yanlis baglamdan iyidir.
     matches = find_similar_issues(
         db,
         query_text=user_description,

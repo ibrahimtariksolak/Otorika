@@ -56,7 +56,25 @@ def brand(db_session):
     return name
 
 
-def test_same_fault_on_model_variants_appears_once(db_session, brand):
+@pytest.fixture()
+def semantic_search_on(monkeypatch):
+    """
+    Tekilleştirme testleri için anlamsal aramayı açar ve eşiği kaldırır.
+
+    Gerekli çünkü testlerde VOYAGE_API_KEY yok (stub sağlayıcı devrede) ve
+    stub'ın ürettiği benzerlikler rastgeledir. Bu testlerin ölçtüğü şey
+    benzerlik kalitesi DEĞİL, aynı arızanın tek kart olarak dönmesi --
+    dolayısıyla eşiği devre dışı bırakıp davranışı izole ediyoruz.
+
+    Eşiğin KENDİSİ ayrıca test ediliyor (bkz. dosya sonu).
+    """
+    import app.services.chronic_issue_service as svc
+
+    monkeypatch.setattr(svc, "semantic_search_available", lambda: True)
+    monkeypatch.setattr(svc, "MIN_SIMILARITY", -1.0)
+
+
+def test_same_fault_on_model_variants_appears_once(db_session, brand, semantic_search_on):
     """C4 ve C4 Cactus aynı motoru ve aynı arızayı taşıyor -> tek kart."""
     _add(db_session, brand=brand, model="C4")
     _add(db_session, brand=brand, model="C4 Cactus")
@@ -69,7 +87,7 @@ def test_same_fault_on_model_variants_appears_once(db_session, brand):
     assert titles.count(_TITLE) == 1, f"aynı arıza birden fazla kez döndü: {titles}"
 
 
-def test_exact_model_match_is_preferred(db_session, brand):
+def test_exact_model_match_is_preferred(db_session, brand, semantic_search_on):
     """
     "C4" arayan kullanıcıya "C4 Cactus" kaydını göstermek, bilgi aynı olsa
     bile yanlış araca bakıyormuş hissi verir.
@@ -84,7 +102,7 @@ def test_exact_model_match_is_preferred(db_session, brand):
     assert results[0][0].model == "C4"
 
 
-def test_different_engines_are_not_merged(db_session, brand):
+def test_different_engines_are_not_merged(db_session, brand, semantic_search_on):
     """
     Aynı başlık farklı motorda farklı arızadır; tekilleştirme bunları
     birleştirmemeli -- aksi hâlde kullanıcı kendi motoruna ait kaydı
@@ -100,7 +118,7 @@ def test_different_engines_are_not_merged(db_session, brand):
     assert engines == {"1.2 PureTech", "1.6 BlueHDi"}
 
 
-def test_different_faults_are_kept(db_session, brand):
+def test_different_faults_are_kept(db_session, brand, semantic_search_on):
     """Tekilleştirme farklı arızaları elememelidir."""
     _add(db_session, brand=brand, model="C4", title="Yağ içi triger kayışı")
     _add(db_session, brand=brand, model="C4", title="Turbo aktüatör arızası")
@@ -111,7 +129,7 @@ def test_different_faults_are_kept(db_session, brand):
     assert len({issue.title for issue, _ in results}) == 2
 
 
-def test_dedup_is_case_insensitive(db_session, brand):
+def test_dedup_is_case_insensitive(db_session, brand, semantic_search_on):
     _add(db_session, brand=brand, model="C4", title="Triger kayışı çözünmesi")
     _add(db_session, brand=brand, model="C4 Cactus", title="TRİGER KAYIŞI ÇÖZÜNMESİ")
 
@@ -119,3 +137,52 @@ def test_dedup_is_case_insensitive(db_session, brand):
         db_session, query_text="motordan tıkırtı geliyor", brand=brand, model="C4"
     )
     assert len(results) == 1
+
+
+# --------------------------------------------------------------------------
+# Anlamsal arama gerçekten çalışıyor mu?
+# --------------------------------------------------------------------------
+#
+# Stub sağlayıcı SHA-256 özetinden vektör üretir; hiçbir anlamsal karşılığı
+# yoktur. Kullanıcı "sgu" gibi anlamsız bir metin yazdığında %2 eşleşmeyle
+# bir kayıt dönüyordu ve bu gerçek bir ölçüm sanılıyordu.
+#
+# Daha kötüsü: teşhis akışı bu eşleşmeleri Claude'a "bu araçta bilinen
+# kronik arızalar" diye bağlam veriyordu -- LLM uydurma veriyle besleniyordu.
+
+
+def test_no_results_when_semantic_search_unavailable(db_session, brand, monkeypatch):
+    """
+    Embedding sağlayıcısı yapılandırılmamışsa RASTGELE kayıt dönmemeli.
+
+    Boş bağlam, yanlış bağlamdan iyidir.
+    """
+    import app.services.chronic_issue_service as svc
+
+    _add(db_session, brand=brand, model="C4")
+    monkeypatch.setattr(svc, "semantic_search_available", lambda: False)
+
+    results = svc.find_similar_issues(
+        db_session, query_text="sgu", brand=brand, model="C4"
+    )
+    assert results == []
+
+
+def test_low_similarity_matches_are_dropped(db_session, brand, monkeypatch):
+    """
+    Eşik altındaki 'benzerlik' gürültüdür, sonuç değildir.
+
+    %2 eşleşme "bu kayıt tarifinle ilgisiz" demektir; onu sonuç diye
+    göstermek kullanıcıyı yanlış kayda yönlendirir.
+    """
+    import app.services.chronic_issue_service as svc
+
+    _add(db_session, brand=brand, model="C4")
+    monkeypatch.setattr(svc, "semantic_search_available", lambda: True)
+    # Eşiği 1.0 yaparak "hiçbir eşleşme yeterince iyi değil" durumunu kur.
+    monkeypatch.setattr(svc, "MIN_SIMILARITY", 1.01)
+
+    results = svc.find_similar_issues(
+        db_session, query_text="alakasız bir metin", brand=brand, model="C4"
+    )
+    assert results == []

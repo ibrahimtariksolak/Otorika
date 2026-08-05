@@ -56,3 +56,23 @@ def get_embedding_provider() -> EmbeddingProvider:
     if voyage_key:
         return VoyageEmbeddingProvider(api_key=voyage_key)
     return LocalStubEmbeddingProvider()
+
+
+def semantic_search_available() -> bool:
+    """
+    Anlamsal arama GERÇEKTEN çalışıyor mu?
+
+    Bunu sormak zorundayız çünkü stub sağlayıcı sessizce devreye giriyor
+    ve ürettiği vektörler SHA-256 özetinden geliyor -- yani hiçbir anlamsal
+    karşılığı yok. Sonuç: "sgu" gibi anlamsız bir metin bile bir kayda
+    "%2 eşleşme" ile bağlanıyor ve kullanıcı bunu gerçek bir ölçüm sanıyor.
+
+    Daha kötüsü: teşhis akışı (RAG) bu eşleşmeleri Claude'a "bu araçta
+    bilinen kronik arızalar" diye bağlam olarak veriyordu. Rastgele
+    seçilmiş kayıtlarla beslenen bir teşhis, projenin "her iddianın
+    arkasında izlenebilir bir kayıt var" iddiasının tam tersi.
+
+    Çalışmayan bir özelliği çalışıyormuş gibi sunmaktansa kapalı olduğunu
+    söylemek gerekir.
+    """
+    return bool(getattr(settings, "voyage_api_key", "") or "")
