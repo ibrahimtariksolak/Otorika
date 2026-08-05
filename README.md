@@ -343,15 +343,55 @@ kronik arıza kaydıyla eşleştirebilmek için.
 
 ## Veritabanını büyütme (veri hattı)
 
-Kronik arıza veritabanı üç kaynaktan beslenir. Üçü de `seed/` altındaki
-script'lerle yönetilir ve hepsi aynı JSON formatını üretir, böylece
-`load_seed.py` hiçbir değişiklik gerektirmeden hepsini yükler.
+Veritabanı **birbirini tamamlayan** kaynaklardan beslenir. "Tamamlayan"
+kelimesi burada gevşek kullanılmıyor: hiçbir kaynak Türkiye pazarının
+tamamını kapsamıyor ve hangisinin neyi kapsadığı tek yerde tanımlı —
+`seed/tr_market.py`.
+
+| Kaynak | Ne verir | Kapsam | Lisans |
+|---|---|---|---|
+| NHTSA (ABD) | Şikayet: motor, şanzıman, elektronik | 46 markanın **28**'i | Kamu malı (`us-pd`) |
+| UK MOT | **Ölçüm**: fren, süspansiyon, korozyon, emisyon | 46 markanın **42**'si | OGL v3.0 (atıf zorunlu) |
+| Crowdsource | TR'ye özel her şey | Tümü | Kendi verimiz |
+
+**Kritik boşluk:** Renault, Peugeot, Škoda, Citroën, Opel, Dacia, Seat,
+Cupra, DS, MG, BYD, Omoda, Jaecoo, KG Mobility ve Alpine ABD'de
+satılmadığı için NHTSA'da **hiç kaydı yok** — yani pazarın en hacimli
+markaları. Bunlar yalnızca MOT hattıyla dolar. Buna karşılık Togg, Chery
+ve Hongqi hiçbir yabancı açık veri kaynağında yok; onlar için tek kaynak
+kullanıcı bildirimidir.
+
+Kapsamı kendiniz görmek için:
+
+```python
+from seed.tr_market import brands_without_external_source, mot_brand_map
+```
 
 ### 1) NHTSA — resmi ABD şikayet veritabanı (ücretsiz, anahtarsız)
 
+**Önerilen: toplu dosya.** API'yi marka×model×yıl gezmek saatler sürer;
+tek ZIP indirmek dakikalar.
+
 ```bash
-# Aşama 1: ham şikayetleri çek ve (marka, model, motor, bileşen) bazında grupla.
-# Yanıtlar seed/.nhtsa_cache/ altına yazılır; yarıda kesilirse kaldığı yerden devam eder.
+python -m seed.nhtsa_bulk --download --years 2012-2024
+python -m seed.nhtsa_to_seed
+python -m seed.load_seed
+```
+
+Toplu dosyanın API'de olmayan iki ciddiyet sinyali var: ölüm sayısı ve
+**aracın çekiciyle götürülme sayısı** — "yolda bıraktı mı" sorusunun en
+dolaysız ölçüsü.
+
+> **Kişisel veri uyarısı.** Toplu dosya, API'nin döndürmediği alanlar
+> içerir: şikayetçinin şehri, aracın VIN'inin ilk 11 hanesi, bayi adı ve
+> telefonu, araç kullanıcısının adı. Hat bu alanları **hiç okumaz** ve bir
+> test (`tests/test_nhtsa_bulk.py::test_personal_data_is_never_read`) bunu
+> doğrular. KVKK açısından "topladık ama kullanmadık" savunulabilir bir
+> konum değildir; veri hiç alınmamalıdır.
+
+Eski API tabanlı hat da duruyor (yavaş ama aynı çıktıyı verir):
+
+```bash
 python -m seed.nhtsa_ingest --years 2018-2022            # dar bir aralıkla başlayın
 python -m seed.nhtsa_ingest --brands Ford,Toyota,Volvo   # tek tek marka da denenebilir
 
@@ -398,11 +438,62 @@ Bu akışın bilinçli tasarım kararları:
   uyarısı yazar.
 
 > ⚠️ NHTSA verisi ABD pazarına aittir. Türkiye'de yaygın olan Dacia, Opel,
-> Peugeot, Citroen, Skoda, Seat, Renault ve Tofaş bu kaynakta **yoktur**;
-> o markalar için elle yazılmış editoryel seed ve kullanıcı bildirimleri
-> tek kaynaktır.
+> Peugeot, Citroen, Skoda, Seat ve Renault bu kaynakta **yoktur** — onlar
+> için aşağıdaki MOT hattına bakın.
 
-### 2) Marka / model / motor ağacı
+### 2) UK MOT — zorunlu muayene istatistikleri (ücretsiz, kayıt gerektirmez)
+
+NHTSA'nın kapsamadığı Avrupa markalarının cevabı bu. Üstelik **beyan değil
+fiili ölçüm**: DVSA'nın anonim MOT veri seti, 2005'ten beri her muayenenin
+marka/model/kilometre bilgisini ve red sebebini içerir.
+
+Dosyaları [open.data.dvsa.gov.uk/mot-anonymised](https://open.data.dvsa.gov.uk/mot-anonymised/)
+adresinden indirin (`dft_test_result_*`, `dft_test_item_*`, `dft_item_group_extract.csv`):
+
+```bash
+python -m seed.mot_ingest \
+    --results dft_test_result_2024.csv \
+    --items   dft_test_item_2024.csv \
+    --lookup  dft_item_group_extract.csv \
+    --data-year 2024 \
+    --scratch /tmp/mot.sqlite        # büyük veride diski kullan
+
+python -m seed.load_mot --file seed/mot_stats.json --replace-year 2024
+```
+
+**MOT'un ne ölçtüğü, ne ölçmediği.** DVSA'nın resmi bileşen ağacında binek
+araç için şu bölümler var: fren, süspansiyon, direksiyon, aydınlatma,
+gövde/korozyon, emniyet kemerleri, egzoz/yakıt/emisyon, sürücü görüşü.
+**Motor ve şanzıman bölümü yoktur** — MOT bir güvenilirlik testi değil, yol
+güvenliği testidir. Bu, `seed/mot_config.py` içinde
+`MOT_UNCOVERED_CATEGORIES` olarak kodda tanımlıdır ve bir test boşaltılmasını
+engeller. Bu hattan gelen veriyle "motor skoru" üretmek, ölçülmemiş bir şeyi
+ölçülmüş gibi göstermek olurdu.
+
+**Neden ayrı tablo (`inspection_stats`).** `ChronicIssue` anlatısal bir
+iddiadır (başlık, belirti, olası neden, maliyet) ve **neden**'i açıkladığı
+için kullanıcıya ne yapacağını söyler. `InspectionStat` ise bir ölçümdür
+(pay, payda, oran) ve nedeni söylemez ama doğrulanabilirliği çok yüksektir.
+İkisi aynı tabloya konsaydı kayıtların yarısı boş kolonlarla dolardı ve
+skorlama iki farklı anlamı tek formülle işlemek zorunda kalırdı.
+
+**Baseline zorunludur.** "%18 frenden kaldı" tek başına anlamsızdır;
+ortalama %12 ise kötü, %25 ise iyidir. Bu yüzden her kayıt aynı yaş
+grubunun ortalamasını da taşır ve arayüzde gösterilmesi gereken sayı mutlak
+oran değil, **ortalamaya göre konumdur** (`relative_risk`). Şema bunu
+`nullable=False` ile zorlar — hat "baseline'ı sonra ekleriz" diyemesin.
+
+Yayınlama eşikleri kasıtlı olarak yüksek: bir grup için en az 30 test, bir
+yaş kohortunun baseline'ı için en az 500 test. Az veriden üretilen oran,
+veri görünümlü bir uydurmadır.
+
+> **Lisans: Open Government Licence v3.0.** Ticari kullanım dahil serbest,
+> **ancak atıf zorunludur.** Atıf her kaydın `source_note` alanında saklanır
+> ve bu alan `nullable=False`'tur — veri dışarı aktarıldığında atfın kayıtla
+> birlikte gitmesi için. Veri Birleşik Krallık pazarına aittir; TR'ye özel
+> motor varyantları ve yol/yakıt koşulları farklıdır.
+
+### 3) Marka / model / motor ağacı
 
 `frontend/src/lib/car-data.ts` ve `mobile/lib/core/data/car_data.dart` artık
 **elle düzenlenmez** — ikisi de `seed/car_tree.json`'dan üretilir:
@@ -418,7 +509,11 @@ Bu değişikliğin sebebi somut bir hatadır: iki liste zaten kaymıştı (web'd
 sınıf hatayı yapısal olarak imkânsız kılar. Birleştirme yalnızca **ekler**,
 asla silmez; küratörlüğü elle yapılmış Türkiye listesi korunur.
 
-### 3) Kullanıcı bildirimleri (crowdsource)
+### 4) Kullanıcı bildirimleri (crowdsource)
+
+Bu, **Togg, Chery ve Hongqi için tek kaynaktır** — hiçbir yabancı açık veri
+kaynağında yoklar. Aynı şekilde TR'ye özel motor varyantları, yakıt kalitesi
+ve yol koşullarından kaynaklanan arızalar da yalnızca buradan gelir.
 
 `POST /api/v1/issue-reports` ile kullanıcı arıza bildirir; web'de
 `/report-issue` sayfası bu akışı sunar ve kullanıcı kendi bildirimlerinin
@@ -579,3 +674,28 @@ Kronik arıza seed verisi bağımsız/genel kamuya açık bilgiden derlenmiştir
 hiçbir üçüncü taraf sitenin metni kopyalanmamıştır. Detaylı yasal
 değerlendirme için proje spesifikasyonundaki "Yasal ve Lisans Durumu"
 bölümüne bakın.
+
+### Kullanılan kaynakların lisansları
+
+| Kaynak | Lisans | Şart |
+|---|---|---|
+| NHTSA şikayet verisi | ABD kamu malı (`us-pd`) | Yok |
+| DVSA MOT anonim verisi | Open Government Licence v3.0 | **Atıf zorunlu** (kayıtta saklanır) |
+| Kullanıcı bildirimleri | Kendi verimiz | Moderasyondan geçer |
+
+### Bilerek kullanılmayan kaynaklar
+
+Veritabanını hızlı büyütmenin cazip ama yasal olmayan yolları var; bunlar
+bilinçli olarak dışarıda bırakıldı:
+
+- **Kronik arıza sitelerini kazımak.** İçerik telifli olduğu gibi,
+  derlemenin kendisi de veritabanı olarak korunur (TR: FSEK; AB: sui
+  generis veritabanı hakkı). Metni bir LLM'e yeniden yazdırmak bunu
+  aklamaz — işlenme eser sayılır.
+- **TÜV Report / ADAC Pannenstatistik.** Lisanslı ticari ürünler.
+- **Forum gönderileri.** Telif dışında, KVKK kapsamında kişisel veri de
+  içerirler.
+- **Üretici teknik servis bültenleri (TSB).** Telifli.
+
+Toplanan açık verilerdeki kişisel alanlar (VIN, şehir, bayi bilgisi,
+kullanıcı adı) hatlarda **hiç okunmaz**; bu bir testle güvence altındadır.
