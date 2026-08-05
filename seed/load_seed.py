@@ -82,7 +82,11 @@ def read_entries(path: Path) -> list[dict]:
     return entries
 
 
-def load(only: str | None = None, dry_run: bool = False) -> None:
+def load(
+    only: str | None = None,
+    dry_run: bool = False,
+    replace_source: str | None = None,
+) -> None:
     files = discover_files(only)
     if not files:
         raise SystemExit(f"HATA: {SEED_DIR} içinde '{SEED_GLOB}' deseninde dosya yok.")
@@ -102,18 +106,57 @@ def load(only: str | None = None, dry_run: bool = False) -> None:
 
     provider = get_embedding_provider()
     db = SessionLocal()
+    if replace_source:
+        # Bir kaynağın kayıtlarını baştan yüklemek için. Başlık biçimi ya da
+        # şablon metni değiştiğinde eski kayıtlar yeni anahtarla eşleşmez ve
+        # yan yana kopya birikir; bu bayrak temiz yeniden yükleme sağlar.
+        #
+        # Yalnızca otomatik üretilen kaynaklar için güvenlidir -- editoryal
+        # ve topluluk kayıtları elle üretildiği için yeniden oluşturulamaz.
+        if replace_source in ("editorial", "community", "official"):
+            raise SystemExit(
+                f"HATA: '{replace_source}' kayıtları elle üretilir ve yeniden "
+                "oluşturulamaz; silinmesi veri kaybı olur."
+            )
+        removed = (
+            db.query(ChronicIssue)
+            .filter(ChronicIssue.source_type == ChronicIssueSourceType(replace_source))
+            .delete(synchronize_session=False)
+        )
+        db.commit()
+        print(f"[replace-source] {removed} adet '{replace_source}' kaydı silindi.")
     try:
         # Mevcut kayıtları tek sorguda çekip bellekte kontrol ediyoruz.
         # Eskiden her kayıt için ayrı bir SELECT atılıyordu (N sorgu);
         # binlerce kayıtlı NHTSA seed'inde bu kabul edilemez derecede yavaştı.
-        existing: set[tuple[str, str, str]] = set(
-            db.query(ChronicIssue.brand, ChronicIssue.model, ChronicIssue.title).all()
+        #
+        # ANAHTAR MOTOR KODUNU İÇERMELİ. Eskiden (marka, model, başlık)
+        # kullanılıyordu ve aynı modelin farklı motor varyantları -- "Corolla
+        # 1.8" ile "Corolla LE" -- aynı anahtara düşüp ikincisi SESSİZCE
+        # atlanıyordu. NHTSA seed'inde 9.252 gruptan ~1.700'ü bu yüzden
+        # veritabanına hiç girmedi ve sayaç bunları "zaten mevcuttu" diye
+        # raporladığı için hata görünmez kaldı.
+        #
+        # Motor kodu, farklı arıza profiline sahip ayrı bir araç demektir;
+        # tekilleştirmenin parçası olmak zorunda.
+        existing: set[tuple[str, str, str | None, str]] = set(
+            db.query(
+                ChronicIssue.brand,
+                ChronicIssue.model,
+                ChronicIssue.engine_code,
+                ChronicIssue.title,
+            ).all()
         )
 
         inserted = 0
         skipped = 0
         for entry in all_entries:
-            key = (entry["brand"], entry["model"], entry["title"])
+            key = (
+                entry["brand"],
+                entry["model"],
+                entry.get("engine_code"),
+                entry["title"],
+            )
             if key in existing:
                 skipped += 1
                 continue
@@ -157,8 +200,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Kronik arıza seed verisini yükler.")
     parser.add_argument("--only", default=None, help="yalnızca bu dosyayı yükle")
     parser.add_argument("--dry-run", action="store_true", help="veritabanına yazma, sadece raporla")
+    parser.add_argument(
+        "--replace-source",
+        default=None,
+        help=(
+            "bu kaynağa ait mevcut kayıtları önce sil (ör. nhtsa). "
+            "Yalnızca otomatik üretilen kaynaklar için; editorial/community/"
+            "official elle üretildiği için reddedilir."
+        ),
+    )
     args = parser.parse_args()
-    load(only=args.only, dry_run=args.dry_run)
+    load(only=args.only, dry_run=args.dry_run, replace_source=args.replace_source)
 
 
 if __name__ == "__main__":

@@ -172,7 +172,19 @@ def build_template_record(group: dict) -> dict[str, Any]:
     component_tr = translate_component(group["component"])
     count = group["complaint_count"]
 
+    # Motor/donanım kodu BAŞLIĞA girer. İki sebeple:
+    #
+    # 1. Aynı modelin farklı motorları farklı arızalar yaşar; kullanıcı iki
+    #    satırı ayırt edebilmeli. Başlıksız hâlde arayüzde birbirinin aynı
+    #    görünen satırlar çıkıyordu.
+    # 2. Tekilleştirme anahtarı (marka, model, başlık) üzerinden çalışıyor.
+    #    Motor kodu başlıkta yokken "Corolla 1.8 / Motor" ile "Corolla LE /
+    #    Motor" aynı anahtarı üretiyor ve ikincisi SESSİZCE düşüyordu --
+    #    9.252 gruptan ~1.700'ü bu yüzden veritabanına hiç girmedi.
+    engine = (group.get("engine_code") or "").strip()
     title = f"{component_tr} ile ilgili tekrarlayan arıza bildirimi"
+    if engine:
+        title += f" ({engine})"
 
     year_range = f"{group['year_from']}-{group['year_to']}"
     symptom = (
