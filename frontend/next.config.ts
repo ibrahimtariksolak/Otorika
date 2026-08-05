@@ -1,6 +1,72 @@
 import path from "path";
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV === "development";
+
+/**
+ * API adresi CSP'nin connect-src listesine eklenmeli, yoksa tarayıcı
+ * backend'e giden istekleri engeller. Ortam değişkeni yoksa yerel
+ * geliştirme adresi varsayılır.
+ */
+const apiOrigin = (() => {
+  const raw = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return "http://localhost:8000";
+  }
+})();
+
+/**
+ * Content-Security-Policy.
+ *
+ * 'unsafe-inline' (style-src) Tailwind ve Next.js'in ürettiği satır içi
+ * stiller için zorunlu; kaldırılırsa sayfa stilsiz görünür.
+ *
+ * 'unsafe-eval' YALNIZCA geliştirmede var -- Next.js'in hızlı yenileme
+ * (fast refresh) mekanizması bunu gerektiriyor. Üretimde kapalı olması,
+ * XSS savunmasının asıl değerli kısmı.
+ */
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  // next/font fontları kendi alanımızdan sunar; dışarıya font isteği gitmez.
+  "font-src 'self'",
+  `connect-src 'self' ${apiOrigin}${isDev ? " ws: wss:" : ""}`,
+  // Clickjacking savunması: X-Frame-Options'ın modern karşılığı.
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "upgrade-insecure-requests",
+].join("; ");
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
+  // frame-ancestors'ı desteklemeyen eski tarayıcılar için yedek.
+  { key: "X-Frame-Options", value: "DENY" },
+  // Tarayıcının içerik tipini tahmin etmesini engeller (MIME sniffing).
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // Uygulamanın ihtiyacı olmayan cihaz yetkilerini kapatır.
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+  },
+  // HSTS yalnızca üretimde: geliştirmede http://localhost'u kalıcı olarak
+  // https'e zorlar ve tarayıcı önbelleğinde uzun süre kalıcı hasar bırakır.
+  ...(isDev
+    ? []
+    : [
+        {
+          key: "Strict-Transport-Security",
+          value: "max-age=63072000; includeSubDomains; preload",
+        },
+      ]),
+];
+
 const nextConfig: NextConfig = {
   turbopack: {
     // Workspace kokunu acikca bu klasore sabitler.
@@ -21,6 +87,13 @@ const nextConfig: NextConfig = {
   },
 
   reactStrictMode: true,
+
+  // Sunucu sürümünü sızdıran X-Powered-By başlığını kaldır.
+  poweredByHeader: false,
+
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
 };
 
 export default nextConfig;
