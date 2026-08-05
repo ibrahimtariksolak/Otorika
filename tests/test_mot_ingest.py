@@ -1,0 +1,249 @@
+"""
+UK MOT hattı testleri -- veritabanı gerektirmez.
+
+Bu hattın sessizce yanlış veri üretmesi, hiç veri üretmemesinden çok daha
+kötü olur: oranlar makul görünür ama gerçeği yansıtmaz. Aşağıdaki testler
+tam olarak o sessiz hataları hedefler -- özellikle `test_multiple_failures_
+in_one_test_count_once` (oranı katlayan hata) ve `test_advisories_are_not
+_counted` (oranı şişiren hata).
+"""
+import csv
+from pathlib import Path
+
+import pytest
+
+from app.services.issue_category import IssueCategory
+from seed.mot_config import MOT_UNCOVERED_CATEGORIES, normalize_model
+from seed.mot_ingest import (
+    _scratch_db,
+    build_stats,
+    load_failures,
+    load_item_categories,
+    load_tests,
+)
+
+# Ağaç: Brakes(5430) -> Brake discs(5431), Brake pads(5432)
+#       Suspension(5190) -> Shock absorbers(5191)
+#       Tyres(5650) -> Tyre tread(5651)   [dışlanmalı]
+_LOOKUP_ROWS = [
+    (5430, 4, 0, 5430, "Brakes"),
+    (5431, 4, 5430, 5430, "Brake discs"),
+    (5432, 4, 5430, 5430, "Brake pads"),
+    (5190, 4, 0, 5190, "Suspension"),
+    (5191, 4, 5190, 5190, "Shock absorbers"),
+    (5650, 4, 0, 5650, "Tyres"),
+    (5651, 4, 5650, 5650, "Tyre tread depth"),
+]
+
+
+@pytest.fixture()
+def lookup_file(tmp_path: Path) -> Path:
+    path = tmp_path / "lookup.csv"
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(
+            ["test_item_id", "test_class_id", "parent_id",
+             "test_item_set_section_id", "item_name"]
+        )
+        writer.writerows(_LOOKUP_ROWS)
+    return path
+
+
+def _write_results(path: Path, rows: list[dict]) -> None:
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=["test_id", "make", "model", "first_use_date",
+                        "test_result", "test_type"],
+        )
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _write_items(path: Path, rows: list[dict]) -> None:
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["test_id", "rfr_id", "rfr_type_code"])
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+# --------------------------------------------------------------------------
+# Model adı normalizasyonu -- dosya gerektirmez
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "brand,raw,expected",
+    [
+        ("Peugeot", "308 SE HDI", "308"),
+        ("Opel", "ASTRA SRI CDTI 16V", "Astra"),
+        ("BMW", "3 SERIES 320D", "3 Series"),
+        # Motor hacmi model adına yapışmamalı: "1.6" isdigit() değildir,
+        # naif bir kontrol burada "Corolla 1.6" üretir ve aynı model
+        # onlarca parçaya bölünür.
+        ("Toyota", "COROLLA 1.6 VVTI", "Corolla"),
+        ("Volkswagen", "GOLF GT TDI 140", "Golf"),
+        # Fiat Tipo Türkiye'de Egea -- pazarın en hacimli modellerinden biri.
+        ("Fiat", "TIPO EASY", "Egea"),
+    ],
+)
+def test_normalize_model(brand, raw, expected):
+    assert normalize_model(brand, raw) == expected
+
+
+def test_mot_does_not_cover_engine_and_transmission():
+    """
+    MOT bir yol güvenliği muayenesidir; DVSA bileşen ağacında motor ve
+    şanzıman bölümü YOKTUR. Bu sabitin yanlışlıkla boşaltılması, olçülmemiş
+    bir şeyi ölçülmüş gibi göstermeye kapı açar.
+    """
+    assert IssueCategory.ENGINE in MOT_UNCOVERED_CATEGORIES
+    assert IssueCategory.TRANSMISSION in MOT_UNCOVERED_CATEGORIES
+
+
+# --------------------------------------------------------------------------
+# Bileşen ağacı
+# --------------------------------------------------------------------------
+
+
+def test_item_tree_resolves_to_categories(lookup_file):
+    mapping = load_item_categories(lookup_file)
+    assert mapping[5431] == (IssueCategory.BRAKES, "Brake discs")
+    assert mapping[5191] == (IssueCategory.SUSPENSION, "Shock absorbers")
+
+
+def test_tyres_are_excluded(lookup_file):
+    """
+    Lastik aşınması modelin değil, önceki sahibin bakım alışkanlığının
+    sonucudur. "Bu model lastikten kalıyor" diye bir kronik arıza yoktur.
+    """
+    mapping = load_item_categories(lookup_file)
+    assert 5651 not in mapping
+
+
+# --------------------------------------------------------------------------
+# Uçtan uca
+# --------------------------------------------------------------------------
+
+
+def _run(tmp_path: Path, lookup_file: Path, results: list[dict], items: list[dict]):
+    results_path = tmp_path / "results.csv"
+    items_path = tmp_path / "items.csv"
+    _write_results(results_path, results)
+    _write_items(items_path, items)
+
+    mapping = load_item_categories(lookup_file)
+    conn = _scratch_db(None)
+    try:
+        load_tests(conn, results_path, 2024)
+        load_failures(conn, items_path, mapping)
+        return build_stats(conn, 2024)
+    finally:
+        conn.close()
+
+
+def _fleet(make: str, model: str, start_id: int, count: int, failing: int):
+    """`count` test, ilk `failing` tanesi frenden kalmış."""
+    results = [
+        {"test_id": start_id + i, "make": make, "model": model,
+         "first_use_date": "2016-06-01", "test_result": "F" if i < failing else "P",
+         "test_type": "NT"}
+        for i in range(count)
+    ]
+    items = [
+        {"test_id": start_id + i, "rfr_id": 5431, "rfr_type_code": "F"}
+        for i in range(failing)
+    ]
+    return results, items
+
+
+def test_end_to_end_produces_rate_and_baseline(tmp_path, lookup_file):
+    peugeot_r, peugeot_i = _fleet("PEUGEOT", "308 HDI", 1, 400, 120)      # %30
+    toyota_r, toyota_i = _fleet("TOYOTA", "COROLLA 1.6", 1000, 400, 40)   # %10
+
+    stats = _run(tmp_path, lookup_file, peugeot_r + toyota_r, peugeot_i + toyota_i)
+
+    by_brand = {s["brand"]: s for s in stats if s["category"] == "brakes"}
+    assert by_brand["Peugeot"]["failure_rate"] == pytest.approx(0.30, abs=0.01)
+    assert by_brand["Toyota"]["failure_rate"] == pytest.approx(0.10, abs=0.01)
+    # Baseline ikisinin ortalaması (%20); Peugeot ortalamanın üstünde olmalı.
+    assert by_brand["Peugeot"]["relative_risk"] > 1.0
+    assert by_brand["Toyota"]["relative_risk"] < 1.0
+    # Atıf her kayıtta olmalı -- OGL v3.0 atfı zorunlu kılıyor.
+    assert all("Open Government Licence" in s["source_note"] for s in stats)
+
+
+def test_multiple_failures_in_one_test_count_once(tmp_path, lookup_file):
+    """
+    Bir araç aynı muayenede hem fren diskinden hem balatasından kalabilir.
+    Bunu iki arıza saymak oranı ikiye katlar -- en sinsi hata türü.
+    """
+    results, items = _fleet("PEUGEOT", "308 HDI", 1, 400, 100)
+    # Kalan her araca İKİNCİ bir fren kalemi ekle.
+    items += [{"test_id": r["test_id"], "rfr_id": 5432, "rfr_type_code": "F"}
+              for r in results[:100]]
+    filler_r, filler_i = _fleet("TOYOTA", "COROLLA", 1000, 400, 60)
+
+    stats = _run(tmp_path, lookup_file, results + filler_r, items + filler_i)
+    peugeot = next(s for s in stats if s["brand"] == "Peugeot")
+    assert peugeot["failure_rate"] == pytest.approx(0.25, abs=0.01), (
+        "İki fren kalemi tek arıza sayılmalı, oran %50'ye çıkmamalı."
+    )
+
+
+def test_advisories_are_not_counted(tmp_path, lookup_file):
+    """Tavsiye notu arıza değildir; orana katılırsa oran şişer."""
+    results, items = _fleet("PEUGEOT", "308 HDI", 1, 400, 80)
+    items += [{"test_id": r["test_id"], "rfr_id": 5431, "rfr_type_code": "A"}
+              for r in results[100:300]]
+    filler_r, filler_i = _fleet("TOYOTA", "COROLLA", 1000, 400, 80)
+
+    stats = _run(tmp_path, lookup_file, results + filler_r, items + filler_i)
+    peugeot = next(s for s in stats if s["brand"] == "Peugeot")
+    assert peugeot["failure_rate"] == pytest.approx(0.20, abs=0.01)
+
+
+def test_small_groups_are_dropped(tmp_path, lookup_file):
+    """
+    30 testin altında bir grup yayınlanmamalı: tek aracın arızası oranı
+    %3'ten fazla oynatır ve bu, veri görünümlü bir uydurma olur.
+    """
+    small_r, small_i = _fleet("RENAULT", "CLIO", 1, 20, 10)
+    big_r, big_i = _fleet("TOYOTA", "COROLLA", 1000, 600, 60)
+
+    stats = _run(tmp_path, lookup_file, small_r + big_r, small_i + big_i)
+    assert all(s["brand"] != "Renault" for s in stats)
+
+
+def test_brands_not_in_turkey_are_dropped(tmp_path, lookup_file):
+    # Toyota filosu bilerek 600: baseline en az 500 test ister ve Buick
+    # düştüğü için kohorta katkısı yoktur (bkz. build_stats'taki not).
+    other_r, other_i = _fleet("BUICK", "ENCORE", 1, 400, 100)
+    keep_r, keep_i = _fleet("TOYOTA", "COROLLA", 1000, 600, 60)
+
+    stats = _run(tmp_path, lookup_file, other_r + keep_r, other_i + keep_i)
+    assert {s["brand"] for s in stats} == {"Toyota"}
+
+
+def test_vauxhall_maps_to_opel(tmp_path, lookup_file):
+    """İngiltere'de Vauxhall rozetiyle satılan araç, Türkiye'de Opel'dir."""
+    vaux_r, vaux_i = _fleet("VAUXHALL", "ASTRA SRI", 1, 400, 100)
+    filler_r, filler_i = _fleet("TOYOTA", "COROLLA", 1000, 400, 40)
+
+    stats = _run(tmp_path, lookup_file, vaux_r + filler_r, vaux_i + filler_i)
+    assert any(s["brand"] == "Opel" and s["model"] == "Astra" for s in stats)
+
+
+def test_missing_columns_fail_loudly(tmp_path, lookup_file):
+    """
+    DVSA sütun düzenini değiştirirse hat sessizce yanlış veri üretmemeli,
+    yüksek sesle patlamalı.
+    """
+    path = tmp_path / "bozuk.csv"
+    path.write_text("test_id,make\n1,PEUGEOT\n", encoding="utf-8")
+    conn = _scratch_db(None)
+    try:
+        with pytest.raises(SystemExit, match="beklenen sütunlar yok"):
+            load_tests(conn, path, 2024)
+    finally:
+        conn.close()

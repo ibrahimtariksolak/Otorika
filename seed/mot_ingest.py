@@ -1,0 +1,447 @@
+"""
+UK MOT verisinden marka/model/yas bazli ariza orani cikarir.
+
+KAYNAK VE LISANS
+----------------
+DVSA "MOT Anonymised Data" -- https://open.data.dvsa.gov.uk/mot-anonymised/
+Open Government Licence v3.0 altinda yayimlanir: ticari kullanim dahil
+serbest, ANCAK ATIF ZORUNLUDUR. Uretilen her kayit `source_note` alaninda
+atfi tasir; bu yuzden o alan veritabaninda nullable degildir.
+
+VERI NE SOYLER, NE SOYLEMEZ
+---------------------------
+MOT yol guvenligi muayenesidir. Fren, suspansiyon, direksiyon, aydinlatma,
+korozyon ve emisyon hakkinda gercek olcum verir. Motor ici ve sanziman
+hakkinda HICBIR SEY soylemez (bkz. seed/mot_config.py). Bu yuzden NHTSA
+hattinin yerine degil, tam da onun zayif oldugu yerde tamamlayicisidir --
+ve tersi de dogru: NHTSA sikayet, MOT olcumdur.
+
+NEDEN SQLITE
+------------
+Iki dosyayi birlestirmek gerekiyor:
+    test_result : her muayene (arac, marka, model, ilk tescil, sonuc)
+    test_item   : her red sebebi (test_id -> bilesen)
+Bir yillik veri ~30 milyon muayene. test_id -> (marka, model, yas)
+esleme tablosunu RAM'de tutmak birkac GB eder. SQLite'i gecici calisma
+alani olarak kullaniyoruz: stdlib, ek bagimlilik yok, join'i diskte yapar.
+
+BASELINE
+--------
+Her kayit, AYNI YAS grubundaki TUM araclarin ayni kategorideki ortalama
+ariza oranini da tasir. "%18 frenden kaldi" tek basina anlamsizdir;
+ortalama %12 ise kotu, %25 ise iyidir. Baseline'siz oran yayinlamak
+kullaniciyi yanlis yonlendirmenin en kolay yoludur.
+
+Kullanim:
+    python -m seed.mot_ingest \\
+        --results dft_test_result_2024.csv \\
+        --items   dft_test_item_2024.csv \\
+        --lookup  dft_item_group_extract.csv \\
+        --data-year 2024
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sqlite3
+import sys
+import zipfile
+from contextlib import contextmanager
+from datetime import date
+from pathlib import Path
+from typing import Any, Iterator
+
+from app.services.issue_category import CATEGORY_LABELS_TR, IssueCategory
+from seed.mot_config import (
+    BRAND_MAP,
+    EXCLUDED_SECTIONS,
+    SECTION_TO_CATEGORY,
+    normalize_model,
+)
+
+OUTPUT_FILE = Path(__file__).parent / "mot_stats.json"
+
+SOURCE_NOTE = (
+    "Kaynak: DVSA MOT Anonymised Data (Birleşik Krallık zorunlu araç "
+    "muayenesi). Open Government Licence v3.0 — © Crown copyright. "
+    "Veri Birleşik Krallık pazarına aittir."
+)
+
+# Yayinlanabilirlik esikleri. Ikisi de kasitli olarak yuksek: az veriden
+# uretilen bir oran, veri gorunumlu bir uydurmadir.
+MIN_TESTS_PER_GROUP = 30      # bir (marka, model, yas) grubu icin en az test
+MIN_TESTS_FOR_BASELINE = 500  # bir yas grubunun baseline'i icin en az test
+
+csv.field_size_limit(1_000_000)
+
+
+# --------------------------------------------------------------------------
+# Dosya okuma
+# --------------------------------------------------------------------------
+
+
+@contextmanager
+def open_table(path: Path) -> Iterator[csv.DictReader]:
+    """
+    CSV'yi BASLIK ADINA gore okur, sutun sirasina gore DEGIL.
+
+    DVSA dosyalarinin sutun duzeni yillar icinde degisti (2018 MOT reformu).
+    Sira varsayimi yapan bir ayristirici sessizce yanlis veri uretir --
+    en kotu hata turu. Basliga gore okumak, dosya degisince yuksek sesle
+    patlamayi saglar.
+    """
+    if path.suffix.lower() == ".zip":
+        with zipfile.ZipFile(path) as archive:
+            names = [n for n in archive.namelist() if n.lower().endswith((".csv", ".txt"))]
+            if not names:
+                raise SystemExit(f"ZIP içinde CSV bulunamadı: {path}")
+            with archive.open(names[0]) as handle:
+                text = (line.decode("utf-8", errors="replace") for line in handle)
+                yield csv.DictReader(text)
+    else:
+        with path.open(encoding="utf-8", errors="replace", newline="") as handle:
+            yield csv.DictReader(handle)
+
+
+def _require(reader: csv.DictReader, columns: set[str], path: Path) -> None:
+    missing = columns - set(reader.fieldnames or [])
+    if missing:
+        raise SystemExit(
+            f"{path.name}: beklenen sütunlar yok: {sorted(missing)}\n"
+            f"Dosyadaki sütunlar: {reader.fieldnames}\n"
+            "DVSA dosya düzenini değiştirmiş olabilir; seed/mot_ingest.py "
+            "içindeki sütun adlarını güncelleyin."
+        )
+
+
+def _int(value: str | None) -> int | None:
+    if not value:
+        return None
+    try:
+        return int(float(value.strip()))
+    except ValueError:
+        return None
+
+
+def _year_of(value: str | None) -> int | None:
+    """DVSA tarihleri YYYY-MM-DD ya da YYYYMMDD olabiliyor."""
+    if not value:
+        return None
+    digits = value.strip().replace("-", "")[:4]
+    year = _int(digits)
+    if year is None or not (1950 <= year <= date.today().year + 1):
+        return None
+    return year
+
+
+# --------------------------------------------------------------------------
+# Bilesen agaci: rfr/test_item -> ust bolum -> OtoIQ kategorisi
+# --------------------------------------------------------------------------
+
+
+def load_item_categories(path: Path) -> dict[int, tuple[IssueCategory, str]]:
+    """
+    dft_item_group_extract.csv'den test_item_id -> (kategori, bilesen adi).
+
+    Dosya bir agac: her satirin parent_id'si var, kok satirlarin parent'i 0.
+    Bir kalemin hangi kategoriye girdigini bulmak icin agacta yukari
+    tirmanip ust bolumu buluyoruz ("Brake discs" -> "Brakes" -> BRAKES).
+    """
+    parents: dict[int, int] = {}
+    names: dict[int, str] = {}
+
+    with open_table(path) as reader:
+        _require(reader, {"test_item_id", "parent_id", "item_name"}, path)
+        for row in reader:
+            item_id = _int(row.get("test_item_id"))
+            parent_id = _int(row.get("parent_id"))
+            name = (row.get("item_name") or "").strip()
+            if item_id is None or parent_id is None or not name:
+                continue
+            # Ayni test_item_id birden fazla test_class icin tekrarlanir
+            # (motosiklet/binek); adi ve ebeveyni ayni oldugu icin sorun yok.
+            parents[item_id] = parent_id
+            names[item_id] = name
+
+    resolved: dict[int, tuple[IssueCategory, str]] = {}
+    for item_id in names:
+        # Agacta koke tirman. Dongu ihtimaline karsi adim siniri koyuyoruz.
+        current = item_id
+        for _ in range(20):
+            parent = parents.get(current, 0)
+            if parent == 0:
+                break
+            current = parent
+        section = names.get(current, "")
+        if section in EXCLUDED_SECTIONS:
+            continue
+        category = SECTION_TO_CATEGORY.get(section)
+        if category is None:
+            continue
+        resolved[item_id] = (category, names[item_id])
+
+    return resolved
+
+
+# --------------------------------------------------------------------------
+# Ana akis
+# --------------------------------------------------------------------------
+
+
+def _scratch_db(path: Path | None) -> sqlite3.Connection:
+    conn = sqlite3.connect(str(path) if path else ":memory:")
+    # Gecici calisma alani -- dayaniklilik gerekmiyor, hiz gerekiyor.
+    conn.execute("PRAGMA journal_mode = OFF")
+    conn.execute("PRAGMA synchronous = OFF")
+    conn.execute("PRAGMA temp_store = MEMORY")
+    conn.execute("CREATE TABLE tests (test_id INTEGER PRIMARY KEY, brand TEXT, model TEXT, age INTEGER)")
+    conn.execute("CREATE TABLE fails (test_id INTEGER, category TEXT, component TEXT)")
+    return conn
+
+
+def load_tests(conn: sqlite3.Connection, path: Path, data_year: int) -> int:
+    """
+    test_result dosyasindan hedef markalarin muayenelerini yukler.
+
+    Yalnizca BASARISIZ ve BASARILI normal testler sayilir; tekrar testleri
+    (retest) haric tutulur -- ayni arac ayni yil iki kez sayilirsa ariza
+    orani yapay olarak sisirilir.
+    """
+    inserted = 0
+    batch: list[tuple[int, str, str, int]] = []
+
+    with open_table(path) as reader:
+        _require(reader, {"test_id", "make", "model", "first_use_date", "test_result"}, path)
+        has_type = "test_type" in (reader.fieldnames or [])
+
+        for seen, row in enumerate(reader, 1):
+            if has_type and (row.get("test_type") or "").strip().upper() not in ("NT", "N", ""):
+                continue  # tekrar testi / yeniden inceleme -- sayma
+
+            brand = BRAND_MAP.get((row.get("make") or "").strip().upper())
+            if brand is None:
+                continue
+
+            model = normalize_model(brand, row.get("model") or "")
+            if not model:
+                continue
+
+            first_use = _year_of(row.get("first_use_date"))
+            test_id = _int(row.get("test_id"))
+            if first_use is None or test_id is None:
+                continue
+
+            age = data_year - first_use
+            # 0 yas anlamsiz (yeni arac muayeneye girmez), 25+ kalan filo
+            # temsili degil -- hayatta kalanlar zaten iyi bakilmis araclardir.
+            if not (3 <= age <= 20):
+                continue
+
+            batch.append((test_id, brand, model, age))
+            inserted += 1
+            if len(batch) >= 50_000:
+                conn.executemany("INSERT OR IGNORE INTO tests VALUES (?,?,?,?)", batch)
+                batch.clear()
+                print(f"  {seen:,} satır okundu, {inserted:,} test alındı...", file=sys.stderr)
+
+    if batch:
+        conn.executemany("INSERT OR IGNORE INTO tests VALUES (?,?,?,?)", batch)
+    conn.commit()
+    return inserted
+
+
+def load_failures(
+    conn: sqlite3.Connection, path: Path, item_categories: dict[int, tuple[IssueCategory, str]]
+) -> int:
+    """
+    test_item dosyasindan red sebeplerini yukler.
+
+    Yalnizca aracin muayeneden KALMASINA sebep olan kalemler sayilir;
+    "advisory" (tavsiye) notlari sayilmaz -- tavsiye bir ariza degil,
+    "bunu takip edin" uyarisidir ve orana katilirsa oran sisirilir.
+    """
+    inserted = 0
+    batch: list[tuple[int, str, str]] = []
+
+    with open_table(path) as reader:
+        _require(reader, {"test_id", "rfr_id"}, path)
+        # Sutun adi surumler arasinda degisiyor; ikisini de kabul ediyoruz.
+        type_col = next(
+            (c for c in ("rfr_type_code", "rfr_type") if c in (reader.fieldnames or [])),
+            None,
+        )
+
+        for row in reader:
+            if type_col:
+                code = (row.get(type_col) or "").strip().upper()
+                # A = advisory, P = pass/bilgi. Yalnizca kalma sebepleri:
+                # F(ail), D(angerous), M(ajor).
+                if code in ("A", "P"):
+                    continue
+
+            item_id = _int(row.get("rfr_id"))
+            test_id = _int(row.get("test_id"))
+            if item_id is None or test_id is None:
+                continue
+            mapped = item_categories.get(item_id)
+            if mapped is None:
+                continue
+
+            category, component = mapped
+            batch.append((test_id, category.value, component))
+            inserted += 1
+            if len(batch) >= 50_000:
+                conn.executemany("INSERT INTO fails VALUES (?,?,?)", batch)
+                batch.clear()
+
+    if batch:
+        conn.executemany("INSERT INTO fails VALUES (?,?,?)", batch)
+    conn.commit()
+    conn.execute("CREATE INDEX ix_fails_test ON fails(test_id)")
+    return inserted
+
+
+def build_stats(conn: sqlite3.Connection, data_year: int) -> list[dict[str, Any]]:
+    """SQLite icinde join + gruplama yapip yayinlanabilir kayitlari uretir."""
+    cur = conn.cursor()
+
+    # 1) Her (marka, model, yas) grubundaki toplam test sayisi -- payda.
+    cur.execute(
+        "SELECT brand, model, age, COUNT(*) FROM tests GROUP BY brand, model, age"
+    )
+    totals = {(b, m, a): n for b, m, a, n in cur.fetchall()}
+
+    # 2) Her (marka, model, yas, kategori) icin BENZERSIZ kalan arac sayisi.
+    #    DISTINCT kritik: bir arac ayni muayenede uc ayri fren kaleminden
+    #    kalabilir; bunu 3 ariza saymak orani uce katlardi.
+    cur.execute(
+        """
+        SELECT t.brand, t.model, t.age, f.category, COUNT(DISTINCT f.test_id)
+        FROM fails f JOIN tests t ON t.test_id = f.test_id
+        GROUP BY t.brand, t.model, t.age, f.category
+        """
+    )
+    failures = {(b, m, a, c): n for b, m, a, c, n in cur.fetchall()}
+
+    # 3) En sik gorulen bilesen adi -- kullaniciya "fren" yerine "fren diski"
+    #    demek somut bir kontrol maddesine donusur.
+    cur.execute(
+        """
+        SELECT t.brand, t.model, t.age, f.category, f.component, COUNT(*) AS n
+        FROM fails f JOIN tests t ON t.test_id = f.test_id
+        GROUP BY t.brand, t.model, t.age, f.category, f.component
+        ORDER BY n DESC
+        """
+    )
+    top_component: dict[tuple, str] = {}
+    for brand, model, age, category, component, _n in cur.fetchall():
+        top_component.setdefault((brand, model, age, category), component)
+
+    # 4) Baseline: ayni yas + kategorideki ortalama ariza orani.
+    #
+    # DIKKAT -- baseline'in kapsami: yalnizca TR pazarinda satilan markalar
+    # uzerinden hesaplanir, cunku digerleri okuma asamasinda zaten dusuruldu.
+    # Yani "Ingiltere filo ortalamasi" degil, "Ingiltere'deki TR-pazari
+    # markalari ortalamasi"dir. Bu markalar UK filosunun buyuk cogunlugunu
+    # olusturdugu icin fark kucuktur, ama karsilastirmanin neye gore
+    # yapildigini bilmek gerekir.
+    age_totals: dict[int, int] = {}
+    for (_b, _m, age), count in totals.items():
+        age_totals[age] = age_totals.get(age, 0) + count
+
+    age_failures: dict[tuple[int, str], int] = {}
+    for (_b, _m, age, category), count in failures.items():
+        age_failures[(age, category)] = age_failures.get((age, category), 0) + count
+
+    baselines: dict[tuple[int, str], float] = {}
+    for (age, category), failed in age_failures.items():
+        total = age_totals.get(age, 0)
+        if total >= MIN_TESTS_FOR_BASELINE:
+            baselines[(age, category)] = failed / total
+
+    stats: list[dict[str, Any]] = []
+    for (brand, model, age, category), failed in failures.items():
+        total = totals.get((brand, model, age), 0)
+        if total < MIN_TESTS_PER_GROUP:
+            continue  # az veriden oran uretme
+        baseline = baselines.get((age, category))
+        if baseline is None or baseline <= 0:
+            continue  # baseline yoksa oran anlamsiz -- yayinlama
+
+        rate = failed / total
+        model_year = data_year - age
+        stats.append(
+            {
+                "brand": brand,
+                "model": model,
+                "engine_code": None,  # MOT'ta motor kodu yok
+                "year_from": model_year,
+                "year_to": model_year,
+                "category": category,
+                "category_label": CATEGORY_LABELS_TR[IssueCategory(category)],
+                "component_label": top_component.get((brand, model, age, category), ""),
+                "vehicle_age_years": age,
+                "test_count": total,
+                "failure_count": failed,
+                "failure_rate": round(rate, 4),
+                "baseline_rate": round(baseline, 4),
+                "relative_risk": round(rate / baseline, 2),
+                "data_year": data_year,
+                "source_type": "uk_mot",
+                "source_note": SOURCE_NOTE,
+            }
+        )
+
+    # Ortalamadan en cok sapanlar basta -- ilgi cekici olan bunlar.
+    stats.sort(key=lambda s: (-s["relative_risk"], s["brand"], s["model"]))
+    return stats
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="UK MOT verisinden marka/model/yaş bazlı arıza oranı çıkarır."
+    )
+    parser.add_argument("--results", required=True, help="dft_test_result_YYYY.csv ya da .zip")
+    parser.add_argument("--items", required=True, help="dft_test_item_YYYY.csv ya da .zip")
+    parser.add_argument("--lookup", required=True, help="dft_item_group_extract.csv")
+    parser.add_argument("--data-year", type=int, required=True)
+    parser.add_argument(
+        "--scratch",
+        default=None,
+        help="geçici SQLite dosyası (verilmezse bellekte; büyük veride disk kullanın)",
+    )
+    parser.add_argument("--out", default=str(OUTPUT_FILE))
+    args = parser.parse_args()
+
+    lookup_path = Path(args.lookup)
+    print("Bileşen ağacı okunuyor...", file=sys.stderr)
+    item_categories = load_item_categories(lookup_path)
+    print(f"  {len(item_categories):,} bileşen eşlendi", file=sys.stderr)
+
+    conn = _scratch_db(Path(args.scratch) if args.scratch else None)
+    try:
+        print("Muayene kayıtları okunuyor...", file=sys.stderr)
+        tests = load_tests(conn, Path(args.results), args.data_year)
+        print(f"  {tests:,} test alındı", file=sys.stderr)
+
+        print("Red sebepleri okunuyor...", file=sys.stderr)
+        fails = load_failures(conn, Path(args.items), item_categories)
+        print(f"  {fails:,} red sebebi alındı", file=sys.stderr)
+
+        stats = build_stats(conn, args.data_year)
+    finally:
+        conn.close()
+
+    out_path = Path(args.out)
+    out_path.write_text(json.dumps(stats, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(
+        f"\n{len(stats):,} istatistik kaydı üretildi -> {out_path}\n"
+        f"(en az {MIN_TESTS_PER_GROUP} test/grup, baseline için "
+        f"{MIN_TESTS_FOR_BASELINE} test/yaş)\n"
+        f"Sonraki adım: python -m seed.load_mot --file {out_path}"
+    )
+
+
+if __name__ == "__main__":
+    main()
