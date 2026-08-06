@@ -132,6 +132,39 @@ class ApiClient {
     }
   }
 
+  /// Kismi guncelleme (PATCH). YALNIZCA verilen alanlar degisir.
+  ///
+  /// Neden `Map` alip her alani ayri parametre yapmiyoruz: backend
+  /// `exclude_unset` ile calisiyor, yani gonderilmeyen alan korunur.
+  /// Alanlari tek tek opsiyonel parametre yapsaydik "gonderilmedi" ile
+  /// "null'a cekilsin" ayrimini kaybederdik ve kullanici sadece kilometre
+  /// duzeltirken plakasini silmis olurdu.
+  Future<Vehicle> updateVehicle({
+    required String id,
+    required Map<String, dynamic> changes,
+    required String token,
+  }) async {
+    try {
+      final res = await _dio.patch(
+        '/vehicles/$id',
+        data: changes,
+        options: _authOptions(token),
+      );
+      return Vehicle.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  /// Araci ve ona bagli TUM kayitlari (teshis, bakim, saglik pasaportu) siler.
+  Future<void> deleteVehicle(String id, String token) async {
+    try {
+      await _dio.delete('/vehicles/$id', options: _authOptions(token));
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
   Future<DiagnosisResult> createDiagnosis({
     required String vehicleId,
     required String userDescription,
@@ -168,6 +201,40 @@ class ApiClient {
       return (res.data as List)
           .map((d) => DiagnosisResult.fromJson(d as Map<String, dynamic>))
           .toList();
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  /// Tek bir teshis kaydini siler.
+  ///
+  /// `vehicle_id` sorgu parametresi olarak gider (yol degil): backend once
+  /// aracin sahipligini dogrular, sonra kaydi siler. Baska bir kullanicinin
+  /// teshis id'sini bilen biri onu silememeli.
+  Future<void> deleteDiagnosis({
+    required String vehicleId,
+    required String diagnosisId,
+    required String token,
+  }) async {
+    try {
+      await _dio.delete(
+        '/diagnosis/$diagnosisId',
+        queryParameters: {'vehicle_id': vehicleId},
+        options: _authOptions(token),
+      );
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  /// Aracin TUM teshis gecmisini siler.
+  Future<void> clearDiagnoses(String vehicleId, String token) async {
+    try {
+      await _dio.delete(
+        '/diagnosis',
+        queryParameters: {'vehicle_id': vehicleId},
+        options: _authOptions(token),
+      );
     } on DioException catch (e) {
       throw _mapError(e);
     }
@@ -335,6 +402,26 @@ class ApiClient {
           if (serviceName != null && serviceName.isNotEmpty) 'service_name': serviceName,
           if (notes != null && notes.isNotEmpty) 'notes': notes,
         },
+        options: _authOptions(token),
+      );
+      return MaintenanceRecord.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  /// Kismi guncelleme (PATCH). Bkz. [updateVehicle] -- ayni gerekce:
+  /// gonderilmeyen alan korunur, o yuzden degisiklikler Map olarak gelir.
+  Future<MaintenanceRecord> updateMaintenanceRecord({
+    required String vehicleId,
+    required String recordId,
+    required Map<String, dynamic> changes,
+    required String token,
+  }) async {
+    try {
+      final res = await _dio.patch(
+        '/vehicles/$vehicleId/maintenance/$recordId',
+        data: changes,
         options: _authOptions(token),
       );
       return MaintenanceRecord.fromJson(res.data as Map<String, dynamic>);

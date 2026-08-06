@@ -7,6 +7,7 @@ import '../../core/models/maintenance.dart';
 import '../../core/providers/api_provider.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/confirm_dialog.dart';
 import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/error_banner.dart';
 
@@ -76,13 +77,18 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
     }
   }
 
-  Future<void> _openForm() async {
-    final created = await showModalBottomSheet<bool>(
+  /// Kayit ekleme ve duzenleme AYNI formu acar.
+  /// [record] null ise ekleme, doluysa duzenleme.
+  Future<void> _openForm({MaintenanceRecord? record}) async {
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _MaintenanceForm(vehicleId: widget.vehicleId),
+      builder: (_) => _MaintenanceForm(
+        vehicleId: widget.vehicleId,
+        record: record,
+      ),
     );
-    if (created == true) await _load();
+    if (saved == true) await _load();
   }
 
   @override
@@ -120,7 +126,11 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                       )
                     else
                       for (final record in _records)
-                        _RecordTile(record: record, onDelete: () => _delete(record)),
+                        _RecordTile(
+                          record: record,
+                          onEdit: () => _openForm(record: record),
+                          onDelete: () => _delete(record),
+                        ),
                   ],
                 ),
               ),
@@ -198,9 +208,14 @@ class _Metric extends StatelessWidget {
 
 class _RecordTile extends StatelessWidget {
   final MaintenanceRecord record;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
-  const _RecordTile({required this.record, required this.onDelete});
+  const _RecordTile({
+    required this.record,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -212,26 +227,13 @@ class _RecordTile extends StatelessWidget {
     return Dismissible(
       key: ValueKey(record.id),
       direction: DismissDirection.endToStart,
-      confirmDismiss: (_) async {
-        return await showDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('Kaydı sil'),
-                content: Text('"${record.title}" kaydı silinsin mi?'),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(false),
-                    child: const Text('Vazgeç'),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(true),
-                    child: Text('Sil', style: TextStyle(color: colors.danger)),
-                  ),
-                ],
-              ),
-            ) ??
-            false;
-      },
+      confirmDismiss: (_) => confirmAction(
+        context,
+        title: 'Kaydı sil',
+        description: '"${record.title}" kaydı silinecek. Bu işlem geri alınamaz.',
+        confirmLabel: 'Sil',
+        destructive: true,
+      ),
       onDismissed: (_) => onDelete(),
       background: Container(
         alignment: Alignment.centerRight,
@@ -247,11 +249,17 @@ class _RecordTile extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 10),
         child: Card(
           margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          // Karta dokunmak duzenlemeyi acar. Ayri bir "duzenle" ikonu
+          // koymadik: karti zaten kaydirarak siliyoruz, ucuncu bir kontrol
+          // 14 piksellik bir satirda hedefleri birbirine cok yaklastirirdi.
+          child: InkWell(
+            onTap: onEdit,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 Row(
                   children: [
                     Expanded(
@@ -311,8 +319,9 @@ class _RecordTile extends StatelessWidget {
                         height: 1.4,
                       ),
                     ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -321,11 +330,16 @@ class _RecordTile extends StatelessWidget {
   }
 }
 
-/// Alt sayfada acilan kayit ekleme formu.
+/// Alt sayfada acilan kayit ekleme/duzenleme formu.
+///
+/// [record] null ise yeni kayit, doluysa duzenleme.
 class _MaintenanceForm extends ConsumerStatefulWidget {
   final String vehicleId;
+  final MaintenanceRecord? record;
 
-  const _MaintenanceForm({required this.vehicleId});
+  const _MaintenanceForm({required this.vehicleId, this.record});
+
+  bool get isEdit => record != null;
 
   @override
   ConsumerState<_MaintenanceForm> createState() => _MaintenanceFormState();
@@ -342,6 +356,25 @@ class _MaintenanceFormState extends ConsumerState<_MaintenanceForm> {
 
   bool _saving = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final record = widget.record;
+    if (record == null) return;
+    _type = record.type;
+    _titleController.text = record.title;
+    _performedOn = record.performedOn;
+    _mileageController.text = record.mileageKm?.toString() ?? '';
+    // Tutar tam sayiysa ".0" gostermek istemiyoruz: 3500.0 degil 3500.
+    _costController.text = record.costTry == null
+        ? ''
+        : (record.costTry! % 1 == 0
+            ? record.costTry!.toStringAsFixed(0)
+            : record.costTry!.toString());
+    _serviceController.text = record.serviceName ?? '';
+    _notesController.text = record.notes ?? '';
+  }
 
   @override
   void dispose() {
@@ -364,6 +397,47 @@ class _MaintenanceFormState extends ConsumerState<_MaintenanceForm> {
     if (picked != null) setState(() => _performedOn = picked);
   }
 
+  String? _trimmedOrNull(TextEditingController controller) {
+    final text = controller.text.trim();
+    return text.isEmpty ? null : text;
+  }
+
+  int? get _mileage => int.tryParse(_mileageController.text.trim());
+
+  /// Virgullu girisi de kabul eder: Turkce klavyede ondalik ayraci virgul.
+  double? get _cost =>
+      double.tryParse(_costController.text.trim().replaceAll(',', '.'));
+
+  /// Duzenlemede YALNIZCA degisen alanlari iceren PATCH govdesi.
+  ///
+  /// Backend `exclude_unset` ile calisiyor; gonderilmeyen alan korunuyor.
+  /// Her alani her seferinde gondermek de calisirdi ama o zaman iki cihazdan
+  /// ayni kaydi duzenleyen kullanici, dokunmadigi alani da ezerdi.
+  Map<String, dynamic> _changedFields(MaintenanceRecord original) {
+    final changes = <String, dynamic>{};
+    void put(String key, Object? next, Object? current) {
+      if (next != current) changes[key] = next;
+    }
+
+    put('type', _type, original.type);
+    put('title', _titleController.text.trim(), original.title);
+    put('mileage_km', _mileage, original.mileageKm);
+    put('cost_try', _cost, original.costTry);
+    put('service_name', _trimmedOrNull(_serviceController), original.serviceName);
+    put('notes', _trimmedOrNull(_notesController), original.notes);
+
+    // Tarih karsilastirmasi GUN bazinda: showDatePicker yerel gece yarisini
+    // dondururken sunucudan gelen deger UTC olabilir. DateTime esitligi
+    // kullansaydik, kullanici tarihe hic dokunmasa bile her kayitta
+    // "degisti" sayilirdi.
+    final a = _performedOn;
+    final b = original.performedOn;
+    if (a.year != b.year || a.month != b.month || a.day != b.day) {
+      changes['performed_on'] = a.toIso8601String().split('T').first;
+    }
+    return changes;
+  }
+
   Future<void> _save() async {
     final token = ref.read(authProvider).token;
     if (token == null) return;
@@ -376,17 +450,32 @@ class _MaintenanceFormState extends ConsumerState<_MaintenanceForm> {
       _error = null;
     });
     try {
-      await ref.read(apiClientProvider).createMaintenanceRecord(
+      final api = ref.read(apiClientProvider);
+      final record = widget.record;
+      if (record != null) {
+        final changes = _changedFields(record);
+        // Hicbir sey degismediyse istek atmiyoruz.
+        if (changes.isNotEmpty) {
+          await api.updateMaintenanceRecord(
             vehicleId: widget.vehicleId,
-            type: _type,
-            title: _titleController.text.trim(),
-            performedOn: _performedOn,
-            mileageKm: int.tryParse(_mileageController.text.trim()),
-            costTry: double.tryParse(_costController.text.trim().replaceAll(',', '.')),
-            serviceName: _serviceController.text.trim(),
-            notes: _notesController.text.trim(),
+            recordId: record.id,
+            changes: changes,
             token: token,
           );
+        }
+      } else {
+        await api.createMaintenanceRecord(
+          vehicleId: widget.vehicleId,
+          type: _type,
+          title: _titleController.text.trim(),
+          performedOn: _performedOn,
+          mileageKm: _mileage,
+          costTry: _cost,
+          serviceName: _trimmedOrNull(_serviceController),
+          notes: _trimmedOrNull(_notesController),
+          token: token,
+        );
+      }
       if (mounted) Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -412,7 +501,7 @@ class _MaintenanceFormState extends ConsumerState<_MaintenanceForm> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Bakım kaydı ekle',
+                widget.isEdit ? 'Bakım kaydını düzenle' : 'Bakım kaydı ekle',
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -508,7 +597,7 @@ class _MaintenanceFormState extends ConsumerState<_MaintenanceForm> {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Kaydet'),
+                      : Text(widget.isEdit ? 'Değişiklikleri kaydet' : 'Kaydet'),
                 ),
               ),
               const SizedBox(height: 8),

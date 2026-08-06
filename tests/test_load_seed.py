@@ -97,6 +97,88 @@ def test_true_duplicates_are_still_skipped(db_session, run_load):
     assert _count(db_session, brand="Toyota", model="Corolla") == 1
 
 
+# --------------------------------------------------------------------------
+# --prune: seed'de artık bulunmayan editoryal kayıtları temizler
+# --------------------------------------------------------------------------
+#
+# Somut olay: Tofaş Şahin/Doğan/Kartal kayıtlarına "1.6 E-torQ" ve "1.4 Fire"
+# motorları yazılmıştı -- bu motorlar o araçlarda hiç kullanılmadı. Seed
+# düzeltildi, ama tekilleştirme anahtarı motor kodunu içerdiği için yeni
+# kayıt EKLENDİ ve yanlış olan yerinde kaldı. Kullanıcı aynı araç için biri
+# uydurma iki kayıt görüyordu.
+
+
+def _editorial(engine_code, title="Yağ içi triger kayışının çözünmesi",
+               brand="Tofaş", model="Şahin"):
+    return _entry(engine_code, title=title, brand=brand, model=model,
+                  source_type="editorial")
+
+
+def test_prune_removes_records_missing_from_seed(db_session, run_load):
+    """Motor kodu düzeltilince ESKİ kayıt veritabanında kalmamalı."""
+    run_load([_editorial("1.6 E-torQ")])
+    assert _count(db_session, brand="Tofaş") == 1
+
+    # Seed düzeltildi: doğru motor "1.6 i.e."
+    run_load([_editorial("1.6 i.e.")], prune=True)
+
+    engines = {
+        issue.engine_code
+        for issue in db_session.execute(
+            select(ChronicIssue).where(ChronicIssue.brand == "Tofaş")
+        ).scalars()
+    }
+    assert engines == {"1.6 i.e."}, f"uydurma motor kaydı kaldı: {engines}"
+
+
+def test_prune_leaves_other_sources_alone(db_session, run_load):
+    """
+    NHTSA kayıtları seed dosyasında olmasa bile silinmemeli.
+
+    O dosya artımlı üretiliyor; eksik olması kaydın geçersiz olduğu anlamına
+    gelmez. Otomatik kaynakları temizlemek --replace-source'un işi.
+    """
+    run_load([_entry("1.8")])  # source_type="nhtsa"
+    assert _count(db_session, brand="Toyota") == 1
+
+    run_load([_editorial("1.6 i.e.")], prune=True)
+
+    assert _count(db_session, brand="Toyota") == 1, (
+        "prune yalnızca editoryal kayıtlara dokunmalı."
+    )
+
+
+def test_prune_keeps_records_still_present(db_session, run_load):
+    """Seed'de duran kayıt silinmemeli -- prune bir 'hepsini sil' değil."""
+    run_load([_editorial("1.6 i.e."), _editorial("1.4", model="Doğan")])
+    run_load([_editorial("1.6 i.e."), _editorial("1.4", model="Doğan")], prune=True)
+    assert _count(db_session, brand="Tofaş") == 2
+
+
+def test_prune_dry_run_deletes_nothing(db_session, run_load):
+    """--dry-run ile ne silineceği görülür ama silinmez."""
+    run_load([_editorial("1.6 E-torQ")])
+    run_load([_editorial("1.6 i.e.")], prune=True, dry_run=True)
+    assert _count(db_session, brand="Tofaş") == 1, "dry-run veri silmemeli"
+
+
+def test_prune_refuses_with_only(db_session, run_load):
+    """
+    --only ile birlikte çalışmayı REDDETMELİ.
+
+    Tek dosya okunduğunda diğer dosyaların editoryal kayıtları "istenen"
+    kümesine giremez ve TAMAMI silinirdi. Sessiz veri kaybı yerine hata.
+    """
+    run_load([_editorial("1.6 i.e.")])
+    with pytest.raises(SystemExit, match="--prune"):
+        run_load(
+            [_editorial("1.6 i.e.")],
+            prune=True,
+            only="chronic_issues_test.json",
+        )
+    assert _count(db_session, brand="Tofaş") == 1
+
+
 def test_rerun_is_idempotent(db_session, run_load):
     run_load([_entry("1.8"), _entry("LE")])
     run_load([_entry("1.8"), _entry("LE")])

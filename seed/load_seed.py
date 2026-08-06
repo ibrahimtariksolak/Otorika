@@ -19,6 +19,8 @@ Kullanım:
     python -m seed.load_seed
     python -m seed.load_seed --only chronic_issues_nhtsa.json
     python -m seed.load_seed --dry-run     # veritabanına yazmadan sadece raporla
+    python -m seed.load_seed --prune --dry-run   # artık kayıtları listele
+    python -m seed.load_seed --prune            # artık kayıtları sil + yükle
 
 Not: Bu script'i çalıştırmadan önce migration'ların uygulanmış olması gerekir:
     alembic upgrade head
@@ -82,14 +84,100 @@ def read_entries(path: Path) -> list[dict]:
     return entries
 
 
+#: `--prune` yalnızca bu kaynak için çalışır.
+#
+# Gerekçe: editoryal kayıtların TEK kaynağı chronic_issues_seed.json'dur,
+# dolayısıyla "dosyada yok ama veritabanında var" ifadesi anlamlıdır --
+# kaydın silinmiş ya da düzeltilmiş olduğunu gösterir. Diğer kaynaklar için
+# aynı şey söylenemez: NHTSA dosyası artımlı üretilir ve eksik olması kaydın
+# geçersiz olduğu anlamına gelmez. Onları temizlemek için --replace-source var.
+PRUNABLE_SOURCE = "editorial"
+
+
+def _issue_key(brand: str, model: str, engine_code: str | None, title: str) -> tuple:
+    return (brand, model, engine_code, title)
+
+
+def prune_orphans(db, entries: list[dict], dry_run: bool) -> int:
+    """
+    Seed dosyasında ARTIK OLMAYAN editoryal kayıtları siler.
+
+    NEDEN GEREKLİ
+
+    Tekilleştirme anahtarı motor kodunu içeriyor (bkz. aşağıdaki not). Bu
+    doğru, ama bir yan etkisi var: seed'deki bir kaydın motor kodu
+    DÜZELTİLDİĞİNDE yeni anahtar eskisiyle eşleşmez. Yükleyici yeni kaydı
+    ekler, eskisi yerinde kalır ve kullanıcı aynı araç için biri yanlış iki
+    kayıt görür.
+
+    Bu gerçek bir hataydı: Tofaş Şahin/Doğan/Kartal kayıtlarına "1.6 E-torQ"
+    ve "1.4 Fire" motorları yazılmıştı -- bu motorlar o araçlarda hiç
+    kullanılmadı. Seed düzeltildi ama yanlış kayıtlar veritabanında kaldı.
+
+    Elle SQL yazmak yerine bunu yükleyicinin bir parçası yapmak, aynı sorunun
+    HER düzeltmede tekrar etmesini engelliyor.
+    """
+    wanted = {
+        _issue_key(
+            e["brand"], e["model"], e.get("engine_code"), e["title"]
+        )
+        for e in entries
+        if e["source_type"] == PRUNABLE_SOURCE
+    }
+
+    rows = (
+        db.query(ChronicIssue)
+        .filter(ChronicIssue.source_type == ChronicIssueSourceType(PRUNABLE_SOURCE))
+        .all()
+    )
+    orphans = [
+        row
+        for row in rows
+        if _issue_key(row.brand, row.model, row.engine_code, row.title) not in wanted
+    ]
+
+    if not orphans:
+        print("[prune] Artık kayıt yok -- veritabanı seed ile birebir uyumlu.")
+        return 0
+
+    print(f"[prune] Seed'de bulunmayan {len(orphans)} editoryal kayıt:")
+    for row in orphans:
+        engine = row.engine_code or "motor kodu yok"
+        print(f"    - {row.brand} {row.model} · {engine} · {row.title}")
+
+    if dry_run:
+        print("[prune] --dry-run: hiçbir şey silinmedi.")
+        return 0
+
+    for row in orphans:
+        # ORM üzerinden siliyoruz (toplu delete() yerine): "ben de yaşadım"
+        # onayları CASCADE ile bağlı ve oturumun bundan haberi olmalı.
+        db.delete(row)
+    db.commit()
+    print(f"[prune] {len(orphans)} kayıt silindi.")
+    return len(orphans)
+
+
 def load(
     only: str | None = None,
     dry_run: bool = False,
     replace_source: str | None = None,
+    prune: bool = False,
 ) -> None:
     files = discover_files(only)
     if not files:
         raise SystemExit(f"HATA: {SEED_DIR} içinde '{SEED_GLOB}' deseninde dosya yok.")
+
+    # --prune, "dosyada yoksa veritabanından sil" demek. Tek bir dosyayla
+    # çalışırken bu ifade YANLIŞ olur: --only nhtsa.json verilseydi editoryal
+    # kayıtların hiçbiri "istenen" kümesinde olmaz ve TAMAMI silinirdi.
+    # Sessizce veri kaybetmektense çalışmayı reddetmek doğru.
+    if prune and only:
+        raise SystemExit(
+            "HATA: --prune, --only ile birlikte kullanılamaz.\n"
+            "Artık kayıt tespiti tüm seed dosyalarının okunmasını gerektirir; "
+            "tek dosyayla çalışırsa diğer kayıtlar yanlışlıkla silinir."
+        )
 
     all_entries: list[dict] = []
     for path in files:
@@ -97,7 +185,7 @@ def load(
         print(f"{path.name}: {len(entries)} kayıt")
         all_entries.extend(entries)
 
-    if dry_run:
+    if dry_run and not prune:
         by_source: dict[str, int] = {}
         for entry in all_entries:
             by_source[entry["source_type"]] = by_source.get(entry["source_type"], 0) + 1
@@ -106,6 +194,13 @@ def load(
 
     provider = get_embedding_provider()
     db = SessionLocal()
+    if prune:
+        # Temizlik EKLEMEDEN ÖNCE: aksi hâlde bu çalıştırmada eklenen kayıtlar
+        # da taranır ve gereksiz iş yapılır.
+        prune_orphans(db, all_entries, dry_run=dry_run)
+        if dry_run:
+            db.close()
+            return
     if replace_source:
         # Bir kaynağın kayıtlarını baştan yüklemek için. Başlık biçimi ya da
         # şablon metni değiştiğinde eski kayıtlar yeni anahtarla eşleşmez ve
@@ -224,8 +319,23 @@ def main() -> None:
             "official elle üretildiği için reddedilir."
         ),
     )
+    parser.add_argument(
+        "--prune",
+        action="store_true",
+        help=(
+            "seed dosyasında artık bulunmayan EDİTORYAL kayıtları sil. "
+            "Bir kaydın motor kodu ya da başlığı düzeltildiğinde eskisi "
+            "veritabanında kalır; bu bayrak onu temizler. --dry-run ile "
+            "önce ne silineceğini görebilirsiniz."
+        ),
+    )
     args = parser.parse_args()
-    load(only=args.only, dry_run=args.dry_run, replace_source=args.replace_source)
+    load(
+        only=args.only,
+        dry_run=args.dry_run,
+        replace_source=args.replace_source,
+        prune=args.prune,
+    )
 
 
 if __name__ == "__main__":

@@ -21,8 +21,24 @@ const _confidenceText = {
 };
 
 /// Web'deki /chronic-issues sayfasinin (frontend/src/app/chronic-issues/page.tsx)
-/// mobil karsiligi -- herkese acik, hesap gerektirmez. Iki mod: marka/model
-/// filtresiyle arama ya da serbest metin belirti tarifiyle semantik arama.
+/// mobil karsiligi -- herkese acik, hesap gerektirmez.
+///
+/// NEDEN TEK MOD VAR
+///
+/// Bu ekranda eskiden ikinci bir sekme vardi: "Belirti tarif et" (semantik
+/// arama). Kaldirildi, cunku semantik arama yalnizca VOYAGE_API_KEY
+/// tanimliyken calisiyor; tanimli degilken backend 503 donuyor. Anahtar
+/// girilmediginden sekme her dokunusta hata veriyordu.
+///
+/// Daha onemlisi: anahtar YOKKEN sekme calisiyormus gibi gorunuyordu.
+/// Yedek saglayici SHA-256 ozetinden vektor uretiyor, yani hicbir anlamsal
+/// karsiligi olmayan sayilar. Kullanici anlamsiz bir metin yazdiginda bile
+/// "%2 eslesme" ile bir kayit donuyor ve bu gercek bir olcum saniliyordu.
+///
+/// Web tarafinda bu ozellik zaten arayuze hic baglanmamisti; mobilde de
+/// kaldirilarak iki taraf hizalandi. API istemcisindeki
+/// `similarChronicIssues` duruyor -- veritabani buyuyup gercek bir embedding
+/// saglayicisi devreye girdiginde sekme geri gelecek.
 class ChronicIssuesScreen extends ConsumerStatefulWidget {
   const ChronicIssuesScreen({super.key});
 
@@ -30,30 +46,14 @@ class ChronicIssuesScreen extends ConsumerStatefulWidget {
   ConsumerState<ChronicIssuesScreen> createState() => _ChronicIssuesScreenState();
 }
 
-enum _Mode { filter, similar }
-
 class _ChronicIssuesScreenState extends ConsumerState<ChronicIssuesScreen> {
-  _Mode _mode = _Mode.filter;
-
   String _filterBrand = '';
   String _filterModel = '';
   String _filterEngine = '';
 
-  final _descriptionController = TextEditingController();
-  String _similarBrand = '';
-  String _similarModel = '';
-  String _similarEngine = '';
-
   bool _loading = false;
   String? _error;
   List<ChronicIssue>? _filterResults;
-  List<ChronicIssueMatch>? _similarResults;
-
-  @override
-  void dispose() {
-    _descriptionController.dispose();
-    super.dispose();
-  }
 
   Future<void> _submitFilter() async {
     if (_filterBrand.trim().isEmpty || _filterModel.trim().isEmpty) {
@@ -63,7 +63,6 @@ class _ChronicIssuesScreenState extends ConsumerState<ChronicIssuesScreen> {
     setState(() {
       _loading = true;
       _error = null;
-      _similarResults = null;
     });
     try {
       final results = await ref.read(apiClientProvider).searchChronicIssues(
@@ -72,31 +71,6 @@ class _ChronicIssuesScreenState extends ConsumerState<ChronicIssuesScreen> {
             engineCode: _filterEngine.trim().isEmpty ? null : _filterEngine.trim(),
           );
       if (mounted) setState(() => _filterResults = results);
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _submitSimilar() async {
-    if (_descriptionController.text.trim().isEmpty) {
-      setState(() => _error = 'Belirtiyi tarif etmen gerekiyor.');
-      return;
-    }
-    setState(() {
-      _loading = true;
-      _error = null;
-      _filterResults = null;
-    });
-    try {
-      final results = await ref.read(apiClientProvider).similarChronicIssues(
-            description: _descriptionController.text.trim(),
-            brand: _similarBrand.trim().isEmpty ? null : _similarBrand.trim(),
-            model: _similarModel.trim().isEmpty ? null : _similarModel.trim(),
-            engineCode: _similarEngine.trim().isEmpty ? null : _similarEngine.trim(),
-          );
-      if (mounted) setState(() => _similarResults = results);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -113,18 +87,12 @@ class _ChronicIssuesScreenState extends ConsumerState<ChronicIssuesScreen> {
           padding: const EdgeInsets.all(20),
           children: [
             Text(
-              'Marka/model bazlı bilinen kronik arızaları ara, ya da yaşadığın belirtiyi '
-              'tarif et — semantik arama en yakın kayıtları bulsun.',
+              'Marka, model ve motor seç; o araçta kayıtlı bilinen kronik '
+              'arızaları gör. Her kaydın kaynağı görünür.',
               style: Theme.of(context).textTheme.bodySmall,
             ).animate().fadeIn(duration: 250.ms),
-            const SizedBox(height: 16),
-            _ModeToggle(
-              mode: _mode,
-              onChanged: (m) => setState(() => _mode = m),
-            ).animate().fadeIn(delay: 60.ms, duration: 250.ms),
             const SizedBox(height: 18),
-            if (_mode == _Mode.filter) ...[
-              AutocompleteField(
+            AutocompleteField(
                 label: 'Marka',
                 required: true,
                 suggestions: treeBrands,
@@ -173,58 +141,6 @@ class _ChronicIssuesScreenState extends ConsumerState<ChronicIssuesScreen> {
                 loading: _loading,
                 onPressed: _submitFilter,
               ),
-            ] else ...[
-              Text('Belirti', style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 6),
-              TextField(
-                controller: _descriptionController,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  hintText: 'Örn. soğukken motor titreşiyor, rölantide arıza lambası yanıyor',
-                ),
-              ),
-              const SizedBox(height: 12),
-              AutocompleteField(
-                label: 'Marka (opsiyonel)',
-                suggestions: treeBrands,
-                initialValue: _similarBrand,
-                onChanged: (v) => setState(() {
-                  _similarBrand = v;
-                  _similarModel = '';
-                  _similarEngine = '';
-                }),
-              ),
-              const SizedBox(height: 12),
-              AutocompleteField(
-                label: 'Model (opsiyonel)',
-                key: ValueKey('similar-model-$_similarBrand'),
-                suggestions: modelsOf(_similarBrand),
-                initialValue: _similarModel,
-                enabled: _similarBrand.isNotEmpty,
-                disabledHint: 'Önce marka seçin',
-                onChanged: (v) => setState(() {
-                  _similarModel = v;
-                  _similarEngine = '';
-                }),
-              ),
-              const SizedBox(height: 12),
-              AutocompleteField(
-                label: 'Motor kodu (opsiyonel)',
-                key: ValueKey('similar-engine-$_similarBrand-$_similarModel'),
-                suggestions: enginesOf(_similarBrand, _similarModel),
-                initialValue: _similarEngine,
-                enabled: _similarModel.isNotEmpty,
-                disabledHint: 'Önce model seçin',
-                onChanged: (v) => setState(() => _similarEngine = v),
-              ),
-              const SizedBox(height: 16),
-              AppButton(
-                label: 'Benzer ara',
-                icon: Icons.auto_awesome_rounded,
-                loading: _loading,
-                onPressed: _submitSimilar,
-              ),
-            ],
             if (_error != null) ...[
               const SizedBox(height: 12),
               ErrorBanner(message: _error!),
@@ -241,22 +157,6 @@ class _ChronicIssuesScreenState extends ConsumerState<ChronicIssuesScreen> {
                     style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 10),
                 ..._filterResults!.map((issue) => _IssueCard(issue: issue)),
-              ],
-            ],
-            if (_similarResults != null) ...[
-              const SizedBox(height: 24),
-              if (_similarResults!.isEmpty)
-                const NoDataNotice(
-                  headline:
-                      'Tarif ettiğin belirtiye benzeyen bir kayıt bulunamadı.',
-                )
-              else ...[
-                Text('${_similarResults!.length} benzer kayıt bulundu',
-                    style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 10),
-                ..._similarResults!.map(
-                  (m) => _IssueCard(issue: m.issue, similarity: m.similarity),
-                ),
               ],
             ],
           ],
@@ -302,80 +202,10 @@ class _EngineHint extends StatelessWidget {
   }
 }
 
-class _ModeToggle extends StatelessWidget {
-  final _Mode mode;
-  final ValueChanged<_Mode> onChanged;
-
-  const _ModeToggle({required this.mode, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surfaceMuted,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      padding: const EdgeInsets.all(3),
-      child: Row(
-        children: [
-          Expanded(
-            child: _ModeButton(
-              label: 'Marka / model ile ara',
-              selected: mode == _Mode.filter,
-              onTap: () => onChanged(_Mode.filter),
-            ),
-          ),
-          Expanded(
-            child: _ModeButton(
-              label: 'Belirti tarif et',
-              selected: mode == _Mode.similar,
-              onTap: () => onChanged(_Mode.similar),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModeButton extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _ModeButton({required this.label, required this.selected, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? Theme.of(context).colorScheme.surface : Colors.transparent,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-              color: selected ? null : Theme.of(context).textTheme.bodySmall?.color,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _IssueCard extends StatelessWidget {
   final ChronicIssue issue;
-  final double? similarity;
 
-  const _IssueCard({required this.issue, this.similarity});
+  const _IssueCard({required this.issue});
 
   @override
   Widget build(BuildContext context) {
@@ -430,13 +260,6 @@ class _IssueCard extends StatelessWidget {
                 ].join(' · '),
                 style: TextStyle(fontSize: 11.5, color: colors.foregroundDim),
               ),
-              if (similarity != null) ...[
-                const SizedBox(height: 8),
-                AppBadge(
-                  label: '%${(similarity! * 100).round()} eşleşme',
-                  color: colors.info,
-                ),
-              ],
               const SizedBox(height: 10),
               RichText(
                 text: TextSpan(

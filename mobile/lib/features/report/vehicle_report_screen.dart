@@ -11,6 +11,7 @@ import '../../core/providers/auth_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_badge.dart';
 import '../../shared/widgets/app_button.dart';
+import '../../shared/widgets/confirm_dialog.dart';
 import '../../shared/widgets/vehicle_picker.dart';
 import '../../shared/widgets/error_banner.dart';
 import '../../shared/widgets/no_data_notice.dart';
@@ -86,6 +87,31 @@ class _VehicleReportScreenState extends ConsumerState<VehicleReportScreen> {
       await ref.read(apiClientProvider).deleteReportQuery(query.id, token);
     } on ApiException {
       // Silme basarisizsa listeyi sunucudaki gercek durumla tazele.
+      await _loadHistory();
+    }
+  }
+
+  Future<void> _clearHistory() async {
+    final count = _history.length;
+    final approved = await confirmAction(
+      context,
+      title: 'Sorgulama geçmişini temizle',
+      description: '$count sorgu kaydı silinecek. Bu işlem geri alınamaz.',
+      confirmLabel: 'Temizle',
+      destructive: true,
+    );
+    // Onay penceresi acikken kullanici geri gidebilir; setState'ten once
+    // ekranin hâlâ ayakta oldugunu dogrulamak gerekir.
+    if (!mounted || !approved) return;
+
+    final token = ref.read(authProvider).token;
+    if (token == null) return;
+    // Iyimser guncelleme: liste hemen bosalir, hata olursa sunucudaki
+    // gercek durumla geri yuklenir.
+    setState(() => _history = const []);
+    try {
+      await ref.read(apiClientProvider).clearReportQueries(token);
+    } on ApiException {
       await _loadHistory();
     }
   }
@@ -267,6 +293,16 @@ class _VehicleReportScreenState extends ConsumerState<VehicleReportScreen> {
                   Text(
                     '${_history.length} kayıt',
                     style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(width: 4),
+                  TextButton.icon(
+                    onPressed: _clearHistory,
+                    icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                    label: const Text('Temizle'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.appColors.danger,
+                      visualDensity: VisualDensity.compact,
+                    ),
                   ),
                 ],
               ),

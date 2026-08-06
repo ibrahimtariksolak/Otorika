@@ -103,6 +103,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/dtc', builder: (context, state) => const DtcScreen()),
       GoRoute(path: '/vehicles', builder: (context, state) => const VehiclesListScreen()),
       GoRoute(path: '/vehicles/new', builder: (context, state) => const VehicleFormScreen()),
+      // '/vehicles/:id' EN SONDA tanimli; bu rota ondan once gelmeli, aksi
+      // halde ':id' "new"/"edit" gibi sabit parcalari da yutar.
+      GoRoute(
+        path: '/vehicles/:id/edit',
+        builder: (context, state) =>
+            VehicleFormScreen(vehicleId: state.pathParameters['id']),
+      ),
       GoRoute(
         path: '/vehicles/:id/maintenance',
         builder: (context, state) =>

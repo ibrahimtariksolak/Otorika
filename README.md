@@ -418,6 +418,24 @@ python -m seed.load_seed --dry-run        # önce ne yükleneceğini gör
 python -m seed.load_seed
 ```
 
+**Bir seed kaydını düzelttiyseniz `--prune` kullanın.** Tekilleştirme anahtarı
+motor kodunu içerir; bu doğru ama bir yan etkisi var: bir kaydın motor kodunu
+ya da başlığını düzelttiğinizde yükleyici *yeni* kaydı ekler, eskisi
+veritabanında kalır ve kullanıcı aynı araç için biri yanlış iki kayıt görür.
+Gerçekte olan buydu — Tofaş Şahin/Doğan/Kartal kayıtlarına o araçlarda hiç
+kullanılmamış motorlar (`1.6 E-torQ`, `1.4 Fire`) yazılmıştı.
+
+```bash
+python -m seed.load_seed --prune --dry-run   # ne silineceğini listele
+python -m seed.load_seed --prune             # sil, sonra yükle
+```
+
+`--prune` yalnızca **editoryal** kayıtlara dokunur: tek kaynakları
+`chronic_issues_seed.json` olduğu için "dosyada yok" ifadesi anlamlıdır. NHTSA
+dosyası artımlı üretildiğinden aynı şey söylenemez; onu temizlemek için
+`--replace-source nhtsa` var. `--only` ile birlikte kullanılamaz (tek dosya
+okunursa diğer kayıtlar yanlışlıkla silinirdi).
+
 **Maliyet:** `nhtsa_to_seed.py` varsayılan olarak `--mode template` ile çalışır
 ve **hiçbir Anthropic API çağrısı yapmaz** — başlık ve olası neden, bileşen
 kategorisine göre önceden yazılmış Türkçe şablonlardan (`seed/nhtsa_config.py`
