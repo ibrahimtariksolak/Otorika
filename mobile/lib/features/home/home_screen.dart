@@ -156,14 +156,17 @@ class _HomeTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
-  final bool comingSoon;
 
+  // Burada bir `comingSoon` bayragi vardi: karta "Yakinda" rozeti basiyordu.
+  // Ana ekrandaki her karta artik gercek bir ekran bagli, dolayisiyla bayrak
+  // hicbir cagri tarafindan verilmiyordu. Kullanilmayan bir gorunum dali
+  // zamanla yaniltir -- "bu ozellik hazir degil" izlenimi biraktigi hâlde
+  // hicbir zaman gorunmezdi.
   const _HomeTile({
     required this.icon,
     required this.title,
     required this.subtitle,
     this.onTap,
-    this.comingSoon = false,
   });
 
   @override
@@ -203,20 +206,7 @@ class _HomeTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              if (comingSoon)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceMuted,
-                    borderRadius: BorderRadius.circular(AppRadius.badge),
-                  ),
-                  child: Text(
-                    'Yakında',
-                    style: TextStyle(fontSize: 11, color: colors.foregroundDim),
-                  ),
-                )
-              else
-                Icon(Icons.chevron_right_rounded, color: colors.foregroundDim, size: 20),
+              Icon(Icons.chevron_right_rounded, color: colors.foregroundDim, size: 20),
             ],
           ),
         ),

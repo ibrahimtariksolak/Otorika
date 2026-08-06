@@ -251,16 +251,19 @@ class VehicleDetailScreen extends ConsumerWidget {
                       HapticFeedback.lightImpact();
                       context.push('/vehicles/$vehicleId/diagnosis/new');
                     },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                    // Tum alt agac sabit: tek bir `const` ile isaretlemek,
+                    // her yeniden cizimde bu agacin yeniden kurulmasini
+                    // engeller.
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 20, vertical: 18),
                       child: Row(
                         children: [
-                          const Icon(Icons.medical_services_outlined, color: Colors.white),
-                          const SizedBox(width: 14),
+                          Icon(Icons.medical_services_outlined, color: Colors.white),
+                          SizedBox(width: 14),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              children: const [
+                              children: [
                                 Text('Yeni teşhis iste',
                                     style: TextStyle(
                                         color: Colors.white, fontWeight: FontWeight.w600)),
@@ -269,7 +272,7 @@ class VehicleDetailScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+                          Icon(Icons.arrow_forward_rounded, color: Colors.white),
                         ],
                       ),
                     ),
