@@ -511,6 +511,10 @@ fazla tablo bulunur (`test_outcome`, `fuel_type`...); doğru olan
 `dft_item_group_extract` adına göre seçilir. Arşiv düzeni değişirse hata
 mesajı içindeki dosyaları listeler.
 
+**Dosyalar `.csv` uzantılı ama virgülle ayrılmıyor** — DVSA boru işareti
+(`|`) kullanıyor. Ayraç başlık satırından sezildiği için bir şey yapmanıza
+gerek yok; bu not, dosyayı elle açıp "bozuk mu" diye düşünmemeniz için.
+
 **Bu hat neden kritik.** Kronik arıza kayıtlarının ~%97'si NHTSA'dan, yani
 ABD pazarından geliyor. Renault, Peugeot, Citroën, Dacia, Škoda, Seat, Opel,
 Cupra, DS, MG, BYD ABD'de satılmıyor — bu 15 marka için NHTSA'da **hiç kayıt

@@ -24,3 +24,16 @@ seed/.nhtsa_cache/
 /node_modules/
 /package.json
 /package-lock.json
+
+# DVSA MOT ham veri dosyalari -- data.gov.uk'ten indirilir, 1.5 GB'i asar.
+# Kullanici bunlari repo kokune tasidiginda `git add -A` tumunu stage'lemeye
+# calisip donuyordu. Her zaman yeniden indirilebilir; uretilen ozet
+# (seed/mot_stats.json) ise BILINCLI olarak commit edilir.
+dft_test_result_*.zip
+dft_test_item_*.zip
+dft_test_result_*.csv
+dft_test_item_*.csv
+dft_item_group_extract.csv
+lookup.zip
+/mot.sqlite
+*.sqlite

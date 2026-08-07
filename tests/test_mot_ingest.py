@@ -306,3 +306,75 @@ def test_plain_csv_still_works(tmp_path: Path, lookup_file: Path):
     """Kullanici zip'i acip tek CSV verirse de calismali."""
     categories = load_item_categories(lookup_file)
     assert categories[5431][0] == IssueCategory.BRAKES
+
+
+# --------------------------------------------------------------------------
+# Ayrac: DVSA dosyalari BORU ISARETI ile ayriliyor
+# --------------------------------------------------------------------------
+#
+# Dosyalar ".csv" uzantili oldugu icin virgul varsaymak dogal geliyordu ama
+# yanlisti. Gercek calistirmada hat su hatayla durdu:
+#
+#   lookup.zip: beklenen sutunlar yok: ['item_name', 'parent_id', 'test_item_id']
+#   Dosyadaki sutunlar: ['test_item_id|test_class_id|parent_id|...']
+#
+# Yani tum baslik satiri TEK bir sutun sanilmisti. Iyi tarafi: kontrol
+# sessizce yanlis veri uretmek yerine yuksek sesle patladi.
+
+
+def _pipe_lookup_text() -> str:
+    header = "test_item_id|test_class_id|parent_id|test_item_set_section_id|item_name"
+    rows = "\n".join("|".join(str(c) for c in row) for row in _LOOKUP_ROWS)
+    return header + "\n" + rows
+
+
+def test_pipe_delimited_file_is_read(tmp_path: Path):
+    """DVSA'nin gercek bicimi: boru isareti."""
+    path = tmp_path / "lookup.csv"
+    path.write_text(_pipe_lookup_text(), encoding="utf-8")
+    categories = load_item_categories(path)
+    assert categories[5431][0] == IssueCategory.BRAKES
+    assert categories[5431][1] == "Brake discs"
+
+
+def test_pipe_delimited_zip_is_read(tmp_path: Path):
+    """Zip icindeki boru ayracli dosya da okunmali."""
+    archive = _zip_with(
+        tmp_path,
+        {
+            "fuel_type.csv": "fuel_type_id|fuel_type\n1|Petrol\n",
+            "dft_item_group_extract.csv": _pipe_lookup_text(),
+        },
+    )
+    assert load_item_categories(archive)[5431][0] == IssueCategory.BRAKES
+
+
+def test_comma_delimited_still_works(tmp_path: Path, lookup_file: Path):
+    """
+    Sezme, virgullu dosyayi BOZMAMALI.
+
+    DVSA gecmiste bicim degistirdi ve yine degistirebilir; ayraci sabit
+    yazmak yerine sezmemizin sebebi bu.
+    """
+    assert load_item_categories(lookup_file)[5431][0] == IssueCategory.BRAKES
+
+
+def test_delimiter_sniffing_prefers_the_frequent_one(tmp_path: Path):
+    """
+    Bir alanin ICINDE virgul geciyorsa ayrac yine boru isareti olmali.
+
+    "Brakes, ABS" gibi bir bilesen adi virgul iceriyor; sayim yapmadan
+    ilk bulunan ayraci secseydik satir yanlis bolunurdu.
+    """
+    path = tmp_path / "lookup.csv"
+    path.write_text(
+        "test_item_id|test_class_id|parent_id|test_item_set_section_id|item_name\n"
+        "5430|4|0|5430|Brakes\n"
+        "5431|4|5430|5430|Discs, worn or damaged\n",
+        encoding="utf-8",
+    )
+    categories = load_item_categories(path)
+    assert categories[5431][0] == IssueCategory.BRAKES
+    assert categories[5431][1] == "Discs, worn or damaged", (
+        "alan içindeki virgül satırı bölmemeli"
+    )

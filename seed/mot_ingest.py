@@ -49,6 +49,7 @@ import sys
 import zipfile
 from contextlib import contextmanager
 from datetime import date
+from itertools import chain
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -81,6 +82,41 @@ csv.field_size_limit(1_000_000)
 # --------------------------------------------------------------------------
 
 
+#: Denenecek ayraclar -- oncelik sirasiyla.
+#
+# DVSA dosyalari BORU ISARETI (|) ile ayrilir, virgul degil. Dosya adi
+# ".csv" oldugu icin virgul varsaymak dogal geliyor ama yanlis: sonucta
+# DictReader tum satiri TEK bir sutun sanip "beklenen sutunlar yok" diye
+# patliyordu.
+#
+# Sabit olarak "|" yazmak yerine sezmeyi tercih ediyoruz: DVSA gecmiste
+# bicim degistirdi ve yine degistirebilir. Sezme, dosya degisince hattin
+# calismaya devam etmesini saglar.
+_DELIMITERS = ("|", "\t", ";", ",")
+
+
+def _sniff_delimiter(header: str) -> str:
+    """Baslik satirinda en cok gecen ayraci secer."""
+    counts = {d: header.count(d) for d in _DELIMITERS}
+    best = max(_DELIMITERS, key=lambda d: counts[d])
+    # Hicbiri yoksa virgule dus -- tek sutunlu dosya da gecerli olabilir.
+    return best if counts[best] else ","
+
+
+def _dict_reader(lines: Iterator[str]) -> csv.DictReader:
+    """
+    Ayraci basliktan sezip DictReader kurar.
+
+    Baslik satiri OKUNUP GERI KONUR (`chain`): DictReader ilk satiri baslik
+    olarak bekler, dolayisiyla sezme icin tuketilen satir kaybolmamali.
+    """
+    stream = iter(lines)
+    header = next(stream, "")
+    return csv.DictReader(
+        chain([header], stream), delimiter=_sniff_delimiter(header)
+    )
+
+
 @contextmanager
 def open_table(path: Path, member: str | None = None) -> Iterator[csv.DictReader]:
     """
@@ -90,6 +126,9 @@ def open_table(path: Path, member: str | None = None) -> Iterator[csv.DictReader
     Sira varsayimi yapan bir ayristirici sessizce yanlis veri uretir --
     en kotu hata turu. Basliga gore okumak, dosya degisince yuksek sesle
     patlamayi saglar.
+
+    Ayrac da basliktan SEZILIR (bkz. _sniff_delimiter): DVSA boru isareti
+    kullaniyor ama dosyalar ".csv" uzantili.
 
     [member] ZIP icinde HANGI dosyanin okunacagini secer (ad parcasi).
     Gerekli, cunku DVSA'nin `lookup.zip` arsivi TEK bir tablo degil, bir
@@ -115,10 +154,10 @@ def open_table(path: Path, member: str | None = None) -> Iterator[csv.DictReader
                 names = matches
             with archive.open(names[0]) as handle:
                 text = (line.decode("utf-8", errors="replace") for line in handle)
-                yield csv.DictReader(text)
+                yield _dict_reader(text)
     else:
         with path.open(encoding="utf-8", errors="replace", newline="") as handle:
-            yield csv.DictReader(handle)
+            yield _dict_reader(handle)
 
 
 def _require(reader: csv.DictReader, columns: set[str], path: Path) -> None:
