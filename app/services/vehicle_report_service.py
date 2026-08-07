@@ -41,6 +41,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.chronic_issue import ChronicIssue
+from app.services.inspection_stat_service import (
+    attribution_notes,
+    find_inspection_stats,
+    uncovered_category_labels,
+)
 from app.services.issue_category import (
     CATEGORY_LABELS_TR,
     IssueCategory,
@@ -107,6 +112,27 @@ class VehicleReport:
     safety_critical_count: int = 0
     total_verifications: int = 0
     data_confidence: str = "low"
+
+    # --- Muayene istatistikleri (UK MOT) ------------------------------
+    #
+    # Kronik arıza kayıtlarından AYRI tutuluyor, çünkü farklı bir şey
+    # söylüyorlar: kronik arıza kaydı "şu parça şu yüzden bozulur" der
+    # (anlatı), muayene istatistiği "şu sistemden kalma oranı ortalamanın
+    # 1,8 katı" der (ölçüm). İkisini aynı listeye koymak, kullanıcının
+    # "bu bilgi ne kadar sağlam" sorusunu cevaplamasını imkânsızlaştırırdı.
+    #
+    # Bu veri özellikle kritik: kronik arıza kayıtlarının neredeyse tamamı
+    # NHTSA'dan (ABD pazarı) geliyor ve Renault, Peugeot, Citroën, Dacia,
+    # Škoda, Seat, Opel orada satılmıyor. Türkiye'nin en çok sürdüğü
+    # arabalarda tek veri kaynağımız bu.
+    inspection_stats: list = field(default_factory=list)
+    # OGL v3.0 atfı zorunlu; arayüzde gösterilmek üzere taşınır.
+    inspection_sources: list[str] = field(default_factory=list)
+    # MOT'un ÖLÇMEDİĞİ kategoriler. DVSA'nın bileşen ağacında araçlar için
+    # motor ve şanzıman bölümü yok. Bunu söylememek, "motor sorunu
+    # görünmüyor" izlenimi bırakırdı -- ölçülmemiş bir şeyi ölçülmüş gibi
+    # sunmak.
+    inspection_uncovered: list[str] = field(default_factory=list)
 
 
 
@@ -342,6 +368,11 @@ def build_report(
         key=lambda i: (-(i.verification_count or 0), i.title),
     )[:5]
 
+    # Muayene istatistikleri. Kronik arıza kaydı olmayan araçlarda BU
+    # tek veri kaynağı olabilir -- Türkiye pazarının en çok satan
+    # markalarının çoğu ABD'de satılmadığı için NHTSA'da hiç kaydı yok.
+    inspection_stats = find_inspection_stats(db, brand=brand, model=model, year=year)
+
     total_verifications = sum(issue.verification_count or 0 for issue in issues)
     if total_verifications >= 50 and len(issues) >= 5:
         data_confidence = "high"
@@ -367,4 +398,13 @@ def build_report(
         safety_critical_count=safety_critical_count,
         total_verifications=total_verifications,
         data_confidence=data_confidence,
+        inspection_stats=inspection_stats,
+        # Atıf YALNIZCA gösterilecek veri varsa taşınır: veri yokken lisans
+        # metni basmak, olmayan bir kaynağa atıf yapmak olurdu.
+        inspection_sources=attribution_notes(inspection_stats),
+        # Kapsam uyarısı da aynı şekilde koşullu: muayene verisi hiç yoksa
+        # "motoru kapsamaz" demek anlamsız, çünkü zaten hiçbir şey yok.
+        inspection_uncovered=(
+            uncovered_category_labels() if inspection_stats else []
+        ),
     )

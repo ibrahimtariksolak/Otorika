@@ -273,6 +273,10 @@ class _VehicleReportScreenState extends ConsumerState<VehicleReportScreen> {
                   ),
                 ),
               ],
+              if (report.inspectionStats.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                _InspectionStatsCard(report: report),
+              ],
               const SizedBox(height: 18),
               _DataSourceNote(report: report),
               const SizedBox(height: 28),
@@ -715,6 +719,136 @@ class _DataSourceNote extends StatelessWidget {
             'serviste yapılacak fiziksel muayenenin yerini tutmaz.',
             style: TextStyle(fontSize: 11.5, color: colors.foregroundMuted, height: 1.45),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Zorunlu muayene istatistikleri (UK MOT).
+///
+/// Kronik ariza kayitlarindan AYRI bir kart olmasi bilincli. Ikisi farkli
+/// seyler soyluyor:
+///
+///   Kronik ariza kaydi  -> "Zincir gerdirici baski yapmiyor, sebebi su."
+///                          NEDEN'i anlatir, ne yapacagini soyler.
+///   Muayene istatistigi -> "Fren kaynakli kalma orani ortalamanin 1,8 kati."
+///                          NEDEN'i soylemez, ama devlet kaydina dayanir.
+///
+/// Ayni listeye konsalardi kullanici "bu bilgi ne kadar saglam" sorusunu
+/// cevaplayamazdi.
+///
+/// Gosterilen sayi MUTLAK ORAN DEGIL, ortalamaya gore konum. "%18 fren
+/// arizasi" tek basina anlamsizdir -- ortalama %12 ise kotu, %25 ise iyidir.
+class _InspectionStatsCard extends StatelessWidget {
+  final VehicleReport report;
+
+  const _InspectionStatsCard({required this.report});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+
+    return _SectionCard(
+      icon: Icons.verified_outlined,
+      title: 'Zorunlu muayene istatistikleri',
+      subtitle: 'Ortalamanın üzerinde arıza görülen sistemler',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final stat in report.inspectionStats)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          stat.componentLabel,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${stat.vehicleAgeYears} yaşındaki araçlar · '
+                          '${stat.testCount} muayene · ${stat.dataYear}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: colors.foregroundDim,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '${stat.relativeRisk.toStringAsFixed(1)}× ortalama',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: colors.danger,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '%${(stat.failureRate * 100).toStringAsFixed(1)} — '
+                        'ortalama %${(stat.baselineRate * 100).toStringAsFixed(1)}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: colors.foregroundDim,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+          // Kapsam uyarisi. Bu olmadan kullanici, listede motor satiri
+          // gormeyince "motorda sorun yok" sanar -- oysa muayene motorun
+          // icine hic bakmaz. Olculmemis bir seyi olculmus gibi gostermek,
+          // bu projede tekrar tekrar duzelttigimiz hata.
+          if (report.inspectionUncovered.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: colors.surfaceMuted,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                'Bu veri yol güvenliği muayenesinden gelir ve '
+                '${report.inspectionUncovered.join(" ile ")} hakkında hiçbir '
+                'şey söylemez. Bu sistemlerde sorun olmadığı anlamına gelmez '
+                '— ölçülmemiştir.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  height: 1.45,
+                  color: colors.foregroundMuted,
+                ),
+              ),
+            ),
+
+          // OGL v3.0 atfi ZORUNLU.
+          for (final source in report.inspectionSources)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                source,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  height: 1.4,
+                  color: colors.foregroundDim,
+                ),
+              ),
+            ),
         ],
       ),
     );

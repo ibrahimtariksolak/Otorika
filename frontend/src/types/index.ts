@@ -82,6 +82,35 @@ export interface VehicleReport {
 
   total_verifications: number;
   data_confidence: "low" | "medium" | "high";
+
+  /**
+   * Zorunlu muayeneden (UK MOT) gelen arıza oranları.
+   *
+   * Kronik arıza kayıtlarından AYRI gösterilir: kronik arıza kaydı NEDEN'i
+   * anlatır, bu ise yalnızca ne sıklıkta olduğunu ölçer. Kronik arıza kaydı
+   * olmayan araçlarda tek veri kaynağı bu olabilir -- Renault, Peugeot,
+   * Citroën, Dacia, Škoda, Seat, Opel ABD'de satılmadığı için NHTSA'da hiç
+   * kayıtları yok.
+   */
+  inspection_stats: InspectionStat[];
+  /** OGL v3.0 atfı zorunlu; gösterilmek üzere taşınır. */
+  inspection_sources: string[];
+  /** MOT'un ölçmediği kategoriler (motor, şanzıman). */
+  inspection_uncovered: string[];
+}
+
+export interface InspectionStat {
+  category: string;
+  /** "Fren diski" gibi somut bileşen adı -- kategoriden daha kullanışlı. */
+  component_label: string;
+  /** Ortalamaya göre konum. 1.0 = ortalama, 1.8 = 1,8 kat sık. */
+  relative_risk: number;
+  failure_rate: number;
+  baseline_rate: number;
+  /** Kaç test üzerinden -- güven seviyesinin kendisi. */
+  test_count: number;
+  vehicle_age_years: number;
+  data_year: number;
 }
 
 export interface ReportQuery {

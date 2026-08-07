@@ -493,14 +493,32 @@ python -m seed.mot_ingest \
 python -m seed.load_mot --file seed/mot_stats.json --replace-year 2024
 ```
 
+**Bu hat neden kritik.** Kronik arıza kayıtlarının ~%97'si NHTSA'dan, yani
+ABD pazarından geliyor. Renault, Peugeot, Citroën, Dacia, Škoda, Seat, Opel,
+Cupra, DS, MG, BYD ABD'de satılmıyor — bu 15 marka için NHTSA'da **hiç kayıt
+yok**. Türkiye'nin en çok sürdüğü arabalarda tek veri kaynağı bu hat.
+Çalıştırılmadığı sürece Clio arayan kullanıcı boş ekran görür.
+
+Veri raporda **ayrı bir bölüm** olarak çıkar (`inspection_stats` alanı);
+kronik arıza listesine karıştırılmaz. Okuma yolu
+`app/services/inspection_stat_service.py` içinde.
+
 **MOT'un ne ölçtüğü, ne ölçmediği.** DVSA'nın resmi bileşen ağacında binek
 araç için şu bölümler var: fren, süspansiyon, direksiyon, aydınlatma,
 gövde/korozyon, emniyet kemerleri, egzoz/yakıt/emisyon, sürücü görüşü.
 **Motor ve şanzıman bölümü yoktur** — MOT bir güvenilirlik testi değil, yol
-güvenliği testidir. Bu, `seed/mot_config.py` içinde
-`MOT_UNCOVERED_CATEGORIES` olarak kodda tanımlıdır ve bir test boşaltılmasını
-engeller. Bu hattan gelen veriyle "motor skoru" üretmek, ölçülmemiş bir şeyi
-ölçülmüş gibi göstermek olurdu.
+güvenliği testidir. Bu, `app/services/inspection_stat_service.py` içinde
+`MOT_UNCOVERED_CATEGORIES` olarak tanımlıdır (çalışma zamanında da gerektiği
+için `seed/` değil `app/` katmanında durur; `seed/mot_config.py` buradan alır)
+ve arayüz her raporda açıkça "bu veri motoru ve şanzımanı kapsamaz" yazar.
+Bu hattan gelen veriyle "motor skoru" üretmek, ölçülmemiş bir şeyi ölçülmüş
+gibi göstermek olurdu.
+
+**Yayın eşikleri.** Okuma katmanı üç filtre uygular: en az 30 test
+(`MIN_TEST_COUNT`), ortalamanın en az 1,15 katı (`MIN_RELATIVE_RISK`) ve
+kategori başına tek satır. Ortalamanın altında kalan bir sistem "sorun"
+değildir, gösterilmez; ortalamaya çok yakın bir fark ise sinyal değil
+gürültüdür.
 
 **Neden ayrı tablo (`inspection_stats`).** `ChronicIssue` anlatısal bir
 iddiadır (başlık, belirti, olası neden, maliyet) ve **neden**'i açıkladığı

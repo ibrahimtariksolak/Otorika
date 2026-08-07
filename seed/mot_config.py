@@ -78,8 +78,13 @@ EXCLUDED_SECTIONS: frozenset[str] = frozenset(
 # MOT'un HIC olcmedigi OtoIQ kategorileri. Arayuz bu kategorilerde
 # "muayene verisi yok" demeli -- 0 ariza orani gostermemeli, cunku 0 oran
 # "hic ariza yok" anlamina gelir ve bu bir yalan olurdu.
-MOT_UNCOVERED_CATEGORIES: frozenset[IssueCategory] = frozenset(
-    {IssueCategory.ENGINE, IssueCategory.TRANSMISSION}
+#
+# Tanim app katmanina TASINDI: bu bilgi artik yalnizca veri hattinda degil,
+# calisma zamaninda da gerekiyor (rapor "bu veri motoru kapsamaz" diyor) ve
+# `app/` katmani `seed/` katmanindan import etmez. Buradan yeniden disa
+# aciliyor ki mevcut cagirici kod ve testler bozulmasin.
+from app.services.inspection_stat_service import (  # noqa: E402,F401
+    MOT_UNCOVERED_CATEGORIES,
 )
 
 # Ingiltere'de farkli isimle satilan modeller -> Turkiye adi.

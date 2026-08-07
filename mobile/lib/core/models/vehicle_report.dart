@@ -44,6 +44,22 @@ class VehicleReport {
   /// sunmamak icin.
   final String dataConfidence;
 
+  /// Zorunlu muayeneden (UK MOT) gelen ariza oranlari.
+  ///
+  /// Kronik ariza kayitlarindan AYRI gosterilir: kronik ariza kaydi NEDEN'i
+  /// anlatir, bu yalnizca ne siklikta oldugunu olcer. Kronik ariza kaydi
+  /// olmayan araclarda TEK veri kaynagi bu olabilir -- Renault, Peugeot,
+  /// Citroen, Dacia, Skoda, Seat, Opel ABD'de satilmadigi icin NHTSA'da hic
+  /// kayitlari yok.
+  final List<InspectionStat> inspectionStats;
+
+  /// OGL v3.0 atfi ZORUNLU; gosterilmek uzere tasinir.
+  final List<String> inspectionSources;
+
+  /// MOT'un olcmedigi kategoriler (motor, sanziman). Soylenmezse kullanici
+  /// "motorda sorun yok" sanar -- oysa olculmemis.
+  final List<String> inspectionUncovered;
+
   const VehicleReport({
     required this.brand,
     required this.model,
@@ -61,6 +77,9 @@ class VehicleReport {
     required this.safetyCriticalCount,
     required this.totalVerifications,
     required this.dataConfidence,
+    this.inspectionStats = const [],
+    this.inspectionSources = const [],
+    this.inspectionUncovered = const [],
   });
 
   factory VehicleReport.fromJson(Map<String, dynamic> json) {
@@ -90,6 +109,11 @@ class VehicleReport {
       safetyCriticalCount: (json['safety_critical_count'] as int?) ?? 0,
       totalVerifications: (json['total_verifications'] as int?) ?? 0,
       dataConfidence: (json['data_confidence'] as String?) ?? 'low',
+      inspectionStats: ((json['inspection_stats'] as List?) ?? const [])
+          .map((s) => InspectionStat.fromJson(s as Map<String, dynamic>))
+          .toList(),
+      inspectionSources: strings('inspection_sources'),
+      inspectionUncovered: strings('inspection_uncovered'),
     );
   }
 }
@@ -122,6 +146,66 @@ class CategorySummary {
       label: json['label'] as String,
       issueCount: json['issue_count'] as int,
       safetyCritical: (json['safety_critical'] as bool?) ?? false,
+    );
+  }
+}
+
+/// Zorunlu muayeneden gelen ARIZA ORANI.
+///
+/// Kronik ariza kaydindan farkli bir sey soyler:
+///   Kronik ariza kaydi  -> "Zincir gerdirici baski yapmiyor, sebebi su."
+///                          NEDEN'i anlatir, ne yapacagini soyler.
+///   Muayene istatistigi -> "Fren kaynakli kalma orani ortalamanin 1,8 kati."
+///                          NEDEN'i soylemez, ama devlet kaydina dayanir.
+///
+/// [failureRate] TEK BASINA gosterilmez; arayuz [relativeRisk] gosterir.
+/// "%18 fren arizasi" anlamsizdir -- ortalama %12 ise kotu, %25 ise iyidir.
+class InspectionStat {
+  final String category;
+
+  /// "Fren diski" gibi somut bilesen adi -- kategoriden daha kullanisli,
+  /// dogrudan bir kontrol maddesine donusur.
+  final String componentLabel;
+
+  /// Ortalamaya gore konum. 1.0 = ortalama, 1.8 = 1,8 kat sik.
+  final double relativeRisk;
+  final double failureRate;
+  final double baselineRate;
+
+  /// Kac test uzerinden: guven seviyesinin kendisi. 40 test uzerinden %25
+  /// ile 40.000 test uzerinden %25 ayni sey degil.
+  final int testCount;
+  final int vehicleAgeYears;
+  final int dataYear;
+
+  const InspectionStat({
+    required this.category,
+    required this.componentLabel,
+    required this.relativeRisk,
+    required this.failureRate,
+    required this.baselineRate,
+    required this.testCount,
+    required this.vehicleAgeYears,
+    required this.dataYear,
+  });
+
+  factory InspectionStat.fromJson(Map<String, dynamic> json) {
+    // Backend Numeric(6,4) donduruyor; JSON'da string de gelebilir.
+    double asDouble(String key) {
+      final value = json[key];
+      if (value is num) return value.toDouble();
+      return double.tryParse(value?.toString() ?? '') ?? 0;
+    }
+
+    return InspectionStat(
+      category: json['category'] as String,
+      componentLabel: (json['component_label'] as String?) ?? '',
+      relativeRisk: asDouble('relative_risk'),
+      failureRate: asDouble('failure_rate'),
+      baselineRate: asDouble('baseline_rate'),
+      testCount: (json['test_count'] as int?) ?? 0,
+      vehicleAgeYears: (json['vehicle_age_years'] as int?) ?? 0,
+      dataYear: (json['data_year'] as int?) ?? 0,
     );
   }
 }

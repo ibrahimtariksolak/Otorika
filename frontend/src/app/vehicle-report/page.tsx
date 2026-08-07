@@ -9,6 +9,7 @@ import {
   HelpCircle,
   Info,
   ShieldCheck,
+  Stamp,
   Trash2,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
@@ -256,6 +257,8 @@ export default function VehicleReportPage() {
                 </SectionCard>
               )}
 
+              <InspectionStatsSection report={report} />
+
               <DataSourceNote report={report} />
             </div>
           )}
@@ -451,6 +454,89 @@ function BulletList({
  * diyor" demek arasında güven farkı var. Az veriyle üretilmiş bir raporu
  * kesin gibi sunmuyoruz.
  */
+/**
+ * Zorunlu muayene istatistikleri (UK MOT).
+ *
+ * Kronik arıza kayıtlarından AYRI bir bölüm olması bilinçli. İkisi farklı
+ * şeyler söylüyor:
+ *
+ *   Kronik arıza kaydı  -> "Zincir gerdirici baskı yapmıyor, sebebi şu."
+ *                          NEDEN'i anlatır, ne yapacağını söyler.
+ *   Muayene istatistiği -> "Fren kaynaklı kalma oranı ortalamanın 1,8 katı."
+ *                          NEDEN'i söylemez, ama devlet kaydına dayanır.
+ *
+ * Aynı listeye konsalardı kullanıcı "bu bilgi ne kadar sağlam" sorusunu
+ * cevaplayamazdı.
+ *
+ * Gösterilen sayı MUTLAK ORAN DEĞİL, ortalamaya göre konum. "%18 fren
+ * arızası" tek başına anlamsızdır -- ortalama %12 ise kötü, %25 ise iyidir.
+ */
+function InspectionStatsSection({ report }: { report: VehicleReport }) {
+  if (report.inspection_stats.length === 0) return null;
+
+  return (
+    <SectionCard
+      icon={Stamp}
+      title="Zorunlu muayene istatistikleri"
+      subtitle="Ortalamanın üzerinde arıza görülen sistemler"
+    >
+      <ul className="flex flex-col gap-3">
+        {report.inspection_stats.map((stat) => (
+          <li
+            key={`${stat.category}-${stat.vehicle_age_years}`}
+            className="flex items-baseline justify-between gap-4 border-b border-border pb-3 last:border-0 last:pb-0"
+          >
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{stat.component_label}</p>
+              <p className="mt-0.5 text-xs text-foreground-muted">
+                {stat.vehicle_age_years} yaşındaki araçlar ·{" "}
+                {stat.test_count.toLocaleString("tr-TR")} muayene ·{" "}
+                {stat.data_year}
+              </p>
+            </div>
+            <div className="shrink-0 text-right">
+              <p className="text-sm font-semibold text-danger">
+                {stat.relative_risk.toLocaleString("tr-TR", {
+                  maximumFractionDigits: 1,
+                })}
+                × ortalama
+              </p>
+              <p className="mt-0.5 text-xs text-foreground-muted">
+                %{(stat.failure_rate * 100).toFixed(1)} — ortalama %
+                {(stat.baseline_rate * 100).toFixed(1)}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      {/*
+        Kapsam uyarısı. Bu olmadan kullanıcı, listede motor satırı
+        görmeyince "motorda sorun yok" sanar -- oysa muayene motorun
+        içine hiç bakmaz. Ölçülmemiş bir şeyi ölçülmüş gibi göstermek,
+        bu projede tekrar tekrar düzelttiğimiz hata.
+      */}
+      {report.inspection_uncovered.length > 0 && (
+        <p className="mt-4 rounded-lg bg-surface-muted p-3 text-xs leading-relaxed text-foreground-muted">
+          Bu veri yol güvenliği muayenesinden gelir ve{" "}
+          <span className="font-medium text-foreground">
+            {report.inspection_uncovered.join(" ile ")}
+          </span>{" "}
+          hakkında hiçbir şey söylemez. Bu sistemlerde sorun olmadığı anlamına
+          gelmez — ölçülmemiştir.
+        </p>
+      )}
+
+      {/* OGL v3.0 atfı zorunlu. */}
+      {report.inspection_sources.map((source) => (
+        <p key={source} className="mt-2 text-[11px] leading-relaxed text-foreground-dim">
+          {source}
+        </p>
+      ))}
+    </SectionCard>
+  );
+}
+
 function DataSourceNote({ report }: { report: VehicleReport }) {
   return (
     <div className="rounded-xl bg-surface-muted p-4">
