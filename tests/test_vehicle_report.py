@@ -377,3 +377,112 @@ def test_search_without_engine_returns_superset(db_session):
     assert len(with_engine) == 1
     assert len(without) == 2
     assert {i.id for i in with_engine} <= {i.id for i in without}
+
+
+# --------------------------------------------------------------------------
+# Motor filtresi kayıt GİZLEMEMELİ
+# --------------------------------------------------------------------------
+#
+# Gerçekte olan: kullanıcı ağaçtan "1.5 TDCi" seçince Ford Focus'un 75
+# kaydından 1'ini görüyordu. Ölçüm, ağaçtaki tüm araçlar için 2.569 kaydın
+# yalnızca 156'sının (%6) ulaşılabilir olduğunu gösterdi.
+#
+# İki sebep birleşince oluyordu:
+#   1. Kayıtların motor kodu boş olabilir -- ya arıza modelin tamamını
+#      ilgilendirir, ya da kaynak motor bilgisi vermez (NHTSA'nın %78'i).
+#   2. Araç ağacındaki motor adları Türkiye pazarına göre (1.5 TDCi),
+#      NHTSA kayıtlarındaki ise ABD donanım adı (SD, SPORT) -- eşleşmiyor.
+#
+# Katı `ilike` ikisini birden eliyordu. Rapor akışı ise VEYA mantığını zaten
+# kullanıyordu; aynı soruya iki ekran farklı cevap veriyordu.
+
+
+def test_engine_filter_keeps_model_wide_records(db_session):
+    """
+    Motor kodu OLMAYAN kayıt, motor seçilse bile dönmeli.
+
+    Gövde korozyonu ya da direksiyon kutusu arızası motora bağlı değildir;
+    "1.5 TDCi seçtim" demek "modelin tamamını ilgilendiren arızaları bana
+    gösterme" demek değildir.
+    """
+    from app.services.chronic_issue_service import search_by_vehicle
+
+    brand = f"Marka{uuid.uuid4().hex[:6]}"
+    _add_issue(db_session, brand=brand, engine_code="1.0 TSI", title="TSI zincir arızası")
+    _add_issue(db_session, brand=brand, engine_code=None, title="Gövde korozyonu")
+
+    results = search_by_vehicle(
+        db_session, brand=brand, model="308", engine_code="1.0 TSI"
+    )
+    titles = {issue.title for issue in results}
+    assert titles == {"TSI zincir arızası", "Gövde korozyonu"}, (
+        f"motor kodu olmayan kayıt elendi: {titles}"
+    )
+
+
+def test_engine_specific_records_rank_above_model_wide(db_session):
+    """
+    Kullanıcı motorunu bilerek seçti; ona ÖZEL kayıt üstte olmalı.
+
+    Modelin tamamına ait kayıtlar elenmez, sadece sonra gelir.
+    """
+    from app.services.chronic_issue_service import search_by_vehicle
+
+    brand = f"Marka{uuid.uuid4().hex[:6]}"
+    # Model geneli kaydı KASITLI olarak daha çok doğrulanmış: sıralamayı
+    # belirleyen şey motor eşleşmesi olmalı, doğrulama sayısı değil.
+    _add_issue(db_session, brand=brand, engine_code=None,
+               title="Model geneli", verification_count=99)
+    _add_issue(db_session, brand=brand, engine_code="1.0 TSI",
+               title="Motora özel", verification_count=1)
+
+    results = search_by_vehicle(
+        db_session, brand=brand, model="308", engine_code="1.0 TSI"
+    )
+    assert [i.title for i in results] == ["Motora özel", "Model geneli"]
+
+
+def test_engine_filter_still_excludes_other_engines(db_session):
+    """
+    Düzeltme filtreyi ANLAMSIZ hâle getirmemeli.
+
+    Başka bir motorun kaydı hâlâ elenmeli -- aksi hâlde "motor seç" adımı
+    hiçbir işe yaramazdı ve kullanıcıya ilgisiz arıza gösterirdik.
+    """
+    from app.services.chronic_issue_service import search_by_vehicle
+
+    brand = f"Marka{uuid.uuid4().hex[:6]}"
+    _add_issue(db_session, brand=brand, engine_code="1.0 TSI", title="TSI arızası")
+    _add_issue(db_session, brand=brand, engine_code="1.6 TDI", title="TDI arızası")
+    _add_issue(db_session, brand=brand, engine_code=None, title="Model geneli")
+
+    results = search_by_vehicle(
+        db_session, brand=brand, model="308", engine_code="1.0 TSI"
+    )
+    titles = {issue.title for issue in results}
+    assert "TDI arızası" not in titles, "başka motorun kaydı sızdı"
+    assert titles == {"TSI arızası", "Model geneli"}
+
+
+def test_search_matches_report_flow_on_engine(db_session):
+    """
+    Arama ekranı ile rapor akışı AYNI kayıt kümesini görmeli.
+
+    İkisi aynı soruyu soruyor ("bu araçta ne var?"); farklı cevap vermeleri
+    kullanıcı için açıklanamaz. Bu test iki kod yolunun ayrışmasını yakalar.
+    """
+    from app.services.chronic_issue_service import search_by_vehicle
+    from app.services.vehicle_report_service import build_report
+
+    brand = f"Marka{uuid.uuid4().hex[:6]}"
+    _add_issue(db_session, brand=brand, engine_code="1.0 TSI", title="TSI arızası")
+    _add_issue(db_session, brand=brand, engine_code=None, title="Model geneli")
+    _add_issue(db_session, brand=brand, engine_code="1.6 TDI", title="TDI arızası")
+
+    found = len(
+        search_by_vehicle(db_session, brand=brand, model="308", engine_code="1.0 TSI")
+    )
+    report = build_report(db_session, brand=brand, model="308", engine_code="1.0 TSI")
+    assert found == report.issue_count, (
+        f"arama {found} kayıt gösteriyor, rapor {report.issue_count} diyor"
+    )

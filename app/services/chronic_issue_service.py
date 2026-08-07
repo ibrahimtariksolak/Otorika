@@ -213,11 +213,36 @@ def search_by_vehicle(
     )
     engine = _meaningful(engine_code)
     if engine:
-        stmt = stmt.where(ChronicIssue.engine_code.ilike(f"%{engine}%"))
+        # MOTOR KODU OLMAYAN KAYIT ELENMEZ -- ve bu, sessizce veri gizleyen
+        # bir hatanın düzeltmesi.
+        #
+        # Kayıtların motor kodu iki sebeple boş olabilir:
+        #   1. Arıza modelin TAMAMINI ilgilendirir (gövde korozyonu, elektrik
+        #      tesisatı, direksiyon kutusu) -- motora bağlı değildir.
+        #   2. Kaynak motor bilgisi vermez. NHTSA şikayetlerinin %78'i böyle.
+        #
+        # Katı `ilike` bunların hepsini siliyordu. Sonuç: kullanıcı ağaçtan
+        # "1.5 TDCi" seçince Ford Focus'un 75 kaydından 1'ini görüyordu.
+        # Ağaçtaki motor adları Türkiye pazarına göre (1.5 TDCi, 2.0 TDI),
+        # veritabanındaki NHTSA kayıtlarında ise ABD donanım adları var
+        # (SD, SPORT, HYBRID) -- ikisi asla eşleşmiyor.
+        #
+        # Rapor akışı (vehicle_report_service) bu VEYA mantığını zaten
+        # kullanıyordu; iki ekran aynı soruya farklı cevap veriyordu.
+        stmt = stmt.where(
+            ChronicIssue.engine_code.ilike(f"%{engine}%")
+            | ChronicIssue.engine_code.is_(None)
+        )
     # Sıralama olmadan sonuç kümesi rastgeleydi: 170 kayıttan hangi 50'sinin
     # döneceği veritabanının insafına kalıyordu. En çok doğrulanmış kayıt en
     # üstte olmalı -- kullanıcı için en bilgilendirici olan o.
-    stmt = stmt.order_by(
-        ChronicIssue.verification_count.desc(), ChronicIssue.title
-    ).limit(max(1, min(limit, MAX_SEARCH_LIMIT)))
+    #
+    # Motor seçilmişse o motora ÖZEL kayıtlar önce gelir: kullanıcı motorunu
+    # bilerek seçti, ona en yakın bilgi üstte olmalı. Modelin tamamına ait
+    # kayıtlar hemen ardından gelir -- elenmezler, sadece sonra gelirler.
+    order = []
+    if engine:
+        order.append(ChronicIssue.engine_code.is_(None))  # False (0) önce gelir
+    order += [ChronicIssue.verification_count.desc(), ChronicIssue.title]
+    stmt = stmt.order_by(*order).limit(max(1, min(limit, MAX_SEARCH_LIMIT)))
     return list(db.execute(stmt).scalars().all())

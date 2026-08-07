@@ -260,6 +260,20 @@ class _IssueCard extends StatelessWidget {
                 ].join(' · '),
                 style: TextStyle(fontSize: 11.5, color: colors.foregroundDim),
               ),
+              // Motor kodu olmayan kayit, modelin TAMAMI icin gecerlidir --
+              // govde korozyonu, elektrik tesisati gibi motora bagli olmayan
+              // arizalar, ya da kaynagin motor bilgisi vermedigi kayitlar.
+              //
+              // Bunu soylemek sart: kullanici motorunu sectigi hâlde farkli
+              // motora ait bir kayit gordugunu sanip filtrenin bozuk oldugunu
+              // dusunurdu.
+              if (issue.engineCode == null) ...[
+                const SizedBox(height: 6),
+                AppBadge(
+                  label: 'Bu modelin tamamı için',
+                  color: colors.foregroundMuted,
+                ),
+              ],
               const SizedBox(height: 10),
               RichText(
                 text: TextSpan(

@@ -41,6 +41,20 @@ function IssueCard({ issue, similarity }: { issue: ChronicIssue; similarity?: nu
             {issue.year_from ? ` · ${issue.year_from}-${issue.year_to ?? "günümüz"}` : ""}
           </p>
           <h3 className="mt-1 font-medium">{issue.title}</h3>
+          {/*
+            Motor kodu olmayan kayıt, modelin TAMAMI için geçerlidir --
+            gövde korozyonu, elektrik tesisatı gibi motora bağlı olmayan
+            arızalar, ya da kaynağın motor bilgisi vermediği kayıtlar.
+
+            Bunu söylemek şart: kullanıcı motorunu seçtiği hâlde farklı
+            motora ait bir kayıt gördüğünü sanıp filtrenin bozuk olduğunu
+            düşünürdü.
+          */}
+          {!issue.engine_code && (
+            <span className="mt-1.5 inline-block rounded-full bg-surface-muted px-2 py-0.5 text-xs text-foreground-muted">
+              Bu modelin tamamı için
+            </span>
+          )}
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0">
           {typeof similarity === "number" && (
