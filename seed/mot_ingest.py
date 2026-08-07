@@ -227,10 +227,33 @@ def _require(reader: csv.DictReader, columns: set[str], path: Path) -> None:
 
 
 def _int(value: str | None) -> int | None:
+    """
+    Tam sayiya cevirir -- float uzerinden GECMEDEN.
+
+    Eskiden `int(float(value))` yaziyordu ve bu SESSIZ VERI KAYBI uretiyordu:
+    float64 yalnizca 2^53'e (~9.0e15) kadar tam sayilari birebir tutar.
+    DVSA test_id degerleri bu esigi asabiliyor ve ustundeki her sayi 2'nin
+    kuvvetlerinin katlarina yuvarlaniyor. Sonuc:
+
+      * Farkli test_id'ler AYNI sayiya duşup `INSERT OR IGNORE` ile
+        elenirdi -- payda kucuulur, ariza orani oldugundan YUKSEK cikardi.
+      * Yuvarlanmis degerler test_id'nin son basamaklarini yok ettigi icin
+        test_id tabanli her hesap (ornekleme dahil) bozulurdu.
+
+    Once dogrudan int() deniyoruz; yalnizca ondalikli bir metin gelirse
+    float'a dusuyoruz (ör. "12.0").
+    """
     if not value:
         return None
+    text = value.strip()
+    if not text:
+        return None
     try:
-        return int(float(value.strip()))
+        return int(text)
+    except ValueError:
+        pass
+    try:
+        return int(float(text))
     except ValueError:
         return None
 
@@ -342,19 +365,25 @@ def _scratch_db(path: Path | None) -> sqlite3.Connection:
     return conn
 
 
-def _in_sample(test_id: int, sample: int) -> bool:
-    """
-    Sistematik ornekleme: her `sample` testten biri.
-
-    test_id uzerinden karar veriliyor cunku IKI GECIS de (testler ve red
-    kalemleri) ayni kumeyi secmek zorunda. Bir arama tablosu tutmadan
-    ikisini hizali tutmanin en ucuz yolu bu.
-
-    "Ilk N satiri al" YAPILMIYOR: dosya tarihe ya da bolgeye gore sirali
-    olabilir ve bas taraf filoyu temsil etmeyebilir. test_id'ye gore
-    bolmek, siralamadan bagimsiz bir kesit verir.
-    """
-    return sample <= 1 or test_id % sample == 0
+#: Ornekleme NOTU
+#
+# Ilk surumde ornekleme `test_id % N == 0` ile yapiliyordu. Gercek veride
+# SIFIR test secti: DVSA'nin test_id degerleri bu varsayimi tasimiyor
+# (ustelik eski `int(float(...))` cevrimi buyuk id'lerin son basamaklarini
+# zaten bozuyordu -- bkz. _int).
+#
+# Artik NITELIKLI SATIR SAYACI kullaniliyor: tum filtrelerden gecen her
+# N kayittan biri aliniyor. Bu, verinin id dagilimindan bagimsiz olarak
+# her zaman ~1/N kayit verir.
+#
+# "Ilk N satiri al" YAPILMIYOR: dosya tarihe ya da bolgeye gore sirali
+# olabilir ve bas taraf filoyu temsil etmeyebilir. Sayac her N'de bir
+# aldigi icin kesit dosyanin tamamina yayilir.
+#
+# Red kalemleri tarafinda ornekleme YOK: build_stats `fails` tablosunu
+# `tests` ile INNER JOIN yapiyor, dolayisiyla orneklenmemis testlerin
+# kalemleri zaten sayilmiyor. Orada da filtrelemek, iki gecisi hizali
+# tutma zorunlulugu getirir ve hataya acik olurdu.
 
 
 def load_tests(
@@ -367,12 +396,14 @@ def load_tests(
     (retest) haric tutulur -- ayni arac ayni yil iki kez sayilirsa ariza
     orani yapay olarak sisirilir.
 
-    [sample] > 1 ise her `sample` testten yalnizca biri alinir (bkz.
-    _in_sample). Oranlar dogru kalir -- pay ve payda birlikte kuculur --
-    ama az sayida ornegi olan model/yas gruplari MIN_TESTS_PER_GROUP
-    esigini gecemeyip elenir. Yani kapsam daralir, dogruluk daralmaz.
+    [sample] > 1 ise TUM FILTRELERDEN GECEN her `sample` kayittan biri
+    alinir (bkz. yukaridaki ornekleme notu). Oranlar dogru kalir -- pay ve
+    payda birlikte kuculur -- ama az sayida ornegi olan model/yas gruplari
+    MIN_TESTS_PER_GROUP esigini gecemeyip elenir. Yani kapsam daralir,
+    dogruluk daralmaz.
     """
     inserted = 0
+    qualified = 0  # tum filtrelerden gecen kayit sayaci -- ornekleme buna bakar
     batch: list[tuple[int, str, str, int]] = []
 
     with open_table(path) as reader:
@@ -395,13 +426,18 @@ def load_tests(
             test_id = _int(row.get("test_id"))
             if first_use is None or test_id is None:
                 continue
-            if not _in_sample(test_id, sample):
-                continue
 
             age = data_year - first_use
             # 0 yas anlamsiz (yeni arac muayeneye girmez), 25+ kalan filo
             # temsili degil -- hayatta kalanlar zaten iyi bakilmis araclardir.
             if not (3 <= age <= 20):
+                continue
+
+            # Ornekleme EN SONDA: filtrelerden gecen kayitlar arasindan
+            # her N'de biri. Filtreden once saysaydik, elenen satirlar
+            # sayaci ilerletir ve secim seyrekleşirdi.
+            qualified += 1
+            if sample > 1 and qualified % sample:
                 continue
 
             batch.append((test_id, brand, model, age))
@@ -421,7 +457,6 @@ def load_failures(
     conn: sqlite3.Connection,
     path: Path,
     item_categories: dict[int, tuple[IssueCategory, str]],
-    sample: int = 1,
 ) -> int:
     """
     test_item dosyasindan red sebeplerini yukler.
@@ -452,10 +487,6 @@ def load_failures(
             item_id = _int(row.get("rfr_id"))
             test_id = _int(row.get("test_id"))
             if item_id is None or test_id is None:
-                continue
-            # Testler tarafiyla AYNI kesit -- yoksa orneklenmemis testlerin
-            # red kalemleri bosuna yuklenir ve tablo gereksiz sisar.
-            if not _in_sample(test_id, sample):
                 continue
             mapped = item_categories.get(item_id)
             if mapped is None:
@@ -629,7 +660,7 @@ def main() -> None:
         print(f"  {tests:,} test alındı", file=sys.stderr)
 
         print("Red sebepleri okunuyor...", file=sys.stderr)
-        fails = load_failures(conn, Path(args.items), item_categories, args.sample)
+        fails = load_failures(conn, Path(args.items), item_categories)
         print(f"  {fails:,} red sebebi alındı", file=sys.stderr)
 
         stats = build_stats(conn, args.data_year)

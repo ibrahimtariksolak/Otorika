@@ -521,7 +521,7 @@ def _run_sampled(tmp_path, lookup_file, results, items, sample):
     conn = _scratch_db(None)
     try:
         load_tests(conn, results_path, 2024, sample)
-        load_failures(conn, items_path, mapping, sample)
+        load_failures(conn, items_path, mapping)
         return build_stats(conn, 2024)
     finally:
         conn.close()
@@ -576,3 +576,77 @@ def test_sample_one_is_identical_to_no_sampling(tmp_path, lookup_file):
     a = _run_sampled(tmp_path, lookup_file, results + filler_r, items + filler_i, 1)
     b = _run_sampled(tmp_path, lookup_file, results + filler_r, items + filler_i, 1)
     assert a == b
+
+
+# --------------------------------------------------------------------------
+# Buyuk test_id'ler: float yuvarlamasi SESSIZ VERI KAYBI uretiyordu
+# --------------------------------------------------------------------------
+#
+# `_int` eskiden `int(float(value))` yaziyordu. float64 yalnizca 2^53'e
+# (~9.0e15) kadar tam sayilari birebir tutar; ustundeki her sayi 2'nin
+# kuvvetlerinin katlarina yuvarlanir.
+#
+# Sonuc iki katmanli bir hataydi:
+#   * Farkli test_id'ler ayni sayiya dusup `INSERT OR IGNORE` ile elenirdi.
+#     Payda kucuulur, ariza orani oldugundan YUKSEK cikardi.
+#   * test_id'nin son basamaklari yok oldugu icin test_id tabanli her
+#     hesap bozulurdu -- ilk ornekleme surumu tam da bu yuzden SIFIR kayit
+#     secmisti.
+
+
+def test_large_ids_are_not_rounded():
+    from seed.mot_ingest import _int
+
+    big = 9_007_199_254_740_993  # 2^53 + 1 -- float64'te tam tutulamaz
+    assert _int(str(big)) == big
+    assert float(big) != big, "test varsayimi: bu sayi float'ta bozulur"
+
+
+def test_adjacent_large_ids_stay_distinct():
+    """
+    Komsu iki büyük id AYNI sayıya düşmemeli.
+
+    Düşseydi `INSERT OR IGNORE` ikincisini sessizce atardı ve payda
+    küçülürdü -- arıza oranı olduğundan yüksek görünürdü.
+    """
+    from seed.mot_ingest import _int
+
+    a, b = 9_007_199_254_740_993, 9_007_199_254_740_995
+    assert _int(str(a)) != _int(str(b))
+
+
+def test_decimal_text_still_parses():
+    """Ondalıklı metin gelirse yine de sayıya çevrilmeli (ör. '12.0')."""
+    from seed.mot_ingest import _int
+
+    assert _int("12.0") == 12
+    assert _int("  7  ") == 7
+    assert _int("abc") is None
+    assert _int("") is None
+
+
+def test_sampling_is_independent_of_id_distribution(tmp_path, lookup_file):
+    """
+    Örnekleme test_id DEĞERİNE bağlı olmamalı.
+
+    İlk sürüm `test_id % N == 0` kullanıyordu ve gerçek veride SIFIR test
+    seçti. Buradaki id'ler kasıtlı olarak 10'a hiç bölünmüyor.
+    """
+    results = [
+        {"test_id": 1_000_000_000_000_001 + i * 7, "make": "PEUGEOT",
+         "model": "308 HDI", "first_use_date": "2016-06-01",
+         "test_result": "P", "test_type": "NT"}
+        for i in range(1000)
+    ]
+    path = tmp_path / "r.csv"
+    _write_results(path, results)
+
+    conn = _scratch_db(None)
+    try:
+        taken = load_tests(conn, path, 2024, 10)
+        stored = conn.execute("SELECT COUNT(*) FROM tests").fetchone()[0]
+    finally:
+        conn.close()
+
+    assert taken == 100, f"1000 kayıttan ~100 beklenir, {taken} alındı"
+    assert stored == taken, "kaydedilen sayı alınan sayıyla aynı olmalı"
