@@ -304,12 +304,40 @@ def load_item_categories(path: Path) -> dict[int, tuple[IssueCategory, str]]:
 
 
 def _scratch_db(path: Path | None) -> sqlite3.Connection:
+    """
+    Bu calistirmaya ait BOS bir calisma alani acar.
+
+    Onceki calistirmadan kalan tablolar DUSURULUR. Iki sebep var:
+
+      1. Hat saatler suruyor ve arada bir sey patlarsa (indirme, sikistirma,
+         disk) dosya yarim kaliyor. Ikinci denemede "table tests already
+         exists" ile durmak, kullaniciyi dosyayi elle silmeye zorluyordu.
+      2. Daha onemlisi: tablolari birakip uzerine yazsaydik yarim kalmis
+         onceki verinin uzerine yenisi eklenirdi ve ariza oranlari SESSIZCE
+         yanlis cikardi. Payda sisip oran duserdi. Veri gorunumlu bir
+         uydurma uretmektense bastan baslamak dogru.
+    """
     conn = sqlite3.connect(str(path) if path else ":memory:")
     # Gecici calisma alani -- dayaniklilik gerekmiyor, hiz gerekiyor.
     conn.execute("PRAGMA journal_mode = OFF")
     conn.execute("PRAGMA synchronous = OFF")
     conn.execute("PRAGMA temp_store = MEMORY")
-    conn.execute("CREATE TABLE tests (test_id INTEGER PRIMARY KEY, brand TEXT, model TEXT, age INTEGER)")
+
+    stale = [
+        row[0]
+        for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' "
+            "AND name IN ('tests','fails')"
+        )
+    ]
+    if stale:
+        print(f"  önceki çalıştırmadan kalan geçici tablolar silindi: {', '.join(stale)}")
+        for table in stale:
+            conn.execute(f"DROP TABLE {table}")
+
+    conn.execute(
+        "CREATE TABLE tests (test_id INTEGER PRIMARY KEY, brand TEXT, model TEXT, age INTEGER)"
+    )
     conn.execute("CREATE TABLE fails (test_id INTEGER, category TEXT, component TEXT)")
     return conn
 

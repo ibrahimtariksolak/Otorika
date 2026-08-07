@@ -438,3 +438,47 @@ def test_unsupported_compression_skips_pip_hint_when_already_installed(
     message = str(mot_ingest._unsupported_compression_error(Path("x.zip"), 9))
     assert "pip install" not in message
     assert "7-Zip" in message
+
+
+# --------------------------------------------------------------------------
+# Yarim kalmis gecici veritabani
+# --------------------------------------------------------------------------
+#
+# Hat saatler suruyor. Gercek calistirmada ikinci deneme soyle patladi:
+#
+#   sqlite3.OperationalError: table tests already exists
+#
+# Kullaniciyi dosyayi elle silmeye zorlamak kotu; ama tablolari birakip
+# uzerine yazmak DAHA KOTU olurdu: yarim kalmis onceki verinin uzerine
+# yenisi eklenir, payda siser ve ariza oranlari SESSIZCE yanlis cikardi.
+
+
+def test_scratch_db_can_reopen_existing_file(tmp_path):
+    """İkinci çalıştırma hata vermeden başlamalı."""
+    path = tmp_path / "mot.sqlite"
+    conn = _scratch_db(path)
+    conn.close()
+    conn = _scratch_db(path)  # patlamamalı
+    conn.close()
+
+
+def test_scratch_db_discards_stale_rows(tmp_path):
+    """
+    Kalan satırlar TAŞINMAMALI.
+
+    Taşısaydı yarım kalmış bir çalıştırmanın testleri yenisine eklenir,
+    payda şişer ve arıza oranı olduğundan düşük görünürdü.
+    """
+    path = tmp_path / "mot.sqlite"
+    conn = _scratch_db(path)
+    conn.execute("INSERT INTO tests VALUES (1, 'Peugeot', '308', 8)")
+    conn.execute("INSERT INTO fails VALUES (1, 'brakes', 'Brake discs')")
+    conn.commit()
+    conn.close()
+
+    conn = _scratch_db(path)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM tests").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM fails").fetchone()[0] == 0
+    finally:
+        conn.close()
