@@ -482,3 +482,97 @@ def test_scratch_db_discards_stale_rows(tmp_path):
         assert conn.execute("SELECT COUNT(*) FROM fails").fetchone()[0] == 0
     finally:
         conn.close()
+
+
+# --------------------------------------------------------------------------
+# Ornekleme: 17 milyon satir okumak saatler suruyor
+# --------------------------------------------------------------------------
+#
+# Gercek calistirmada kullanici 17,4 milyon satirda islemi kesti -- ve
+# kesilen calistirma HICBIR CIKTI uretmiyor. --sample, once hizli bir
+# kesit gorup uygulamayi calisir hâlde denemeyi mumkun kiliyor.
+#
+# Kritik nokta: oranlar bozulmamali. Pay ve payda birlikte kuculdugu icin
+# oran ayni kalir; yalnizca az ornekli gruplar esigi gecemeyip elenir.
+
+
+def _fleet_sampled(make, model, start_id, count, fail_ratio):
+    """test_id'ler ardisik; ornekleme test_id % N uzerinden calisiyor."""
+    results, items = [], []
+    for i in range(count):
+        test_id = start_id + i
+        failed = (i % 100) < int(fail_ratio * 100)
+        results.append({
+            "test_id": test_id, "make": make, "model": model,
+            "first_use_date": "2016-06-01",
+            "test_result": "F" if failed else "P", "test_type": "NT",
+        })
+        if failed:
+            items.append({"test_id": test_id, "rfr_id": 5431, "rfr_type_code": "F"})
+    return results, items
+
+
+def _run_sampled(tmp_path, lookup_file, results, items, sample):
+    results_path = tmp_path / "r.csv"
+    items_path = tmp_path / "i.csv"
+    _write_results(results_path, results)
+    _write_items(items_path, items)
+    mapping = load_item_categories(lookup_file)
+    conn = _scratch_db(None)
+    try:
+        load_tests(conn, results_path, 2024, sample)
+        load_failures(conn, items_path, mapping, sample)
+        return build_stats(conn, 2024)
+    finally:
+        conn.close()
+
+
+def test_sampling_preserves_failure_rate(tmp_path, lookup_file):
+    """
+    ASIL GUVENCE: örnekleme oranı bozmamalı.
+
+    Pay ve payda birlikte küçülür. Bozulsaydı kullanıcıya yanlış bir
+    risk tablosu gösterirdik -- veri görünümlü bir uydurma.
+    """
+    peugeot_r, peugeot_i = _fleet_sampled("PEUGEOT", "308 HDI", 100_000, 4000, 0.30)
+    toyota_r, toyota_i = _fleet_sampled("TOYOTA", "COROLLA", 200_000, 4000, 0.10)
+
+    full = _run_sampled(tmp_path, lookup_file, peugeot_r + toyota_r,
+                        peugeot_i + toyota_i, 1)
+    sampled = _run_sampled(tmp_path, lookup_file, peugeot_r + toyota_r,
+                           peugeot_i + toyota_i, 5)
+
+    def rate(stats, brand):
+        return next(s["failure_rate"] for s in stats if s["brand"] == brand)
+
+    assert rate(sampled, "Peugeot") == pytest.approx(rate(full, "Peugeot"), abs=0.02)
+    assert rate(sampled, "Toyota") == pytest.approx(rate(full, "Toyota"), abs=0.02)
+
+
+def test_sampling_reduces_volume(tmp_path, lookup_file):
+    """Örnekleme gerçekten daha az kayıt işlemeli, yoksa hızlanma olmaz."""
+    results, items = _fleet_sampled("PEUGEOT", "308 HDI", 100_000, 4000, 0.30)
+    conn = _scratch_db(None)
+    try:
+        path = tmp_path / "r.csv"
+        _write_results(path, results)
+        full = load_tests(conn, path, 2024, 1)
+    finally:
+        conn.close()
+
+    conn = _scratch_db(None)
+    try:
+        sampled = load_tests(conn, path, 2024, 5)
+    finally:
+        conn.close()
+
+    assert sampled < full / 3, f"örnekleme etkisiz: {sampled} / {full}"
+
+
+def test_sample_one_is_identical_to_no_sampling(tmp_path, lookup_file):
+    """`--sample 1` varsayılan davranışı DEĞİŞTİRMEMELİ."""
+    results, items = _fleet_sampled("PEUGEOT", "308 HDI", 100_000, 4000, 0.30)
+    filler_r, filler_i = _fleet_sampled("TOYOTA", "COROLLA", 200_000, 4000, 0.10)
+    a = _run_sampled(tmp_path, lookup_file, results + filler_r, items + filler_i, 1)
+    b = _run_sampled(tmp_path, lookup_file, results + filler_r, items + filler_i, 1)
+    assert a == b

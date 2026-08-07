@@ -529,6 +529,23 @@ başka bir değişiklik gerektirmiyor. Zorunlu bağımlılık değil, yalnızca 
 veri hattını çalıştıranlar için. Alternatif: arşivi 7-Zip ile açıp içindeki
 `.csv` dosyasını doğrudan verin — hat düz CSV'yi de okur.
 
+**Süre ve `--sample`.** Sonuç dosyası 40 milyona yakın satır içerir; tam
+tarama sıradan bir dizüstünde **saatler** sürer ve yarıda kesilen çalıştırma
+hiçbir çıktı üretmez. Önce hızlı bir kesit almak için:
+
+```bash
+python -m seed.mot_ingest ... --sample 10   # her 10 testten biri
+```
+
+Oranlar geçerli kalır — pay ve payda birlikte küçülür — ama az örnekli
+model/yaş grupları `MIN_TESTS_PER_GROUP` eşiğini geçemeyip elenir. Yani
+**kapsam daralır, doğruluk daralmaz**. Uygulamayı çalışır hâlde görmek için
+`--sample 10` ile başlayıp tam taramayı bilgisayar boşken çalıştırmak
+pratik bir yol.
+
+Örnekleme `test_id % N` üzerinden yapılır, "ilk N satır" değil: dosya tarihe
+ya da bölgeye göre sıralı olabilir ve baş taraf filoyu temsil etmeyebilir.
+
 **Bu hat neden kritik.** Kronik arıza kayıtlarının ~%97'si NHTSA'dan, yani
 ABD pazarından geliyor. Renault, Peugeot, Citroën, Dacia, Škoda, Seat, Opel,
 Cupra, DS, MG, BYD ABD'de satılmıyor — bu 15 marka için NHTSA'da **hiç kayıt

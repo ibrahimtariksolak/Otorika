@@ -342,13 +342,35 @@ def _scratch_db(path: Path | None) -> sqlite3.Connection:
     return conn
 
 
-def load_tests(conn: sqlite3.Connection, path: Path, data_year: int) -> int:
+def _in_sample(test_id: int, sample: int) -> bool:
+    """
+    Sistematik ornekleme: her `sample` testten biri.
+
+    test_id uzerinden karar veriliyor cunku IKI GECIS de (testler ve red
+    kalemleri) ayni kumeyi secmek zorunda. Bir arama tablosu tutmadan
+    ikisini hizali tutmanin en ucuz yolu bu.
+
+    "Ilk N satiri al" YAPILMIYOR: dosya tarihe ya da bolgeye gore sirali
+    olabilir ve bas taraf filoyu temsil etmeyebilir. test_id'ye gore
+    bolmek, siralamadan bagimsiz bir kesit verir.
+    """
+    return sample <= 1 or test_id % sample == 0
+
+
+def load_tests(
+    conn: sqlite3.Connection, path: Path, data_year: int, sample: int = 1
+) -> int:
     """
     test_result dosyasindan hedef markalarin muayenelerini yukler.
 
     Yalnizca BASARISIZ ve BASARILI normal testler sayilir; tekrar testleri
     (retest) haric tutulur -- ayni arac ayni yil iki kez sayilirsa ariza
     orani yapay olarak sisirilir.
+
+    [sample] > 1 ise her `sample` testten yalnizca biri alinir (bkz.
+    _in_sample). Oranlar dogru kalir -- pay ve payda birlikte kuculur --
+    ama az sayida ornegi olan model/yas gruplari MIN_TESTS_PER_GROUP
+    esigini gecemeyip elenir. Yani kapsam daralir, dogruluk daralmaz.
     """
     inserted = 0
     batch: list[tuple[int, str, str, int]] = []
@@ -373,6 +395,8 @@ def load_tests(conn: sqlite3.Connection, path: Path, data_year: int) -> int:
             test_id = _int(row.get("test_id"))
             if first_use is None or test_id is None:
                 continue
+            if not _in_sample(test_id, sample):
+                continue
 
             age = data_year - first_use
             # 0 yas anlamsiz (yeni arac muayeneye girmez), 25+ kalan filo
@@ -394,7 +418,10 @@ def load_tests(conn: sqlite3.Connection, path: Path, data_year: int) -> int:
 
 
 def load_failures(
-    conn: sqlite3.Connection, path: Path, item_categories: dict[int, tuple[IssueCategory, str]]
+    conn: sqlite3.Connection,
+    path: Path,
+    item_categories: dict[int, tuple[IssueCategory, str]],
+    sample: int = 1,
 ) -> int:
     """
     test_item dosyasindan red sebeplerini yukler.
@@ -425,6 +452,10 @@ def load_failures(
             item_id = _int(row.get("rfr_id"))
             test_id = _int(row.get("test_id"))
             if item_id is None or test_id is None:
+                continue
+            # Testler tarafiyla AYNI kesit -- yoksa orneklenmemis testlerin
+            # red kalemleri bosuna yuklenir ve tablo gereksiz sisar.
+            if not _in_sample(test_id, sample):
                 continue
             mapped = item_categories.get(item_id)
             if mapped is None:
@@ -561,7 +592,22 @@ def main() -> None:
         help="geçici SQLite dosyası (verilmezse bellekte; büyük veride disk kullanın)",
     )
     parser.add_argument("--out", default=str(OUTPUT_FILE))
+    parser.add_argument(
+        "--sample",
+        type=int,
+        default=1,
+        metavar="N",
+        help=(
+            "her N testten birini al (varsayılan 1 = tümü). --sample 10 "
+            "işlemi ~10 kat hızlandırır; oranlar doğru kalır ama az örnekli "
+            "model/yaş grupları eşiği geçemeyip elenir, yani kapsam daralır. "
+            "Önce hızlı bir kesit görmek için kullanışlı."
+        ),
+    )
     args = parser.parse_args()
+
+    if args.sample < 1:
+        raise SystemExit("HATA: --sample en az 1 olmalı.")
 
     lookup_path = Path(args.lookup)
     print("Bileşen ağacı okunuyor...", file=sys.stderr)
@@ -570,12 +616,20 @@ def main() -> None:
 
     conn = _scratch_db(Path(args.scratch) if args.scratch else None)
     try:
+        if args.sample > 1:
+            # Ornekleme sessiz kalmamali: uretilen dosya tam veri sanilirsa
+            # kapsam eksikligi "bu araca dair kayit yok" diye yorumlanir.
+            print(
+                f"ÖRNEKLEME AÇIK: her {args.sample} testten biri alınıyor. "
+                "Oranlar geçerli, kapsam dar.",
+                file=sys.stderr,
+            )
         print("Muayene kayıtları okunuyor...", file=sys.stderr)
-        tests = load_tests(conn, Path(args.results), args.data_year)
+        tests = load_tests(conn, Path(args.results), args.data_year, args.sample)
         print(f"  {tests:,} test alındı", file=sys.stderr)
 
         print("Red sebepleri okunuyor...", file=sys.stderr)
-        fails = load_failures(conn, Path(args.items), item_categories)
+        fails = load_failures(conn, Path(args.items), item_categories, args.sample)
         print(f"  {fails:,} red sebebi alındı", file=sys.stderr)
 
         stats = build_stats(conn, args.data_year)
