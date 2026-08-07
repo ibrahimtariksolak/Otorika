@@ -479,19 +479,37 @@ NHTSA'nın kapsamadığı Avrupa markalarının cevabı bu. Üstelik **beyan de�
 fiili ölçüm**: DVSA'nın anonim MOT veri seti, 2005'ten beri her muayenenin
 marka/model/kilometre bilgisini ve red sebebini içerir.
 
-Dosyaları [open.data.dvsa.gov.uk/mot-anonymised](https://open.data.dvsa.gov.uk/mot-anonymised/)
-adresinden indirin (`dft_test_result_*`, `dft_test_item_*`, `dft_item_group_extract.csv`):
+**Dosyalar nereden indirilir.** `open.data.dvsa.gov.uk/mot-anonymised/`
+adresi bir S3 kovasıdır ve **listelemeye kapalıdır** — tarayıcıda açarsanız
+`AccessDenied` alırsınız. Doğru yer data.gov.uk üzerindeki veri seti
+sayfasıdır:
+
+<https://www.data.gov.uk/dataset/c63fca52-ae4c-4b75-bab5-8b4735e1a4c9/anonymised-mot-tests-and-results>
+
+Üç dosya gerekiyor (2023 dosya adları daha temiz; 2024'te boşluk ve parantez
+var, komut satırında tırnak içine alın):
+
+| Ne | Bağlantı |
+| --- | --- |
+| Sonuçlar | `dft_test_result_2023.zip` / `MOT+testing+data+results+(2024).zip` |
+| Red kalemleri | `dft_test_item_2023.zip` / `MOT+Testing+data+failure+item+(2024).zip` |
+| Bileşen ağacı | `lookup.zip` |
 
 ```bash
 python -m seed.mot_ingest \
-    --results dft_test_result_2024.csv \
-    --items   dft_test_item_2024.csv \
-    --lookup  dft_item_group_extract.csv \
-    --data-year 2024 \
-    --scratch /tmp/mot.sqlite        # büyük veride diski kullan
+    --results dft_test_result_2023.zip \
+    --items   dft_test_item_2023.zip \
+    --lookup  lookup.zip \
+    --data-year 2023 \
+    --scratch /tmp/mot.sqlite        # büyük veride diski kullan; ŞART
 
-python -m seed.load_mot --file seed/mot_stats.json --replace-year 2024
+python -m seed.load_mot --file seed/mot_stats.json --replace-year 2023
 ```
+
+ZIP'leri açmanıza gerek yok, hat doğrudan okur. `lookup.zip` içinde birden
+fazla tablo bulunur (`test_outcome`, `fuel_type`...); doğru olan
+`dft_item_group_extract` adına göre seçilir. Arşiv düzeni değişirse hata
+mesajı içindeki dosyaları listeler.
 
 **Bu hat neden kritik.** Kronik arıza kayıtlarının ~%97'si NHTSA'dan, yani
 ABD pazarından geliyor. Renault, Peugeot, Citroën, Dacia, Škoda, Seat, Opel,

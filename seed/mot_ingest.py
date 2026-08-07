@@ -82,7 +82,7 @@ csv.field_size_limit(1_000_000)
 
 
 @contextmanager
-def open_table(path: Path) -> Iterator[csv.DictReader]:
+def open_table(path: Path, member: str | None = None) -> Iterator[csv.DictReader]:
     """
     CSV'yi BASLIK ADINA gore okur, sutun sirasina gore DEGIL.
 
@@ -90,12 +90,29 @@ def open_table(path: Path) -> Iterator[csv.DictReader]:
     Sira varsayimi yapan bir ayristirici sessizce yanlis veri uretir --
     en kotu hata turu. Basliga gore okumak, dosya degisince yuksek sesle
     patlamayi saglar.
+
+    [member] ZIP icinde HANGI dosyanin okunacagini secer (ad parcasi).
+    Gerekli, cunku DVSA'nin `lookup.zip` arsivi TEK bir tablo degil, bir
+    demet tablo icerir (item_group_extract, test_outcome, fuel_type...).
+    Onceden ilk CSV aliniyordu; yanlis tabloyu okuyup "beklenen sutunlar
+    yok" diye patlamak ya da daha kotusu sessizce bos sonuc uretmek
+    mumkundu.
     """
     if path.suffix.lower() == ".zip":
         with zipfile.ZipFile(path) as archive:
             names = [n for n in archive.namelist() if n.lower().endswith((".csv", ".txt"))]
             if not names:
                 raise SystemExit(f"ZIP içinde CSV bulunamadı: {path}")
+            if member:
+                matches = [n for n in names if member.lower() in n.lower()]
+                if not matches:
+                    raise SystemExit(
+                        f"{path.name} içinde '{member}' içeren dosya yok.\n"
+                        f"Arşivdeki dosyalar: {names}\n"
+                        "DVSA arşiv düzenini değiştirmiş olabilir; doğru "
+                        "dosyayı çıkarıp --lookup ile doğrudan verebilirsiniz."
+                    )
+                names = matches
             with archive.open(names[0]) as handle:
                 text = (line.decode("utf-8", errors="replace") for line in handle)
                 yield csv.DictReader(text)
@@ -151,7 +168,10 @@ def load_item_categories(path: Path) -> dict[int, tuple[IssueCategory, str]]:
     parents: dict[int, int] = {}
     names: dict[int, str] = {}
 
-    with open_table(path) as reader:
+    # DVSA lookup'i `lookup.zip` olarak dagitiyor ve icinde birden fazla
+    # tablo var; dogru olani ADIYLA seciyoruz. Kullanici zip'i acip tek
+    # CSV'yi de verebilir -- o durumda member yok sayilir.
+    with open_table(path, member="item_group") as reader:
         _require(reader, {"test_item_id", "parent_id", "item_name"}, path)
         for row in reader:
             item_id = _int(row.get("test_item_id"))
@@ -404,7 +424,14 @@ def main() -> None:
     )
     parser.add_argument("--results", required=True, help="dft_test_result_YYYY.csv ya da .zip")
     parser.add_argument("--items", required=True, help="dft_test_item_YYYY.csv ya da .zip")
-    parser.add_argument("--lookup", required=True, help="dft_item_group_extract.csv")
+    parser.add_argument(
+        "--lookup",
+        required=True,
+        help=(
+            "lookup.zip ya da içinden çıkan dft_item_group_extract.csv. "
+            "ZIP verilirse doğru tablo adına göre seçilir."
+        ),
+    )
     parser.add_argument("--data-year", type=int, required=True)
     parser.add_argument(
         "--scratch",

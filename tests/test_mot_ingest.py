@@ -8,6 +8,7 @@ in_one_test_count_once` (oranı katlayan hata) ve `test_advisories_are_not
 _counted` (oranı şişiren hata).
 """
 import csv
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -247,3 +248,61 @@ def test_missing_columns_fail_loudly(tmp_path, lookup_file):
             load_tests(conn, path, 2024)
     finally:
         conn.close()
+
+
+# --------------------------------------------------------------------------
+# lookup.zip: DVSA tek tablo degil, bir DEMET tablo dagitiyor
+# --------------------------------------------------------------------------
+#
+# data.gov.uk'teki "MOT testing data lookup tables" bagi `lookup.zip` verir
+# ve icinde item_group_extract'in yani sira test_outcome, fuel_type gibi
+# baska tablolar da bulunur. open_table onceden arsivdeki ILK CSV'yi
+# aliyordu -- yanlis tabloyu okumak ya isabetsiz bir hataya ya da daha
+# kotusu bos bir agaca yol acardi.
+
+
+def _zip_with(tmp_path: Path, members: dict[str, str], name="lookup.zip") -> Path:
+    path = tmp_path / name
+    with zipfile.ZipFile(path, "w") as archive:
+        for member, content in members.items():
+            archive.writestr(member, content)
+    return path
+
+
+def _lookup_csv_text() -> str:
+    header = "test_item_id,test_class_id,parent_id,test_item_set_section_id,item_name\n"
+    return header + "\n".join(",".join(str(c) for c in row) for row in _LOOKUP_ROWS)
+
+
+def test_lookup_zip_picks_the_right_table(tmp_path: Path):
+    """Arsivde baska tablolar varken dogru olani ADIYLA bulmali."""
+    archive = _zip_with(
+        tmp_path,
+        {
+            # Alfabetik olarak ONCE gelir; "ilk CSV" mantigi bunu secerdi.
+            "fuel_type.csv": "fuel_type_id,fuel_type\n1,Petrol\n",
+            "dft_item_group_extract.csv": _lookup_csv_text(),
+            "test_outcome.csv": "id,outcome\n1,Pass\n",
+        },
+    )
+    categories = load_item_categories(archive)
+    assert categories, "dogru tablo bulunamadi"
+    assert categories[5431][0] == IssueCategory.BRAKES
+
+
+def test_lookup_zip_lists_members_when_table_missing(tmp_path: Path):
+    """
+    Aranan tablo yoksa hata, arsivde NE OLDUGUNU soylemeli.
+
+    "Dosya bulunamadi" deyip susmak, kullaniciyi zip'i elle acip icine
+    bakmaya zorlar. DVSA arsiv duzenini degistirirse mesaj yol gostermeli.
+    """
+    archive = _zip_with(tmp_path, {"test_outcome.csv": "id,outcome\n1,Pass\n"})
+    with pytest.raises(SystemExit, match="test_outcome.csv"):
+        load_item_categories(archive)
+
+
+def test_plain_csv_still_works(tmp_path: Path, lookup_file: Path):
+    """Kullanici zip'i acip tek CSV verirse de calismali."""
+    categories = load_item_categories(lookup_file)
+    assert categories[5431][0] == IssueCategory.BRAKES
