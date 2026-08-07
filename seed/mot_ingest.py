@@ -82,6 +82,53 @@ csv.field_size_limit(1_000_000)
 # --------------------------------------------------------------------------
 
 
+#: `zipfile` modulunun tanidigi sikistirma yontemleri -- hata mesajinda
+#: numarayi degil ADINI gostermek icin.
+_COMPRESSION_NAMES = {
+    0: "stored (sıkıştırmasız)",
+    8: "deflate",
+    9: "deflate64",
+    12: "bzip2",
+    14: "lzma",
+    93: "zstd",
+    95: "xz",
+    98: "ppmd",
+}
+
+# DVSA'nin buyuk arsivleri DEFLATE64 ile sikistirilmis olabiliyor: 4 GB'i
+# asan iceriklerde bazi Windows araclarinin sectigi yontem bu. Python'un
+# yerlesik `zipfile` modulu deflate64'u ACAMAZ ve su hatayi verir:
+#
+#   NotImplementedError: That compression method is not supported
+#
+# `zipfile-deflate64` paketi kuruluysa, import edilmesi `zipfile`i
+# kendiliginden yamalar. Zorunlu bagimlilik yapmiyoruz: yalnizca bu veri
+# hattini calistiranlar icin gerekli, uygulamanin calismasi icin degil.
+try:  # pragma: no cover - ortama bagli
+    import zipfile_deflate64  # noqa: F401
+
+    _DEFLATE64_READY = True
+except ImportError:  # pragma: no cover - ortama bagli
+    _DEFLATE64_READY = False
+
+
+def _unsupported_compression_error(path: Path, method: int) -> SystemExit:
+    """Cozum yolunu SOYLEYEN hata. 'Desteklenmiyor' deyip susmak yetmez."""
+    name = _COMPRESSION_NAMES.get(method, f"bilinmeyen ({method})")
+    remedy = (
+        "  pip install zipfile-deflate64\n"
+        if method == 9 and not _DEFLATE64_READY
+        else ""
+    )
+    return SystemExit(
+        f"{path.name}: '{name}' sıkıştırması Python'un zipfile modülüyle "
+        "açılamıyor.\n"
+        f"{remedy}"
+        "Alternatif: arşivi 7-Zip ile açıp içindeki .csv dosyasını doğrudan "
+        "verin (hat düz CSV'yi de okur)."
+    )
+
+
 #: Denenecek ayraclar -- oncelik sirasiyla.
 #
 # DVSA dosyalari BORU ISARETI (|) ile ayrilir, virgul degil. Dosya adi
@@ -152,7 +199,15 @@ def open_table(path: Path, member: str | None = None) -> Iterator[csv.DictReader
                         "dosyayı çıkarıp --lookup ile doğrudan verebilirsiniz."
                     )
                 names = matches
-            with archive.open(names[0]) as handle:
+            info = archive.getinfo(names[0])
+            try:
+                handle = archive.open(names[0])
+            except NotImplementedError:
+                # "Desteklenmiyor" deyip yigin izi basmak kullaniciyi
+                # cikmaza sokuyordu; hangi yontem oldugunu ve ne
+                # yapacagini soyluyoruz.
+                raise _unsupported_compression_error(path, info.compress_type) from None
+            with handle:
                 text = (line.decode("utf-8", errors="replace") for line in handle)
                 yield _dict_reader(text)
     else:

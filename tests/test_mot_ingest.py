@@ -378,3 +378,63 @@ def test_delimiter_sniffing_prefers_the_frequent_one(tmp_path: Path):
     assert categories[5431][1] == "Discs, worn or damaged", (
         "alan içindeki virgül satırı bölmemeli"
     )
+
+
+# --------------------------------------------------------------------------
+# Desteklenmeyen sikistirma: DVSA'nin buyuk arsivleri deflate64 olabiliyor
+# --------------------------------------------------------------------------
+#
+# Gercek calistirmada 1,1 GB'lik sonuc dosyasi soyle patladi:
+#
+#   NotImplementedError: That compression method is not supported
+#
+# Python'un yerlesik zipfile modulu deflate64 acamaz. Yigin izi basip
+# susmak kullaniciyi cikmaza sokuyordu -- ne oldugunu ve ne yapacagini
+# soylemek gerekiyor.
+
+
+def test_unsupported_compression_names_the_method_and_remedy(tmp_path, monkeypatch):
+    from seed import mot_ingest
+
+    archive = _zip_with(tmp_path, {"dft_item_group_extract.csv": _lookup_csv_text()})
+
+    # Gercek bir deflate64 arsivi uretemiyoruz (zipfile yazamaz da); acma
+    # asamasini deflate64 gibi davranmaya zorluyoruz.
+    real_open = zipfile.ZipFile.open
+
+    def fake_open(self, name, *args, **kwargs):
+        raise NotImplementedError("That compression method is not supported")
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", fake_open)
+    monkeypatch.setattr(
+        zipfile.ZipFile, "getinfo",
+        lambda self, name: type("I", (), {"compress_type": 9})(),
+    )
+    monkeypatch.setattr(mot_ingest, "_DEFLATE64_READY", False)
+
+    with pytest.raises(SystemExit) as exc:
+        mot_ingest.load_item_categories(archive)
+
+    message = str(exc.value)
+    assert "deflate64" in message, "hangi yöntem olduğu söylenmeli"
+    assert "zipfile-deflate64" in message, "çözüm yolu verilmeli"
+    assert "7-Zip" in message, "alternatif çözüm verilmeli"
+
+    monkeypatch.setattr(zipfile.ZipFile, "open", real_open)
+
+
+def test_unsupported_compression_skips_pip_hint_when_already_installed(
+    tmp_path, monkeypatch
+):
+    """
+    Paket zaten kuruluysa "pip install" demek yanıltıcı olur.
+
+    Kullanıcı kurulu bir paketi tekrar kurmaya çalışıp asıl sorunu
+    (başka bir sıkıştırma yöntemi) gözden kaçırırdı.
+    """
+    from seed import mot_ingest
+
+    monkeypatch.setattr(mot_ingest, "_DEFLATE64_READY", True)
+    message = str(mot_ingest._unsupported_compression_error(Path("x.zip"), 9))
+    assert "pip install" not in message
+    assert "7-Zip" in message

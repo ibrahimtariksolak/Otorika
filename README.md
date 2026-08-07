@@ -515,6 +515,20 @@ mesajı içindeki dosyaları listeler.
 (`|`) kullanıyor. Ayraç başlık satırından sezildiği için bir şey yapmanıza
 gerek yok; bu not, dosyayı elle açıp "bozuk mu" diye düşünmemeniz için.
 
+**Büyük arşivler deflate64 olabilir.** 4 GB'ı aşan içeriklerde bazı Windows
+araçları bu yöntemi seçiyor ve Python'un yerleşik `zipfile` modülü onu
+açamıyor (`NotImplementedError: That compression method is not supported`).
+Çözüm:
+
+```bash
+pip install zipfile-deflate64
+```
+
+Paket kuruluysa import edilmesi `zipfile`ı kendiliğinden yamalıyor; hat
+başka bir değişiklik gerektirmiyor. Zorunlu bağımlılık değil, yalnızca bu
+veri hattını çalıştıranlar için. Alternatif: arşivi 7-Zip ile açıp içindeki
+`.csv` dosyasını doğrudan verin — hat düz CSV'yi de okur.
+
 **Bu hat neden kritik.** Kronik arıza kayıtlarının ~%97'si NHTSA'dan, yani
 ABD pazarından geliyor. Renault, Peugeot, Citroën, Dacia, Škoda, Seat, Opel,
 Cupra, DS, MG, BYD ABD'de satılmıyor — bu 15 marka için NHTSA'da **hiç kayıt
