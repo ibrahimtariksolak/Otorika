@@ -64,10 +64,24 @@ export function VehiclePicker({
     [modelInTree, value.brand, value.model]
   );
   const engineInTree =
-    modelInTree && value.engine_code in (CAR_TREE[value.brand]?.[value.model] ?? {});
+    modelInTree &&
+    value.engine_code in (CAR_TREE[value.brand]?.[value.model]?.engines ?? {});
+
+  /**
+   * Yıl listesi MODEL seçilince dolar, motor beklenmez.
+   *
+   * Motor adları yalnızca editoryal seed'den geliyor ve modellerin
+   * çoğunda (551'de 430) hiç motor kaydı yok. Yılı motora bağlı bıraksaydık
+   * o modellerde yıl seçimi hiç açılmazdı -- kullanıcı aracını bulup yine
+   * ilerleyemezdi. Motor biliniyorsa onun aralığı, bilinmiyorsa modelin
+   * aralığı kullanılır.
+   */
   const years = useMemo(
-    () => (engineInTree ? yearsOf(value.brand, value.model, value.engine_code) : []),
-    [engineInTree, value.brand, value.model, value.engine_code]
+    () =>
+      modelInTree
+        ? yearsOf(value.brand, value.model, engineInTree ? value.engine_code : undefined)
+        : [],
+    [modelInTree, engineInTree, value.brand, value.model, value.engine_code]
   );
 
   /**
@@ -122,9 +136,14 @@ export function VehiclePicker({
 
       <div>
         <Autocomplete
-          label="Motor / donanım"
-          required
-          placeholder={value.model ? "Motor seçin" : "Önce model seçin"}
+          label="Motor / donanım (opsiyonel)"
+          placeholder={
+            !value.model
+              ? "Önce model seçin"
+              : engines.length > 0
+                ? "Motor seçin"
+                : "Biliyorsanız yazın — boş bırakabilirsiniz"
+          }
           suggestions={engines}
           value={value.engine_code}
           onChange={setEngine}
@@ -135,6 +154,18 @@ export function VehiclePicker({
             <Info size={13} className="mt-0.5 shrink-0 text-accent" />
             Aynı modelin 1.6 dizeli ile 2.0 benzinlisi tamamen farklı arızalar
             yaşar; motor seçimi rapor doğruluğunu belirgin artırır.
+          </p>
+        )}
+        {/*
+          Motor listesi boş olan model NORMAL: motor adları yalnızca
+          editoryal seed'den geliyor ve 551 modelin 430'unda hiç yok.
+          Bunu söylemezsek kullanıcı boş açılır listeyi arıza sanar ve
+          zorunlu bir alanda takılıp kaldığını düşünür.
+        */}
+        {modelInTree && engines.length === 0 && (
+          <p className="mt-1.5 text-xs leading-relaxed text-foreground-dim">
+            Bu model için kayıtlı motor listemiz yok. Boş bırakırsanız
+            modelin tüm kayıtları gösterilir.
           </p>
         )}
       </div>
@@ -161,8 +192,9 @@ export function VehiclePicker({
               ))}
             </select>
             <p className="mt-1 text-xs text-foreground-dim">
-              {value.engine_code} motoru {years[years.length - 1]}–{years[0]}{" "}
-              arasında üretildi.
+              {engineInTree
+                ? `${value.engine_code} motoru ${years[years.length - 1]}–${years[0]} arasında üretildi.`
+                : `${value.model} için kayıtlarımız ${years[years.length - 1]}–${years[0]} aralığını kapsıyor.`}
             </p>
           </>
         ) : (

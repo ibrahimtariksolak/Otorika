@@ -76,15 +76,24 @@ class VehiclePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
 
-    final brandInTree = carTree.containsKey(value.brand);
+    final brandInTree = carModelYears.containsKey(value.brand);
     final models = brandInTree ? modelsOf(value.brand) : <String>[];
-    final modelInTree =
-        brandInTree && (carTree[value.brand]?.containsKey(value.model) ?? false);
+    final modelInTree = brandInTree &&
+        (carModelYears[value.brand]?.containsKey(value.model) ?? false);
     final engines = modelInTree ? enginesOf(value.brand, value.model) : <String>[];
     final engineInTree = modelInTree &&
-        (carTree[value.brand]?[value.model]?.containsKey(value.engineCode) ?? false);
-    final years =
-        engineInTree ? yearsOf(value.brand, value.model, value.engineCode) : <int>[];
+        (carEngines[value.brand]?[value.model]?.containsKey(value.engineCode) ??
+            false);
+
+    // YIL LISTESI MODEL SECILINCE DOLAR, motor beklemez.
+    //
+    // Motor adlari yalnizca editoryal seed'den geliyor ve modellerin
+    // cogunda (551'de 430) hic motor kaydi yok. Yili motora bagli
+    // biraksaydik o modellerde yil secimi hic acilmazdi -- kullanici
+    // aracini bulup yine ilerleyemezdi.
+    final years = modelInTree
+        ? yearsOf(value.brand, value.model, engineInTree ? value.engineCode : null)
+        : <int>[];
 
     // COCUK SAYISI SABIT tutuluyor -- kosullu ekleme/cikarma YOK.
     //
@@ -136,8 +145,7 @@ class VehiclePicker extends StatelessWidget {
 
         AutocompleteField(
           key: ValueKey('engine-${value.brand}-${value.model}'),
-          label: 'Motor / donanım',
-          required: true,
+          label: 'Motor / donanım (opsiyonel)',
           suggestions: engines,
           initialValue: value.engineCode,
           onChanged: (v) => onChanged(
@@ -148,8 +156,17 @@ class VehiclePicker extends StatelessWidget {
             ),
           ),
         ),
+        // Motor listesi bos olan model NORMAL: motor adlari yalnizca
+        // editoryal seed'den geliyor ve 551 modelin 430'unda hic yok.
+        // Soylenmezse kullanici bos aciliri ariza sanar ve zorunlu bir
+        // alanda takildigini dusunur.
         _Hint(
-          text: value.model.isEmpty ? 'Önce model seçin.' : '',
+          text: value.model.isEmpty
+              ? 'Önce model seçin.'
+              : (modelInTree && engines.isEmpty
+                  ? 'Bu model için kayıtlı motor listemiz yok. '
+                      'Boş bırakırsanız modelin tüm kayıtları gösterilir.'
+                  : ''),
           color: colors.foregroundDim,
         ),
         const SizedBox(height: 12),
@@ -162,7 +179,12 @@ class VehiclePicker extends StatelessWidget {
                 key: ValueKey('year-${value.brand}-${value.model}-${value.engineCode}'),
                 years: years,
                 value: value.year,
-                engineLabel: value.engineCode,
+                // Yil araligi motordan mi modelden mi geliyor? Aciklama
+                // metni buna gore degismeli, yoksa motorsuz bir secimde
+                // "boş motoru ... arasında üretildi" gibi bir cumle cikardi.
+                rangeLabel: engineInTree
+                    ? '${value.engineCode} motoru'
+                    : '${value.model} kayıtlarımız',
                 onChanged: (year) => onChanged(value.copyWith(year: year)),
               )
             : _YearFreeInput(
@@ -207,14 +229,15 @@ class _Hint extends StatelessWidget {
 class _YearDropdown extends StatelessWidget {
   final List<int> years;
   final int? value;
-  final String engineLabel;
+  /// 'X motoru' ya da 'Y kayıtlarımız' -- araligin kaynagi.
+  final String rangeLabel;
   final ValueChanged<int?> onChanged;
 
   const _YearDropdown({
     super.key,
     required this.years,
     required this.value,
-    required this.engineLabel,
+    required this.rangeLabel,
     required this.onChanged,
   });
 
@@ -248,7 +271,7 @@ class _YearDropdown extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          '$engineLabel motoru ${years.last}–${years.first} arasında üretildi.',
+          '$rangeLabel ${years.last}–${years.first} aralığını kapsıyor.',
           style: TextStyle(fontSize: 11.5, color: colors.foregroundDim),
         ),
       ],

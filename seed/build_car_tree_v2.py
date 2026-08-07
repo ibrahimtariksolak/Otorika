@@ -45,7 +45,8 @@ from pathlib import Path
 from typing import Any
 
 SEED_DIR = Path(__file__).parent
-SEED_FILE = SEED_DIR / "chronic_issues_seed.json"
+EDITORIAL_FILE = SEED_DIR / "chronic_issues_seed.json"
+SEED_GLOB = "chronic_issues*.json"
 TREE_FILE = SEED_DIR / "car_tree_v2.json"
 
 REPO_ROOT = SEED_DIR.parent
@@ -54,49 +55,168 @@ DART_FILE = REPO_ROOT / "mobile" / "lib" / "core" / "data" / "car_tree.dart"
 
 HEADER_LINES = [
     "BU DOSYA OTOMATİK ÜRETİLMİŞTİR -- ELLE DÜZENLEMEYİN.",
-    "Kaynak: seed/chronic_issues_seed.json",
+    "Kaynak: seed/chronic_issues*.json (tüm veri kaynakları)",
     "Yeniden üretmek için: python -m seed.build_car_tree_v2 --emit",
     "",
-    "Yapı: marka -> model -> motor -> [ilk yıl, son yıl]",
+    "Yapı: marka -> model -> { years: [ilk, son], engines: { motor: [ilk, son] } }",
     "Web ve mobil aynı kaynaktan üretilir; iki ağaç tanım gereği aynıdır.",
 ]
 
 
-def build_tree() -> dict[str, dict[str, dict[str, list[int]]]]:
-    records = json.loads(SEED_FILE.read_text(encoding="utf-8"))
-    tree: dict[str, dict[str, dict[str, list[int]]]] = defaultdict(
-        lambda: defaultdict(dict)
-    )
+#: Sesli harf iceren bir kelime SOYLENEBILIR bir kelimedir; icermeyen
+#: bir harf dizisi kisaltmadir. Ayrimi bu belirliyor.
+_VOWELS = frozenset("AEIOUÂÎÛ")
 
-    for record in records:
+
+def _pretty_token(token: str) -> str:
+    """
+    Tek bir kelimeyi duzgun yazima cevirir -- model adlarini BOZMADAN.
+
+    Duz `.title()` kullanamayiz: "RAV4" -> "Rav4", "CR-V" -> "Cr-V",
+    "BMW" -> "Bmw" olurdu. Model adi kullanicinin aracini tanidigi metin;
+    bozmak, listede aradigini bulamamasi demek.
+
+    Iki kural, sirayla:
+      1. Rakam iceriyorsa oldugu gibi kalir  -> RAV4, F-150, ID.4, i20
+      2. Sesli harf YOKSA kisaltmadir, buyuk kalir -> BMW, MG, CR, HR, V, Y
+
+    Uzunluga bakan bir kural denendi ve YANLISTI: "SANTA FE" -> "Santa FE"
+    uretiyordu, cunku "FE" iki harf. Sesli harf kurali bunu dogru cozuyor
+    ("FE" sesli iceriyor -> "Fe"), ayrica "BMW"yi de koruyor.
+    """
+    parts = []
+    for part in token.split("-"):
+        if not part:
+            parts.append(part)
+        elif any(ch.isdigit() for ch in part):
+            parts.append(part)
+        elif not (set(part.upper()) & _VOWELS):
+            parts.append(part.upper())
+        else:
+            parts.append(part.capitalize())
+    return "-".join(parts)
+
+
+def _pretty(name: str) -> str:
+    return " ".join(_pretty_token(t) for t in name.split())
+
+
+def _read(path: Path) -> list[dict]:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return [r for r in raw if not r.get("_skipped")]
+
+
+def _canonical_names(
+    all_records: list[dict], editorial: list[dict]
+) -> dict[tuple[str, str], tuple[str, str]]:
+    """
+    Ayni araca ait farkli yazimlari TEK bir yazimda birlestirir.
+
+    Gerekli cunku NHTSA marka/model adlarini BUYUK HARF yaziyor, editoryal
+    seed ise duzgun yazimla. Sonuc: 31 model veritabaninda iki ayri metin
+    olarak duruyordu ("FOCUS" ve "Focus"). Arama `ilike` oldugu icin
+    calisiyordu ama secim agaci ikisini ayri model saniyordu.
+
+    Editoryal yazim KAZANIR: elle yazildigi icin dogru olma ihtimali en
+    yuksek olan o. Yoksa `_pretty` devreye girer.
+    """
+    editorial_names = {
+        (r["brand"].strip().lower(), (r.get("model") or "").strip().lower()):
+            (r["brand"].strip(), (r.get("model") or "").strip())
+        for r in editorial
+        if r.get("brand") and r.get("model")
+    }
+
+    canonical: dict[tuple[str, str], tuple[str, str]] = {}
+    for record in all_records:
+        brand = (record.get("brand") or "").strip()
+        model = (record.get("model") or "").strip()
+        if not (brand and model):
+            continue
+        key = (brand.lower(), model.lower())
+        if key in canonical:
+            continue
+        canonical[key] = editorial_names.get(key) or (_pretty(brand), _pretty(model))
+    return canonical
+
+
+def _merge_range(current: list[int] | None, year_from: int, year_to: int) -> list[int]:
+    """Yil araliklarini BIRLESTIRIR -- kesismez.
+
+    Kesisim alsaydik, iki kaydin farkli nesilleri anlatmasi durumunda
+    gecerli yillari eleyebilirdik.
+    """
+    if current is None:
+        return [int(year_from), int(year_to)]
+    return [min(current[0], int(year_from)), max(current[1], int(year_to))]
+
+
+def build_tree() -> dict[str, dict[str, dict[str, Any]]]:
+    """
+    Kademeli secim agaci: marka -> model -> { years, engines }.
+
+    SEVIYELER FARKLI KAYNAKLARDAN GELIR -- ve bu bilincli.
+
+    Model ve yil seviyesi TUM kaynaklardan uretilir. Eskiden yalnizca
+    editoryal seed okunuyordu ve sonuc su oldu: veritabaninda Turkiye
+    pazari markalarinda 548 model varken secim listesinde 121 model
+    goruluyordu. Kullanici arabasini listede bulamadigi icin rapor
+    "calismiyor" gibi gorunuyordu.
+
+    Motor seviyesi ise YALNIZCA editoryal seed'den gelir. NHTSA'nin motor
+    alani ABD donanim adi tasiyor ("SD", "SPORT", "1500", "HYBRID"); bunlari
+    Turkiye'deki bir kullaniciya motor secenegi diye sunmak anlamsiz olurdu.
+    Editoryal motoru olmayan modelde motor listesi BOS kalir ve arayuz alani
+    serbest birakir -- motor filtresi artik bos degeri "tum motorlar" olarak
+    yorumluyor, dolayisiyla bu bilgi kaybi degil.
+    """
+    files = sorted(SEED_DIR.glob(SEED_GLOB))
+    all_records: list[dict] = []
+    for path in files:
+        all_records.extend(_read(path))
+    editorial = _read(EDITORIAL_FILE)
+
+    canonical = _canonical_names(all_records, editorial)
+
+    model_years: dict[tuple[str, str], list[int]] = {}
+    engines: dict[tuple[str, str], dict[str, list[int]]] = defaultdict(dict)
+
+    for record in all_records:
+        brand = (record.get("brand") or "").strip()
+        model = (record.get("model") or "").strip()
+        year_from = record.get("year_from")
+        year_to = record.get("year_to")
+        # Yil araligi olmayan kayit agaca giremez: arayuz "2013-?" gibi
+        # anlamsiz bir aralik gosterirdi.
+        if not (brand and model and year_from and year_to):
+            continue
+        key = canonical[(brand.lower(), model.lower())]
+        model_years[key] = _merge_range(model_years.get(key), year_from, year_to)
+
+    for record in editorial:
         brand = (record.get("brand") or "").strip()
         model = (record.get("model") or "").strip()
         engine = (record.get("engine_code") or "").strip()
         year_from = record.get("year_from")
         year_to = record.get("year_to")
-
-        # Motor kodu ya da yil araligi olmayan kayit agaca giremez: eksik
-        # bilgiyle kademeli secim kurulamaz ve arayuz "2013-?" gibi anlamsiz
-        # bir aralik gosterirdi.
         if not (brand and model and engine and year_from and year_to):
             continue
+        key = canonical[(brand.lower(), model.lower())]
+        engines[key][engine] = _merge_range(
+            engines[key].get(engine), year_from, year_to
+        )
 
-        existing = tree[brand][model].get(engine)
-        if existing:
-            # Ayni motor birden fazla kayitta gecebilir; aralik BIRLESIMDIR.
-            # Kesisim alsaydik, iki kaydin farkli nesilleri anlatmasi
-            # durumunda gecerli yillari eleyebilirdik.
-            year_from = min(existing[0], year_from)
-            year_to = max(existing[1], year_to)
-        tree[brand][model][engine] = [int(year_from), int(year_to)]
+    tree: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+    for (brand, model), years in model_years.items():
+        tree[brand][model] = {
+            "years": years,
+            "engines": dict(sorted(engines.get((brand, model), {}).items())),
+        }
 
     # Sirali cikti: uretim deterministik olmali ki dosya farki yalnizca
     # gercek veri degistiginde olussun.
     return {
-        brand: {
-            model: dict(sorted(engines.items()))
-            for model, engines in sorted(models.items())
-        }
+        brand: dict(sorted(models.items()))
         for brand, models in sorted(tree.items())
     }
 
@@ -113,11 +233,22 @@ def emit_typescript(tree: dict[str, Any]) -> str:
     body = json.dumps(tree, ensure_ascii=False, indent=2)
     return f"""{_ts_header()}
 
-/** Motorun üretim yılı aralığı: [ilk, son]. */
+/** Üretim yılı aralığı: [ilk, son]. */
 export type YearRange = readonly [number, number];
 
-/** marka -> model -> motor -> yıl aralığı */
-export type CarTree = Record<string, Record<string, Record<string, YearRange>>>;
+export interface ModelEntry {{
+  /** Modelin tamamı için bilinen yıl aralığı. */
+  years: YearRange;
+  /**
+   * Motor seçenekleri. BOŞ OLABİLİR: motor adları yalnızca editoryal
+   * seed'den gelir, çünkü NHTSA'nın motor alanı ABD donanım adı taşır
+   * ("SD", "SPORT", "1500"). Boşsa arayüz motor alanını serbest bırakmalı.
+   */
+  engines: Record<string, YearRange>;
+}}
+
+/** marka -> model -> {{ years, engines }} */
+export type CarTree = Record<string, Record<string, ModelEntry>>;
 
 export const CAR_TREE: CarTree = {body} as CarTree;
 
@@ -127,14 +258,22 @@ export function modelsOf(brand: string): string[] {{
   return Object.keys(CAR_TREE[brand] ?? {{}});
 }}
 
+/** Motor seçenekleri -- boş dizi dönebilir, bu normaldir. */
 export function enginesOf(brand: string, model: string): string[] {{
-  return Object.keys(CAR_TREE[brand]?.[model] ?? {{}});
+  return Object.keys(CAR_TREE[brand]?.[model]?.engines ?? {{}});
 }}
 
-/** Motorun üretim yılları -- yeniden eskiye. Bilinmiyorsa boş dizi. */
-export function yearsOf(brand: string, model: string, engine: string): number[] {{
-  const range = CAR_TREE[brand]?.[model]?.[engine];
-  if (!range) return [];
+/**
+ * Üretim yılları -- yeniden eskiye.
+ *
+ * Motor verilirse ve BİLİNİYORSA o motorun aralığı, aksi hâlde modelin
+ * aralığı kullanılır. Motoru bilinmeyen bir seçim yıl listesini boşaltmamalı;
+ * yoksa kullanıcı yıl bile seçemezdi.
+ */
+export function yearsOf(brand: string, model: string, engine?: string): number[] {{
+  const entry = CAR_TREE[brand]?.[model];
+  if (!entry) return [];
+  const range = (engine ? entry.engines[engine] : undefined) ?? entry.years;
   const [from, to] = range;
   return Array.from({{ length: to - from + 1 }}, (_, i) => to - i);
 }}
@@ -174,23 +313,56 @@ def _dart_string(text: str) -> str:
 
 
 def emit_dart(tree: dict[str, Any]) -> str:
-    body = _dart_literal(tree)
+    # Dart'a IKI AYRI harita olarak veriyoruz.
+    #
+    # JSON'daki {"years": [...], "engines": {...}} karisik bir sozluk;
+    # Dart'ta bunun tipi Map<String, Object> olur ve her okumada cast
+    # gerekir. Iki homojen harita, tip guvenli ve okunur kod uretir.
+    years = {
+        brand: {model: entry["years"] for model, entry in models.items()}
+        for brand, models in tree.items()
+    }
+    engines = {
+        brand: {
+            model: entry["engines"]
+            for model, entry in models.items()
+            if entry["engines"]
+        }
+        for brand, models in tree.items()
+    }
+    engines = {b: m for b, m in engines.items() if m}
+
     return f"""{_dart_header()}
 
-/// marka -> model -> motor -> [ilk yil, son yil]
-const Map<String, Map<String, Map<String, List<int>>>> carTree = {body};
+/// marka -> model -> [ilk yil, son yil]  (TUM veri kaynaklarindan)
+const Map<String, Map<String, List<int>>> carModelYears = {_dart_literal(years)};
 
-List<String> get treeBrands => carTree.keys.toList();
+/// marka -> model -> motor -> [ilk yil, son yil]
+///
+/// YALNIZCA editoryal seed'den gelir; bircok model burada HIC YOK. NHTSA'nin
+/// motor alani ABD donanim adi tasidigi icin ("SD", "SPORT", "1500")
+/// Turkiye'deki kullaniciya motor secenegi diye sunulamaz. Motoru olmayan
+/// modelde arayuz alani serbest birakir.
+const Map<String, Map<String, Map<String, List<int>>>> carEngines =
+    {_dart_literal(engines)};
+
+List<String> get treeBrands => carModelYears.keys.toList();
 
 List<String> modelsOf(String brand) =>
-    (carTree[brand] ?? const {{}}).keys.toList();
+    (carModelYears[brand] ?? const {{}}).keys.toList();
 
+/// Motor secenekleri -- BOS liste donebilir, bu normaldir.
 List<String> enginesOf(String brand, String model) =>
-    (carTree[brand]?[model] ?? const {{}}).keys.toList();
+    (carEngines[brand]?[model] ?? const {{}}).keys.toList();
 
-/// Motorun uretim yillari -- yeniden eskiye. Bilinmiyorsa bos liste.
-List<int> yearsOf(String brand, String model, String engine) {{
-  final range = carTree[brand]?[model]?[engine];
+/// Uretim yillari -- yeniden eskiye.
+///
+/// Motor verilirse ve BILINIYORSA o motorun araligi, aksi hâlde modelin
+/// araligi kullanilir. Motoru bilinmeyen bir secim yil listesini
+/// bosaltmamali; yoksa kullanici yil bile secemezdi.
+List<int> yearsOf(String brand, String model, [String? engine]) {{
+  final range = (engine == null ? null : carEngines[brand]?[model]?[engine]) ??
+      carModelYears[brand]?[model];
   if (range == null || range.length != 2) return const [];
   final from = range[0];
   final to = range[1];
@@ -211,8 +383,16 @@ def main() -> None:
 
     brands = len(tree)
     models = sum(len(m) for m in tree.values())
-    engines = sum(len(e) for m in tree.values() for e in m.values())
+    engines = sum(
+        len(entry["engines"]) for m in tree.values() for entry in m.values()
+    )
+    with_engine = sum(
+        1 for m in tree.values() for entry in m.values() if entry["engines"]
+    )
     print(f"{brands} marka, {models} model, {engines} motor -> {TREE_FILE.name}")
+    # Motorsuz model NORMAL, ama orani gorunur olmali: motor listesi
+    # yalnizca editoryal seed'den geliyor ve o dosya 285 kayit.
+    print(f"  motor seçeneği olan model: {with_engine}/{models}")
 
     if not args.emit:
         print("(--emit verilmedi; TS/Dart yazılmadı)")
