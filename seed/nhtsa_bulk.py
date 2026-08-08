@@ -46,7 +46,7 @@ from seed.nhtsa_config import (
     normalize_model,
     split_model_and_engine,
 )
-from seed.redact import redact_free_text
+from seed.redact import redact_free_text, redaction_report
 
 BULK_URL = "https://static.nhtsa.gov/odi/ffdd/cmpl/FLAT_CMPL.zip"
 OUTPUT_FILE = Path(__file__).parent / "nhtsa_grouped.json"
@@ -222,7 +222,39 @@ def build_groups(
         )
 
     grouped.sort(key=lambda g: (-g["complaint_count"], g["brand"], g["model"]))
+    _report_redactions(grouped)
     return grouped
+
+
+def _report_redactions(grouped: list[dict]) -> None:
+    """
+    Kac parca kisisel veri maskelendigini EKRANA YAZAR.
+
+    Maskeleme sessizce calisirsa, desenlerin tutmadigi durum ile metnin
+    zaten temiz oldugu durum ayirt edilemez. Ikincisi sorun degil,
+    birincisi KVKK acisindan sorun -- ve tam olarak fark edilmesi en zor
+    hata turu. Sayilari basmak bunu gorunur kiliyor.
+
+    Not: maskeleme zaten yapilmis metni sayiyoruz, yani rapor "kac maske
+    kondu" degil "kac maske VAR" diyor. Amac ayni: sifir cikiyorsa ya veri
+    temizdi ya desenler calismadi, ve ikisi de bakilmayi hak eder.
+    """
+    totals: dict[str, int] = {}
+    for group in grouped:
+        for text in group.get("sample_complaints") or []:
+            for name, count in redaction_report(text).items():
+                totals[name] = totals.get(name, 0) + count
+    found = {k: v for k, v in totals.items() if v}
+    if found:
+        summary = ", ".join(f"{k}: {v}" for k, v in sorted(found.items()))
+        print(f"  maskelenen kişisel veri -> {summary}", file=sys.stderr)
+    else:
+        print(
+            "  UYARI: şikayet metinlerinde hiç kişisel veri deseni bulunamadı. "
+            "Metinler temiz olabilir, ama desenlerin bozulmuş olma ihtimalini "
+            "de dışlamayın (seed/redact.py).",
+            file=sys.stderr,
+        )
 
 
 def download_bulk() -> Path:

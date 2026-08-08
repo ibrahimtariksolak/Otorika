@@ -47,9 +47,6 @@ class Settings(BaseSettings):
     chronic_issue_match_top_k: int = 5
     chronic_issue_min_similarity: float = 0.75
 
-    # Harita entegrasyonu (servis eslestirme modulu)
-    mapbox_token: str = ""
-
     # Guvenlik
     jwt_secret: str = "CHANGE_ME_IN_PRODUCTION"
     jwt_algorithm: str = "HS256"

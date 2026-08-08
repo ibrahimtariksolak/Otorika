@@ -23,14 +23,30 @@ class EmbeddingProvider(Protocol):
     def embed(self, text: str) -> list[float]: ...
 
 
+#: Model adı sabit yazılmaz, ayardan gelir.
+#
+# `embedding_model` ayarı config.py'de duruyordu ama HİÇBİR YER OKUMUYORDU;
+# model adı burada sabit yazılıydı. Yani ayarı değiştiren biri hiçbir şeyin
+# değişmediğini görürdü -- çalışıyormuş gibi duran ölü bir düğme.
+#
+# Model DEĞİŞTİRMEK tek başına yetmez: `EMBEDDING_DIM` (512) pgvector
+# kolonunun boyutu ve migration'da sabit. Farklı boyutlu bir modele
+# geçmek migration + tüm kayıtların yeniden embed edilmesini gerektirir.
+DEFAULT_EMBEDDING_MODEL = "voyage-3-lite"
+
+
 class VoyageEmbeddingProvider:
     """Üretim ortamı için Voyage AI istemcisi. `pip install voyageai` gerektirir."""
 
-    def __init__(self, api_key: str, model: str = "voyage-3-lite") -> None:
+    def __init__(self, api_key: str, model: str | None = None) -> None:
         import voyageai  # local import: yalnızca bu sınıf kullanıldığında gerekli
 
         self._client = voyageai.Client(api_key=api_key)
-        self._model = model
+        self._model = (
+            model
+            or getattr(settings, "embedding_model", "")
+            or DEFAULT_EMBEDDING_MODEL
+        )
 
     def embed(self, text: str) -> list[float]:
         result = self._client.embed([text], model=self._model, input_type="query")
