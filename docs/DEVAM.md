@@ -59,7 +59,7 @@ hiçbir çıktı üretmez.
 | | |
 |---|---|
 | Yığın | FastAPI + PostgreSQL/pgvector · Next.js 16 · Flutter |
-| Test | 462 geçiyor |
+| Test | 463 geçiyor |
 | Lint | ruff temiz · tsc temiz · `flutter analyze` temiz |
 | Kronik arıza kaydı | ~8.831 (NHTSA) + 285 (editoryal) |
 | Seçim ağacı | 35 marka, 461 model |
@@ -217,3 +217,17 @@ olarak ertelendi.
 - `lookup.zip` içindeki `mdr_test_outcome.csv` ve `mdr_test_type.csv`
   küçük dosyalar ve kod tablolarının **resmî listesi**. Filtre yazmadan
   önce bunlara bakın; sınıf/sonuç hataları tam da bakılmadığı için oluştu.
+
+**Ortam üçe bölünmüş — çözülmesi gereken:**
+
+| | Python | FastAPI |
+|---|---|---|
+| Yerel `.venv` | 3.11 | **0.139.0** |
+| CI (`.github/workflows/ci.yml`) | 3.12 | 0.115.6 (`requirements.txt`) |
+| Üretim (Dockerfile → Railway) | 3.12 | 0.115.6 (`requirements.txt`) |
+
+Yani **geliştirme ve test, yayınlanan sürümden farklı bir FastAPI'de
+yapılıyor.** Bu somut bir hataya yol açtı: FastAPI 0.139
+`include_router`'ın rota yapısını değiştirdi, rota tarayan test yerelde
+kırmızıya döndü ama CI'da (0.115.6) sorunsuz geçerdi. Tersi de geçerli:
+0.139'a özgü bir hata CI'dan kaçar. Pin ile fiili ortam hizalanmalı.

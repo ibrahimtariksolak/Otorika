@@ -32,6 +32,47 @@ def test_module_imports(module_name):
     importlib.import_module(module_name)
 
 
+# --------------------------------------------------------------------------
+# Rota listesi OpenAPI'den okunur, app.routes'tan DEGIL
+# --------------------------------------------------------------------------
+#
+# Onceden `app.routes` duz bir liste gibi geziliyordu. FastAPI 0.139 bunu
+# degistirdi: `include_router` artik rotalari app.routes icine
+# DUZLESTIRMIYOR, her include icin bir `_IncludedRouter` nesnesi ekliyor ve
+# gercek uclar onun altinda yasiyor. Sonucta 11 router'in tamami
+# `hasattr(route, "methods")` suzgecinden dusuyor ve app.routes yalnizca 16
+# giris donduruyor (4 varsayilan + 11 sarmalayici + /health).
+#
+# Bu, iki katmanli bir hataydi:
+#   * Beklenen uclari arayan test kirmiziya dondu -- iyi, gorunur hata.
+#   * Ama "korumasiz yazma ucu var mi?" testi BOS KUMEDE gezip YESIL kaldi.
+#     Sessizce hicbir sey dogrulamayan bir guvenlik testi, olmayan bir
+#     testten daha kotudur: var sanilir.
+#
+# Artik `app.openapi()` kullaniliyor. Bu hem KAMUSAL ve kararli bir API,
+# hem de dogru soruyu soruyor: istemcinin gordugu sozlesmede bu uc ne
+# vadediyor? Kimlik dogrulamasi da orada `security` alaniyla duruyor
+# (get_current_user bir HTTPBearer semasina bagli oldugu icin FastAPI onu
+# semaya kendisi yaziyor).
+
+_WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+
+def _operations() -> dict[tuple[str, str], dict]:
+    """(yol, METOT) -> OpenAPI operasyon nesnesi."""
+    from app.main import app
+
+    return {
+        (path, method.upper()): operation
+        for path, operations in app.openapi()["paths"].items()
+        for method, operation in operations.items()
+    }
+
+
+def _write_operations() -> dict[tuple[str, str], dict]:
+    return {k: v for k, v in _operations().items() if k[1] in _WRITE_METHODS}
+
+
 def test_app_starts_and_registers_expected_routes():
     """
     Uygulama ayağa kalkmalı ve yeni uç noktalar kayıtlı olmalı.
@@ -40,15 +81,7 @@ def test_app_starts_and_registers_expected_routes():
     hatasını da yakalar -- kod doğru ama erişilemez olduğunda test yeşil
     kalmamalı.
     """
-    from app.main import app
-
-    registered = {
-        (path, method)
-        for route in app.routes
-        if hasattr(route, "methods")
-        for path in [route.path]
-        for method in route.methods
-    }
+    registered = set(_operations())
 
     expected = [
         ("/api/v1/vehicles/{vehicle_id}", "PATCH"),
@@ -85,20 +118,25 @@ PUBLIC_WRITE_ROUTES = {
 }
 
 
-def _requires_auth(route) -> bool:
-    """Rotanin bagimlilik agacinda `get_current_user` var mi?"""
-    from app.api.deps import get_current_user
+def test_write_endpoint_scan_is_not_vacuous():
+    """
+    ÖNCE tarama yönteminin kendisi doğrulanır.
 
-    seen, stack = set(), [route.dependant]
-    while stack:
-        dependant = stack.pop()
-        for sub in dependant.dependencies:
-            if sub.call is get_current_user:
-                return True
-            if id(sub) not in seen:
-                seen.add(id(sub))
-                stack.append(sub)
-    return False
+    Bu test, aşağıdaki güvenlik kontrolünün bir kez SESSİZCE devre dışı
+    kalmış olmasından doğdu: FastAPI 0.139 rota listesinin yapısını
+    değiştirince tarama sıfır uç görmeye başladı ve "korumasız uç yok"
+    diyerek yeşil kaldı. Boş kümede gezen bir kontrol, hiç olmayan bir
+    kontrolden daha tehlikelidir -- çünkü var sanılır.
+
+    Sayı kasıtlı olarak gevşek: amaç uç saymak değil, taramanın çalıştığını
+    kanıtlamak.
+    """
+    found = _write_operations()
+    assert len(found) >= 15, (
+        f"yalnızca {len(found)} yazma ucu görüldü -- tarama bozulmuş olmalı. "
+        "Aşağıdaki kimlik doğrulama kontrolü bu listeye dayanıyor."
+    )
+    assert all(path.startswith("/api/v1") for path, _ in found)
 
 
 def test_all_write_endpoints_require_authentication():
@@ -109,16 +147,10 @@ def test_all_write_endpoints_require_authentication():
     Sessizce korumasız kalan bir yazma ucu, veritabanına sınırsız kayıt
     yazılmasına izin verir.
     """
-    from app.main import app
-
-    write_methods = {"POST", "PUT", "PATCH", "DELETE"}
     unguarded = sorted(
-        (route.path, method)
-        for route in app.routes
-        if hasattr(route, "methods") and route.path.startswith("/api/v1")
-        for method in route.methods & write_methods
-        if (route.path, method) not in PUBLIC_WRITE_ROUTES
-        and not _requires_auth(route)
+        key
+        for key, operation in _write_operations().items()
+        if key not in PUBLIC_WRITE_ROUTES and not operation.get("security")
     )
     assert not unguarded, (
         "kimlik doğrulaması istemeyen yazma uçları: "
@@ -133,13 +165,5 @@ def test_public_write_route_allowlist_is_not_stale():
     Kaldırılmış bir ucun listede kalması, ileride aynı yolu kullanan yeni
     bir ucun sessizce muaf olmasına yol açar.
     """
-    from app.main import app
-
-    registered = {
-        (route.path, method)
-        for route in app.routes
-        if hasattr(route, "methods")
-        for method in route.methods
-    }
-    stale = sorted(PUBLIC_WRITE_ROUTES - registered)
+    stale = sorted(PUBLIC_WRITE_ROUTES - set(_operations()))
     assert not stale, f"artık var olmayan uçlar izin listesinde: {stale}"
