@@ -650,3 +650,65 @@ def test_sampling_is_independent_of_id_distribution(tmp_path, lookup_file):
 
     assert taken == 100, f"1000 kayıttan ~100 beklenir, {taken} alındı"
     assert stored == taken, "kaydedilen sayı alınan sayıyla aynı olmalı"
+
+
+def test_scratch_db_recovers_from_corrupt_file(tmp_path):
+    """
+    Bozuk gecici veritabani KULLANICIYI DURDURMAMALI.
+
+    Gercek calistirmada Ctrl+C sonrasi soyle oldu:
+
+      sqlite3.DatabaseError: database disk image is malformed
+
+    PRAGMA synchronous = OFF ile calisiyoruz (hiz icin); bedeli, yazma
+    sirasinda kesilirse dosyanin yarim kalabilmesi. Icerik zaten tamamen
+    atilacak gecici veri -- kullaniciyi dosyayi elle silmeye zorlamak
+    yerine silip bastan basliyoruz.
+    """
+    import sqlite3 as _sqlite
+
+    path = tmp_path / "mot.sqlite"
+    # Once GERCEK bir veritabani kur, sonra sayfa icerigini boz. Yalnizca
+    # cop bayt yazmak yetmiyor: SQLite gecerli basligi olmayan dosyayi
+    # "bos veritabani" sanip sessizce ustune yaziyor.
+    seed_conn = _sqlite.connect(path)
+    seed_conn.execute("CREATE TABLE tests (a INTEGER)")
+    seed_conn.executemany("INSERT INTO tests VALUES (?)", [(i,) for i in range(500)])
+    seed_conn.commit()
+    seed_conn.close()
+
+    raw = bytearray(path.read_bytes())
+    raw[100:1400] = b"\xff" * 1300   # sayfa 1'in govdesini ez
+    path.write_bytes(bytes(raw))
+
+    conn = _scratch_db(path)
+    try:
+        conn.execute("INSERT INTO tests VALUES (1, 'Peugeot', '308', 8)")
+        assert conn.execute("SELECT COUNT(*) FROM tests").fetchone()[0] == 1
+    finally:
+        conn.close()
+
+
+def test_corrupt_in_memory_db_still_raises(monkeypatch):
+    """
+    Bellek ici veritabaninda bozulma bir DOSYA sorunu olamaz.
+
+    Orada ayni hatayi yutmak, gercek bir programlama hatasini gizlerdi --
+    ve silinecek bir dosya da yok.
+    """
+    import sqlite3 as _sqlite
+
+    from seed import mot_ingest
+
+    class _Failing(_sqlite.Connection):
+        def execute(self, sql, *args, **kwargs):
+            if "sqlite_master" in sql:
+                raise _sqlite.DatabaseError("database disk image is malformed")
+            return super().execute(sql, *args, **kwargs)
+
+    monkeypatch.setattr(
+        mot_ingest, "_open_scratch",
+        lambda path: _sqlite.connect(":memory:", factory=_Failing),
+    )
+    with pytest.raises(_sqlite.DatabaseError):
+        mot_ingest._scratch_db(None)

@@ -340,28 +340,63 @@ def _scratch_db(path: Path | None) -> sqlite3.Connection:
          yanlis cikardi. Payda sisip oran duserdi. Veri gorunumlu bir
          uydurma uretmektense bastan baslamak dogru.
     """
-    conn = sqlite3.connect(str(path) if path else ":memory:")
-    # Gecici calisma alani -- dayaniklilik gerekmiyor, hiz gerekiyor.
-    conn.execute("PRAGMA journal_mode = OFF")
-    conn.execute("PRAGMA synchronous = OFF")
-    conn.execute("PRAGMA temp_store = MEMORY")
-
-    stale = [
-        row[0]
-        for row in conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' "
-            "AND name IN ('tests','fails')"
+    conn = None
+    try:
+        # Acilis da try icinde: bozulma ilk PRAGMA'da bile patlayabiliyor,
+        # sqlite_master sorgusuna hic gelmeden.
+        conn = _open_scratch(path)
+        stale = [
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' "
+                "AND name IN ('tests','fails')"
+            )
+        ]
+        if stale:
+            print(
+                f"  önceki çalıştırmadan kalan geçici tablolar silindi: "
+                f"{', '.join(stale)}",
+                file=sys.stderr,
+            )
+            for table in stale:
+                conn.execute(f"DROP TABLE {table}")
+    except sqlite3.DatabaseError:
+        # DOSYA BOZUK.
+        #
+        # PRAGMA synchronous = OFF ile calisiyoruz (hiz icin; gecici bir
+        # calisma alaninda dayanikliliga ihtiyac yok). Bedeli su: yazma
+        # sirasinda islem kesilirse -- Ctrl+C, elektrik, disk dolmasi --
+        # dosya yarim bir sayfayla kalabiliyor ve SQLite bir daha acamiyor:
+        #
+        #   sqlite3.DatabaseError: database disk image is malformed
+        #
+        # Kullaniciyi dosyayi elle silmeye zorlamak yanlis; icerigi zaten
+        # tamamen atilacak gecici veri. Silip bastan aciyoruz.
+        if path is None:
+            raise
+        if conn is not None:
+            conn.close()
+        print(
+            f"  bozuk geçici veritabanı silindi ({path.name}) -- baştan başlanıyor",
+            file=sys.stderr,
         )
-    ]
-    if stale:
-        print(f"  önceki çalıştırmadan kalan geçici tablolar silindi: {', '.join(stale)}")
-        for table in stale:
-            conn.execute(f"DROP TABLE {table}")
+        path.unlink(missing_ok=True)
+        conn = _open_scratch(path)
 
     conn.execute(
         "CREATE TABLE tests (test_id INTEGER PRIMARY KEY, brand TEXT, model TEXT, age INTEGER)"
     )
     conn.execute("CREATE TABLE fails (test_id INTEGER, category TEXT, component TEXT)")
+    return conn
+
+
+def _open_scratch(path: Path | None) -> sqlite3.Connection:
+    """Baglantiyi acar ve hiz ayarlarini uygular."""
+    conn = sqlite3.connect(str(path) if path else ":memory:")
+    # Gecici calisma alani -- dayaniklilik gerekmiyor, hiz gerekiyor.
+    conn.execute("PRAGMA journal_mode = OFF")
+    conn.execute("PRAGMA synchronous = OFF")
+    conn.execute("PRAGMA temp_store = MEMORY")
     return conn
 
 
