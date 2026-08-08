@@ -18,7 +18,7 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import MetaData, create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 os.environ.setdefault(
@@ -47,12 +47,39 @@ import app.models  # noqa: E402,F401  (tüm modelleri Base.metadata'ya kaydeder)
 from app.main import app  # noqa: E402
 
 
+def _drop_everything(eng) -> None:
+    """
+    Test veritabanını VERİTABANINDA OLANA göre temizler, metadata'ya göre değil.
+
+    Önceden `Base.metadata.drop_all` kullanılıyordu ve bu, bir model
+    KALDIRILDIĞINDA test paketini tümüyle çalışmaz hâle getiriyordu:
+
+        cannot drop table vehicles because other objects depend on it
+        DETAIL: constraint listings_vehicle_id_fkey on table listings
+                depends on table vehicles
+
+    Sebep şu: `listings` modeli silindiği için metadata artık o tabloyu
+    tanımıyor, dolayısıyla düşüremiyor -- ama tablo veritabanında hâlâ
+    duruyor ve `vehicles`'a bir yabancı anahtarla bağlı olduğu için onun da
+    düşürülmesini engelliyor. Sonuç: veritabanına dokunan HER test setup'ta
+    hata veriyor. Değerleme modülü kaldırılınca (alembic 0009) tam olarak bu
+    yaşandı; 151 test birden hata verdi.
+
+    Yansıtma (reflect) bu bağı kalıcı olarak koparıyor: ne varsa o
+    düşürülür, bağımlılık sırası SQLAlchemy tarafından çözülür. Test
+    veritabanının zaten tek işi her oturumda sıfırdan kurulmak.
+    """
+    stale = MetaData()
+    stale.reflect(bind=eng)
+    stale.drop_all(bind=eng)
+
+
 @pytest.fixture(scope="session")
 def engine():
     eng = create_engine(TEST_DATABASE_URL, future=True)
     with eng.begin() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-    Base.metadata.drop_all(eng)
+    _drop_everything(eng)
     Base.metadata.create_all(eng)
     yield eng
     eng.dispose()

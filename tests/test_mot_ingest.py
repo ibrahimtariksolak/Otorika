@@ -889,6 +889,49 @@ def test_failures_before_tests_fails_loudly(tmp_path, lookup_file):
         conn.close()
 
 
+def test_open_scratch_closes_connection_when_pragma_fails(monkeypatch, tmp_path):
+    """
+    PRAGMA patlarsa bağlantı AÇIK KALMAMALI.
+
+    Windows'ta açık bir SQLite tanıtıcı dosyanın silinmesini engelliyor
+    (PermissionError [WinError 32]) ve bozuk dosyadan kurtarma yolu tam da
+    o silme adımına dayanıyor. Yani sızıntı, kurtarmayı imkânsız kılıyordu.
+    Linux'ta açık dosya silinebildiği için hata orada görünmüyordu -- bu
+    test işletim sisteminden bağımsız olarak sızıntının kendisine bakıyor.
+    """
+    import sqlite3 as _sqlite
+
+    from seed import mot_ingest
+
+    closed: list[bool] = []
+
+    class _Conn(_sqlite.Connection):
+        def execute(self, sql, *args, **kwargs):
+            if "PRAGMA" in sql:
+                raise _sqlite.DatabaseError("database disk image is malformed")
+            return super().execute(sql, *args, **kwargs)
+
+        def close(self):
+            closed.append(True)
+            super().close()
+
+    path = tmp_path / "bozuk.sqlite"
+    # `mot_ingest.sqlite3` global sqlite3 modulunun KENDISI; yamayi
+    # uygulamadan once gercek connect'i saklamazsak lambda kendi kendini
+    # cagirip sonsuz ozyinelemeye giriyor.
+    real_connect = _sqlite.connect
+    monkeypatch.setattr(
+        mot_ingest.sqlite3,
+        "connect",
+        lambda *args, **kwargs: real_connect(str(path), factory=_Conn),
+    )
+
+    with pytest.raises(_sqlite.DatabaseError):
+        mot_ingest._open_scratch(path)
+
+    assert closed, "PRAGMA patladığında bağlantı kapatılmalı"
+
+
 def test_corrupt_in_memory_db_still_raises(monkeypatch):
     """
     Bellek ici veritabaninda bozulma bir DOSYA sorunu olamaz.

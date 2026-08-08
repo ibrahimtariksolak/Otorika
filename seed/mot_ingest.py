@@ -426,12 +426,32 @@ def _scratch_db(path: Path | None) -> sqlite3.Connection:
 
 
 def _open_scratch(path: Path | None) -> sqlite3.Connection:
-    """Baglantiyi acar ve hiz ayarlarini uygular."""
+    """
+    Baglantiyi acar ve hiz ayarlarini uygular.
+
+    PRAGMA PATLARSA BAGLANTI KAPATILIR. Bozuk bir dosyada ilk PRAGMA
+    "database disk image is malformed" ile patliyor ve baglanti nesnesi hic
+    DONMEDIGI icin cagiran taraf onu kapatamiyordu. Windows'ta acik bir
+    SQLite tanitici dosyanin silinmesini engeller:
+
+        PermissionError: [WinError 32] Dosya baska bir islem tarafindan
+        kullanildigindan bu islem dosyaya erisemiyor
+
+    Yani _scratch_db'nin "bozuk dosyayi sil, bastan basla" kurtarma yolu --
+    kullaniciyi dosyayi elle silmekten kurtarmak icin yazilmis olan yol --
+    tam da ihtiyac duyuldugu anda, tam da gelistirmenin yapildigi isletim
+    sisteminde calismiyordu. Linux'ta acik dosya silinebildigi icin sorun
+    orada gorunmuyordu.
+    """
     conn = sqlite3.connect(str(path) if path else ":memory:")
-    # Gecici calisma alani -- dayaniklilik gerekmiyor, hiz gerekiyor.
-    conn.execute("PRAGMA journal_mode = OFF")
-    conn.execute("PRAGMA synchronous = OFF")
-    conn.execute("PRAGMA temp_store = MEMORY")
+    try:
+        # Gecici calisma alani -- dayaniklilik gerekmiyor, hiz gerekiyor.
+        conn.execute("PRAGMA journal_mode = OFF")
+        conn.execute("PRAGMA synchronous = OFF")
+        conn.execute("PRAGMA temp_store = MEMORY")
+    except BaseException:
+        conn.close()
+        raise
     return conn
 
 
