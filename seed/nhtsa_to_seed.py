@@ -43,7 +43,11 @@ import time
 from pathlib import Path
 from typing import Any
 
-from seed.nhtsa_config import cause_for_component, translate_component
+from seed.nhtsa_config import (
+    canonical_model,
+    cause_for_component,
+    translate_component,
+)
 from seed.redact import redact_free_text
 
 INPUT_FILE = Path(__file__).parent / "nhtsa_grouped.json"
@@ -121,6 +125,72 @@ def _confidence_for(count: int) -> str:
     if count >= 6:
         return "medium"
     return "low"
+
+
+def _canonicalize_models(groups: list[dict]) -> list[dict]:
+    """
+    Donanim kodlarini model adina cevirir ve gruplari YENIDEN BIRLESTIRIR.
+
+    NHTSA'nin model alani Alman markalarinda modeli degil donanim kodunu
+    tasiyor; sonucta tek bir araba secim agacinda onlarca parcaya
+    boluüyordu (BMW 3 Serisi -> 14 giris, Mercedes C -> 11 giris).
+
+    Yalnizca adi degistirmek YETMEZ: "320I / Motor" ile "328D / Motor"
+    artik ayni (model, bilesen) ciftine dustugu icin sikayet sayilari
+    TOPLANMALI. Toplamasaydik ayni araca ait iki ayri kayit uretilir ve
+    kullanici tekrar eden kartlar gorurdu.
+
+    Motosiklet kayitlari (canonical_model None dondurur) tamamen atilir.
+    """
+    merged: dict[tuple, dict] = {}
+    dropped = 0
+
+    for group in groups:
+        model = canonical_model(group["brand"], group["model"])
+        if model is None:
+            dropped += 1
+            continue
+
+        group = {**group, "model": model}
+        key = (
+            group["brand"],
+            model,
+            group.get("engine_code") or "-",
+            group["component"],
+        )
+        existing = merged.get(key)
+        if existing is None:
+            merged[key] = group
+            continue
+
+        # Ayni araca ait iki grup birlesiyor: sayilar toplanir, yil araligi
+        # BIRLESIM olur, ornek sikayetler bir araya gelir.
+        existing["complaint_count"] += group["complaint_count"]
+        for field in ("crash_count", "fire_count", "injury_count",
+                      "death_count", "towed_count"):
+            if field in existing and field in group:
+                existing[field] += group[field]
+        if group.get("year_from"):
+            existing["year_from"] = min(
+                existing.get("year_from") or group["year_from"], group["year_from"]
+            )
+        if group.get("year_to"):
+            existing["year_to"] = max(
+                existing.get("year_to") or group["year_to"], group["year_to"]
+            )
+        samples = existing.get("sample_complaints") or []
+        samples.extend(group.get("sample_complaints") or [])
+        existing["sample_complaints"] = samples[:5]
+
+    if dropped:
+        print(f"  {dropped} grup atıldı (otomobil değil)", file=sys.stderr)
+    if len(merged) != len(groups) - dropped:
+        print(
+            f"  model adları normalleştirildi: "
+            f"{len(groups) - dropped} grup -> {len(merged)} grup",
+            file=sys.stderr,
+        )
+    return list(merged.values())
 
 
 def _group_key(group: dict) -> str:
@@ -462,6 +532,8 @@ def main() -> None:
     groups = json.loads(input_path.read_text(encoding="utf-8"))
     if args.min_complaints:
         groups = [g for g in groups if g["complaint_count"] >= args.min_complaints]
+
+    groups = _canonicalize_models(groups)
 
     if args.mode == "llm":
         _confirm_cross_border_transfer(args.yes)

@@ -14,6 +14,8 @@ Bu dosya üç şeyi tanımlar:
 BRAND_MAP'te olmayan markalar ingest sırasında tamamen atlanır -- yani
 "Türkiye'de satılmayan Buick/GMC/Ram" gibi kayıtlar veritabanına hiç girmez.
 """
+import re
+
 from seed.tr_market import nhtsa_brand_map
 
 # NHTSA'daki marka adı (upper-case) -> OtoIQ'daki marka adı.
@@ -120,6 +122,166 @@ def split_model_and_engine(brand: str, model_text: str) -> tuple[str, str | None
     if len(parts) == 1:
         return parts[0], None
     return parts[0], " ".join(parts[1:])
+
+
+# --------------------------------------------------------------------------
+# Model adi normalizasyonu: donanim kodu != model
+# --------------------------------------------------------------------------
+#
+# NHTSA'nin "model" alani Alman markalarinda modeli degil DONANIM KODUNU
+# tasiyor. Sonuc: tek bir araba secim agacinda onlarca parcaya bolunuyordu.
+#
+#   BMW 3 Serisi   -> 14 ayri giris (3 Series, 320I, 328D, 330E, 340I...)
+#   Mercedes C     -> 11 ayri giris (C, C200, C250, C300, C350, C400...)
+#
+# Kullanici "3 Serisi" secince 111 kaydin ancak birkacini goruyordu.
+#
+# ADLANDIRMA TURKCE: uygulama Turkce, dolayisiyla "3 Series" degil
+# "3 Serisi". Ileride dil secenegi eklenirse burasi tek degisiklik noktasi.
+
+#: BMW motosikletleri. NHTSA otomobil ve motosikleti ayni veri setinde
+#: tutuyor; uygulama otomobil icin, bu kayitlar agaci kirletiyordu.
+_BMW_MOTORCYCLE = re.compile(
+    r"^(C6\d\d|F[678]\d\d[A-Z]*|G3\d\d|G6\d\dGS|K1\d{3}[A-Z]*|R\d{4}[A-Z]*"
+    r"|S1000[A-Z]*|HP\d|[CFGKRS])$",
+    re.IGNORECASE,
+)
+
+#: AMG rozetli Mercedes'lerin sayi kodlari. Bunlar ayri model sayilir --
+#: E43 bir "E Serisi donanimi" degil, ayri fiyat ve ayri ariza profili olan
+#: bir arac. Ayni ilke BMW'nin M modellerinde de gecerli.
+_AMG_NUMBERS = ("43", "45", "53", "55", "63", "65")
+
+#: Mercedes gövde ailesi onekleri -- uzun eslesme once denenmeli ki
+#: "GLE" arayan "GL"ye takilmasin.
+_MB_FAMILIES = (
+    "EQS", "EQE", "EQB", "EQA", "CLA", "CLS", "GLA", "GLB", "GLC", "GLE",
+    "GLK", "GLS", "SLK", "SLC", "GL", "ML", "SL", "GT",
+)
+
+
+def _titled(model: str) -> str:
+    """
+    Kurallarin hicbirine uymayan ad: yalnizca yazimi duzelt.
+
+    "METRIS" -> "Metris", "SPRINTER" -> "Sprinter". Kanonik markalarda
+    agac uretici kendi duzeltmesini uygulamadigi icin (bkz.
+    is_canonicalized_brand) bu is burada bitmeli.
+
+    Sesli harf iceren ad soylenebilir bir kelimedir ve kucultulur;
+    icermeyen ad kisaltmadir ve BUYUK kalir. Duz `.capitalize()`
+    "XM" -> "Xm" uretiyordu -- BMW XM gercek bir model adi.
+    """
+    if not model.isupper():
+        return model
+    if not (set(model) & set("AEIOU")):
+        return model
+    return model.capitalize()
+
+
+def _canonical_bmw(model: str) -> str | None:
+    """BMW model adi. None = kayit atilmali (motosiklet)."""
+    if _BMW_MOTORCYCLE.match(model):
+        return None
+    # ActiveHybrid hangi seriye ait oldugu belirtilmeden geliyor; seri
+    # atamak uydurma olurdu.
+    if model.upper() == "ACTIVEHYBRID":
+        return None
+
+    # M modelleri AYRI: M2/M3/M5 kendi baslarina birer arac, M240i/M340i
+    # ise M Performance -- ikisi de seri altina gomulmemeli. Ayri fiyat,
+    # ayri suspansiyon, ayri ariza profili.
+    if re.fullmatch(r"M\d{1,3}[A-Z]*", model, re.IGNORECASE):
+        return model.upper().replace("I", "i") if len(model) > 2 else model.upper()
+
+    # 320I, 328D, 750LXI -> ilk hane seriyi verir
+    match = re.fullmatch(r"(\d)\d\d[A-Z]*", model, re.IGNORECASE)
+    if match:
+        return f"{match.group(1)} Serisi"
+
+    # "3 Series" / "3 Serisi" -> "3 Serisi"
+    match = re.fullmatch(r"(\d)\s*SER(IES|ISI)", model, re.IGNORECASE)
+    if match:
+        return f"{match.group(1)} Serisi"
+
+    # i3, i4, i8, iX -- kaynakta "I3", "Ix" olarak geliyor
+    match = re.fullmatch(r"I(\d)", model, re.IGNORECASE)
+    if match:
+        return f"i{match.group(1)}"
+    if model.upper() == "IX":
+        return "iX"
+    return _titled(model)
+
+
+def _canonical_mercedes(model: str) -> str | None:
+    """Mercedes model adi. None = kayit atilmali."""
+    upper = model.upper()
+    # "AMG" tek basina model degil alt marka; "REDUNDANT" NHTSA'da gecen
+    # gercek bir cop kayit.
+    if upper in ("AMG", "REDUNDANT"):
+        return None
+
+    # AMG rozetli olanlar AYRI: E43, C63, GL63...
+    match = re.fullmatch(r"([A-Z]{1,3})(\d{2})", upper)
+    if match and match.group(2) in _AMG_NUMBERS:
+        return upper
+
+    # C200, E350, S560 -> "C Serisi". C204.9 gibi kasa kodlari da buraya.
+    match = re.fullmatch(r"([ABCES])\d{3}(\.\d)?[A-Z]*", upper)
+    if match:
+        return f"{match.group(1)} Serisi"
+
+    # Tek harf: A, B, C, E, S, G
+    if re.fullmatch(r"[ABCESG]", upper):
+        return f"{upper} Serisi"
+
+    match = re.fullmatch(r"([A-Z])\s*(CLASS|SER(IES|ISI))", upper)
+    if match:
+        return f"{match.group(1)} Serisi"
+
+    if re.fullmatch(r"R\d{3}", upper):
+        return "R Serisi"
+
+    # Govde ailesi: GLE350 -> GLE, CLA250 -> CLA, EQS450+ -> EQS
+    for family in sorted(_MB_FAMILIES, key=len, reverse=True):
+        if re.fullmatch(rf"{family}\d*\+?[A-Z]*", upper):
+            return family
+    return _titled(model)
+
+
+#: Marka basina normalizasyon. Listede olmayan markalarda model adi
+#: OLDUGU GIBI birakilir -- Toyota "Corolla", Ford "Focus" gibi adlar zaten
+#: gercek model adlari.
+_CANONICALIZERS = {
+    "BMW": _canonical_bmw,
+    "Mercedes-Benz": _canonical_mercedes,
+}
+
+
+def is_canonicalized_brand(brand: str) -> bool:
+    """
+    Bu markanin model adlari `canonical_model` tarafindan zaten NIHAI
+    bicime getiriliyor mu?
+
+    Arac agaci uretici bunu sormak zorunda: kendi yazim duzeltmesi
+    ("FOCUS" -> "Focus") kanonik adlarin uzerine yazarsa "iX" -> "Ix",
+    "CLA" -> "Cla" olur. Iki ayri dogru cevap olmaz; kanonik ad kazanir.
+    """
+    return brand in _CANONICALIZERS
+
+
+def canonical_model(brand: str, model: str) -> str | None:
+    """
+    Donanim kodunu model adina cevirir. None donerse kayit ATILMALI.
+
+    Yalnizca Alman premium markalarda is yapar; digerlerinde NHTSA'nin
+    model alani zaten gercek model adi tasiyor.
+    """
+    text = (model or "").strip()
+    if not text:
+        return None
+    fn = _CANONICALIZERS.get(brand)
+    return fn(text) if fn else text
 
 # NHTSA'nın "components" alanındaki sabit kategori adlarının Türkçesi.
 # LLM adımı çalışmadığında ya da hızlı bir önizleme istendiğinde kullanılır.

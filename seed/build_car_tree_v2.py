@@ -44,6 +44,8 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from seed.nhtsa_config import is_canonicalized_brand
+
 SEED_DIR = Path(__file__).parent
 EDITORIAL_FILE = SEED_DIR / "chronic_issues_seed.json"
 SEED_GLOB = "chronic_issues*.json"
@@ -136,7 +138,14 @@ def _canonical_names(
         key = (brand.lower(), model.lower())
         if key in canonical:
             continue
-        canonical[key] = editorial_names.get(key) or (_pretty(brand), _pretty(model))
+        if key in editorial_names:
+            canonical[key] = editorial_names[key]
+            continue
+        # BMW ve Mercedes'te model adi seed uretilirken zaten NIHAI bicime
+        # getirildi (bkz. nhtsa_config.canonical_model). Uzerine kendi
+        # yazim duzeltmemizi uygularsak "iX" -> "Ix", "CLA" -> "Cla" olur.
+        pretty_model = model if is_canonicalized_brand(brand) else _pretty(model)
+        canonical[key] = (_pretty(brand), pretty_model)
     return canonical
 
 
