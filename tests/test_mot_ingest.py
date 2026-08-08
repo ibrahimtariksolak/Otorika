@@ -51,12 +51,27 @@ def lookup_file(tmp_path: Path) -> Path:
 
 
 def _write_results(path: Path, rows: list[dict]) -> None:
+    """
+    test_result dosyasi yazar. `test_class_id` YAZILMAZ -- boylece mevcut
+    testler sutunun yoklugunda hattin calismaya devam ettigini de dogrular.
+    Sinif filtresinin kendisi asagida ayri fixture'la sinaniyor.
+    """
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(
             handle,
             fieldnames=["test_id", "make", "model", "first_use_date",
                         "test_result", "test_type"],
         )
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _write_results_full(path: Path, rows: list[dict]) -> None:
+    """DVSA'nin gercek sutun duzeni -- test_class_id dahil, boru ayracli."""
+    fields = ["test_id", "test_class_id", "test_type", "test_result",
+              "make", "model", "first_use_date"]
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields, delimiter="|")
         writer.writeheader()
         writer.writerows(rows)
 
@@ -685,6 +700,191 @@ def test_scratch_db_recovers_from_corrupt_file(tmp_path):
     try:
         conn.execute("INSERT INTO tests VALUES (1, 'Peugeot', '308', 8)")
         assert conn.execute("SELECT COUNT(*) FROM tests").fetchone()[0] == 1
+    finally:
+        conn.close()
+
+
+# --------------------------------------------------------------------------
+# Test sinifi: motosiklet muayeneleri otomobil istatistigine karisiyordu
+# --------------------------------------------------------------------------
+#
+# DVSA `test_class_id` alani HIC filtrelenmiyordu. 2023 verisinin ilk 3
+# milyon satirinda olculen kirlilik:
+#
+#     Honda %9,4  Suzuki %7,9  BMW %1,6  ->  motosiklet (sinif 1/2)
+#     genelde %3,1                       ->  yuk araci (sinif 7)
+#
+# Bu hata iki katmanliydi. Yalnizca ilgili markalarin oranini bozmakla
+# kalmiyor, motosikletler baseline'in PAYDASINA da girdigi icin TUM
+# karsilastirmalari kaydiriyordu.
+
+
+def _row(test_id, make, model, cls="4", result="P", ttype="NT"):
+    return {"test_id": test_id, "test_class_id": cls, "test_type": ttype,
+            "test_result": result, "make": make, "model": model,
+            "first_use_date": "2016-06-01"}
+
+
+def _load_full(tmp_path, rows, sample=1):
+    path = tmp_path / "full.csv"
+    _write_results_full(path, rows)
+    conn = _scratch_db(None)
+    try:
+        load_tests(conn, path, 2024, sample)
+        return conn.execute(
+            "SELECT brand, model, COUNT(*) FROM tests GROUP BY brand, model"
+        ).fetchall()
+    finally:
+        conn.close()
+
+
+def test_motorcycles_are_excluded(tmp_path):
+    """
+    Honda hem motosiklet hem otomobil satar. Sınıf 1/2 kayıtları otomobil
+    havuzuna girerse fren ve süspansiyon oranları anlamını yitirir.
+    """
+    rows = [_row(i, "HONDA", "CIVIC", cls="4") for i in range(100)]
+    rows += [_row(1000 + i, "HONDA", "CBR600", cls="1") for i in range(50)]
+    rows += [_row(2000 + i, "HONDA", "PCX125", cls="2") for i in range(50)]
+
+    counts = dict((m, n) for _b, m, n in _load_full(tmp_path, rows))
+    assert counts == {"Civic": 100}, f"motosiklet sızdı: {counts}"
+
+
+def test_goods_vehicles_and_buses_are_excluded(tmp_path):
+    """Sınıf 5 (otobüs) ve 7 (yük aracı) binek araç istatistiği değildir."""
+    rows = [_row(i, "PEUGEOT", "308", cls="4") for i in range(100)]
+    rows += [_row(1000 + i, "PEUGEOT", "BOXER", cls="7") for i in range(60)]
+    rows += [_row(2000 + i, "PEUGEOT", "BOXER", cls="5") for i in range(60)]
+
+    counts = dict((m, n) for _b, m, n in _load_full(tmp_path, rows))
+    assert counts == {"308": 100}, f"binek dışı araç sızdı: {counts}"
+
+
+def test_missing_class_column_does_not_stop_the_pipeline(tmp_path, capsys):
+    """
+    Sütun yoksa hat durmamalı ama SESSİZ de kalmamalı: filtrelenemeyen
+    veriyi filtrelenmiş sanmak, tam da bu hatanın ilk hâliydi.
+    """
+    path = tmp_path / "r.csv"
+    _write_results(path, [
+        {"test_id": i, "make": "PEUGEOT", "model": "308",
+         "first_use_date": "2016-06-01", "test_result": "P", "test_type": "NT"}
+        for i in range(10)
+    ])
+    conn = _scratch_db(None)
+    try:
+        assert load_tests(conn, path, 2024) == 10
+    finally:
+        conn.close()
+    assert "test_class_id" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------
+# Muayene sonucu: terk edilen testler paydayi sisiriyordu
+# --------------------------------------------------------------------------
+#
+# `test_result` sutunu _require listesindeydi ama HIC OKUNMUYORDU --
+# kaybolmus bir filtrenin klasik izi. DVSA sonuc kodlari (mdr_test_outcome):
+#
+#     P Passed | F Failed | PRS Pass with Rectification at Station
+#     ABA Abandoned | ABR/ABRVE Aborted | R Refused
+#
+# Son uc grup muayenenin YAPILMADIGI kayitlardir. Paydaya girince "muayeneye
+# giren arac" sayisi siser ve ariza orani OLDUGUNDAN DUSUK cikar. 2023
+# verisinin ilk 3 milyon satirinda %0,58'i bu durumda.
+
+
+@pytest.mark.parametrize("code", ["ABA", "ABR", "ABRVE", "R"])
+def test_incomplete_inspections_are_not_counted(tmp_path, code):
+    rows = [_row(i, "PEUGEOT", "308") for i in range(100)]
+    rows += [_row(1000 + i, "PEUGEOT", "308", result=code) for i in range(40)]
+
+    counts = dict((m, n) for _b, m, n in _load_full(tmp_path, rows))
+    assert counts == {"308": 100}, (
+        f"{code} paydaya girdi: arıza oranı olduğundan düşük çıkar"
+    )
+
+
+def test_pass_with_rectification_is_counted(tmp_path):
+    """
+    PRS gerçek bir muayenedir: araç kalmış, istasyonda onarılmıştır. Red
+    kalemleri test_item'da durur, dolayısıyla hem paya hem paydaya girmeli.
+    """
+    rows = [_row(i, "PEUGEOT", "308", result="PRS") for i in range(100)]
+    counts = dict((m, n) for _b, m, n in _load_full(tmp_path, rows))
+    assert counts == {"308": 100}
+
+
+# --------------------------------------------------------------------------
+# Red kalemleri: ornekleme ikinci gecise uygulanmiyordu
+# --------------------------------------------------------------------------
+#
+# `fails` tablosuna dosyadaki HER eslesen kalem yaziliyordu -- markasi
+# tutmayan, yasi disarida kalan, orneklemede elenen testlerinki dahil.
+# Sonuc dogruydu (build_stats INNER JOIN yapiyor) ama --sample 10 yalnizca
+# ilk gecisi hizlandiriyor, ikinci gecis yine 1,98 GB'lik test_item
+# dosyasinin tamamini SQLite'a yaziyordu.
+
+
+def test_failures_of_unknown_tests_are_not_stored(tmp_path, lookup_file):
+    """
+    `tests` tablosunda karşılığı olmayan red kalemi geçici veritabanına
+    hiç girmemeli -- sonucu değiştirmez, diski ve süreyi değiştirir.
+    """
+    results = [
+        {"test_id": i, "make": "PEUGEOT", "model": "308",
+         "first_use_date": "2016-06-01", "test_result": "F", "test_type": "NT"}
+        for i in range(50)
+    ]
+    # 50 tanesi bilinen teste, 500 tanesi HIC yuklenmemis testlere ait.
+    items = [{"test_id": i, "rfr_id": 5431, "rfr_type_code": "F"} for i in range(50)]
+    items += [{"test_id": 900_000 + i, "rfr_id": 5431, "rfr_type_code": "F"}
+              for i in range(500)]
+
+    results_path, items_path = tmp_path / "r.csv", tmp_path / "i.csv"
+    _write_results(results_path, results)
+    _write_items(items_path, items)
+
+    conn = _scratch_db(None)
+    try:
+        load_tests(conn, results_path, 2024)
+        stored = load_failures(conn, items_path, load_item_categories(lookup_file))
+        assert stored == 50, f"ilgisiz kalemler yazıldı: {stored}"
+    finally:
+        conn.close()
+
+
+def test_sampling_shrinks_the_failures_table(tmp_path, lookup_file):
+    """`--sample` ikinci geçişte de yer kazandırmalı."""
+    results, items = _fleet_sampled("PEUGEOT", "308 HDI", 100_000, 4000, 1.0)
+    results_path, items_path = tmp_path / "r.csv", tmp_path / "i.csv"
+    _write_results(results_path, results)
+    _write_items(items_path, items)
+    mapping = load_item_categories(lookup_file)
+
+    def stored(sample):
+        conn = _scratch_db(None)
+        try:
+            load_tests(conn, results_path, 2024, sample)
+            return load_failures(conn, items_path, mapping)
+        finally:
+            conn.close()
+
+    assert stored(5) < stored(1) / 3
+
+
+def test_failures_before_tests_fails_loudly(tmp_path, lookup_file):
+    """
+    Sıra yanlışsa sessizce sıfır arıza üretmek yerine patlamalı: "hiç
+    arıza yok" görünen bir çıktı, veri görünümlü bir uydurmadır.
+    """
+    items_path = tmp_path / "i.csv"
+    _write_items(items_path, [{"test_id": 1, "rfr_id": 5431, "rfr_type_code": "F"}])
+    conn = _scratch_db(None)
+    try:
+        with pytest.raises(SystemExit, match="load_tests"):
+            load_failures(conn, items_path, load_item_categories(lookup_file))
     finally:
         conn.close()
 

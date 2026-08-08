@@ -37,3 +37,11 @@ dft_item_group_extract.csv
 lookup.zip
 /mot.sqlite
 *.sqlite
+
+# Elle alinan PostgreSQL yedekleri. DEVAM.md alembic damgasini duzeltmeden
+# once `pg_dump ... > yedek.sql` almayi soyluyor; cikan dosya 100 MB'i
+# asiyor ve repo kokunde duruyor. Yedek surume girmemeli: hem buyuk, hem de
+# icinde kullanici tablolari var (KVKK).
+yedek.sql
+*.dump
+*.sql.gz

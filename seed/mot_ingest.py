@@ -74,6 +74,41 @@ SOURCE_NOTE = (
 MIN_TESTS_PER_GROUP = 30      # bir (marka, model, yas) grubu icin en az test
 MIN_TESTS_FOR_BASELINE = 500  # bir yas grubunun baseline'i icin en az test
 
+#: MOT test sinifi -- DVSA `test_class_id` alani.
+#
+# 1, 2 : motosiklet ve motosiklet+sepet
+# 3    : uc tekerlekli hafif arac (<=450 kg)
+# 4    : BINEK ARAC ve <=3.000 kg hafif ticari  <-- OtoIQ'nun ilgilendigi sinif
+# 5    : 13+ koltuklu ozel otobus
+# 7    : 3.000-3.500 kg yuk araci
+#
+# Bu filtre onceden HIC YOKTU ve sessiz bir karisim uretiyordu: ayni marka
+# adi altinda motosiklet ve otomobil muayeneleri ayni havuza giriyordu.
+# 2023 verisinin ilk 3 milyon satirinda olculen kirlilik:
+#
+#     Honda    %9,4 motosiklet      Suzuki  %7,9 motosiklet
+#     BMW      %1,6 motosiklet      genel   %3,1 sinif 7 (yuk araci)
+#
+# Motosikletin fren ve suspansiyon ariza profili otomobilinkine benzemez;
+# ustelik bu kayitlar baseline'in paydasina da giriyordu, yani yalnizca
+# ilgili markalari degil TUM karsilastirmalari kaydiriyordu.
+PASSENGER_CAR_TEST_CLASS = "4"
+
+#: TAMAMLANMIS muayene sonuclari -- DVSA `test_result` alani.
+#
+# P    Passed
+# F    Failed
+# PRS  Pass with Rectification at Station (arac kaldi, yerinde onarildi --
+#      red kalemleri test_item'da duruyor, dolayisiyla ariza sayilmasi dogru)
+#
+# Disarida birakilanlar: ABA (Abandoned), ABR/ABRVE (Aborted), R (Refused).
+# Bunlar muayenenin YAPILMADIGI kayitlardir. Paydaya girerlerse "muayeneye
+# giren arac" sayisi sisip ariza orani OLDUGUNDAN DUSUK cikar.
+#
+# `test_result` sutunu _require listesinde vardi ama HIC OKUNMUYORDU --
+# kaybolmus bir filtrenin klasik izi.
+COMPLETED_RESULTS = frozenset({"P", "F", "PRS"})
+
 csv.field_size_limit(1_000_000)
 
 
@@ -415,10 +450,17 @@ def _open_scratch(path: Path | None) -> sqlite3.Connection:
 # olabilir ve bas taraf filoyu temsil etmeyebilir. Sayac her N'de bir
 # aldigi icin kesit dosyanin tamamina yayilir.
 #
-# Red kalemleri tarafinda ornekleme YOK: build_stats `fails` tablosunu
-# `tests` ile INNER JOIN yapiyor, dolayisiyla orneklenmemis testlerin
-# kalemleri zaten sayilmiyor. Orada da filtrelemek, iki gecisi hizali
-# tutma zorunlulugu getirir ve hataya acik olurdu.
+# Red kalemleri tarafinda AYRI bir ornekleme karari YOK -- ve olmamali:
+# ornekleme test_id kumesiyle tanimli, dolayisiyla `fails` tarafinda dogru
+# davranis "tests'te olmayan test_id'yi hic yazmamak"tir. Bu, ayri bir
+# sayac tutmadan hizali kalmayi saglar (bkz. load_failures).
+#
+# Onceden fails tablosuna DOSYADAKI HER eslesen kalem yaziliyordu. Sonuc
+# dogruydu (build_stats INNER JOIN yapiyor) ama bedeli agirdi:
+#   * --sample 10 yalnizca ilk gecisi hizlandiriyordu; ikinci gecis yine
+#     tum test_item dosyasini (2023 icin 1,98 GB) yaziyordu.
+#   * Gecici SQLite, ise yaramayacak on milyonlarca satirla sisiyordu --
+#     ve `ix_fails_test` indeksi hepsinin uzerine kuruluyordu.
 
 
 def load_tests(
@@ -431,6 +473,9 @@ def load_tests(
     (retest) haric tutulur -- ayni arac ayni yil iki kez sayilirsa ariza
     orani yapay olarak sisirilir.
 
+    Ayrica YALNIZCA binek arac sinifi (test_class_id = 4) ve TAMAMLANMIS
+    muayeneler alinir; bkz. PASSENGER_CAR_TEST_CLASS ve COMPLETED_RESULTS.
+
     [sample] > 1 ise TUM FILTRELERDEN GECEN her `sample` kayittan biri
     alinir (bkz. yukaridaki ornekleme notu). Oranlar dogru kalir -- pay ve
     payda birlikte kuculur -- ama az sayida ornegi olan model/yas gruplari
@@ -439,15 +484,38 @@ def load_tests(
     """
     inserted = 0
     qualified = 0  # tum filtrelerden gecen kayit sayaci -- ornekleme buna bakar
+    dropped_class = 0
+    dropped_result = 0
     batch: list[tuple[int, str, str, int]] = []
 
     with open_table(path) as reader:
         _require(reader, {"test_id", "make", "model", "first_use_date", "test_result"}, path)
         has_type = "test_type" in (reader.fieldnames or [])
+        has_class = "test_class_id" in (reader.fieldnames or [])
+        if not has_class:
+            # Sessizce devam etmek, motosiklet muayenelerinin otomobil
+            # istatistigine karismasi demek. Durdurmuyoruz (eski bir kesit
+            # dosyasi da islenebilmeli) ama yuksek sesle soyluyoruz.
+            print(
+                f"  UYARI: {path.name} içinde test_class_id sütunu yok -- "
+                "motosiklet/kamyonet muayeneleri ayıklanamıyor.",
+                file=sys.stderr,
+            )
 
         for seen, row in enumerate(reader, 1):
             if has_type and (row.get("test_type") or "").strip().upper() not in ("NT", "N", ""):
                 continue  # tekrar testi / yeniden inceleme -- sayma
+
+            if has_class and (row.get("test_class_id") or "").strip() != PASSENGER_CAR_TEST_CLASS:
+                dropped_class += 1
+                continue  # motosiklet, otobus, yuk araci -- binek degil
+
+            # Bos birakilmis sonuc "bilinmiyor" demek; ayiklamiyoruz ki
+            # eksik bir sutun degeri sessizce filo kaybina yol acmasin.
+            result = (row.get("test_result") or "").strip().upper()
+            if result and result not in COMPLETED_RESULTS:
+                dropped_result += 1
+                continue  # terk edilmis / iptal / reddedilmis -- muayene yapilmadi
 
             brand = BRAND_MAP.get((row.get("make") or "").strip().upper())
             if brand is None:
@@ -485,6 +553,12 @@ def load_tests(
     if batch:
         conn.executemany("INSERT OR IGNORE INTO tests VALUES (?,?,?,?)", batch)
     conn.commit()
+    if dropped_class or dropped_result:
+        print(
+            f"  ayıklandı: {dropped_class:,} binek dışı araç, "
+            f"{dropped_result:,} tamamlanmamış muayene",
+            file=sys.stderr,
+        )
     return inserted
 
 
@@ -499,9 +573,27 @@ def load_failures(
     Yalnizca aracin muayeneden KALMASINA sebep olan kalemler sayilir;
     "advisory" (tavsiye) notlari sayilmaz -- tavsiye bir ariza degil,
     "bunu takip edin" uyarisidir ve orana katilirsa oran sisirilir.
+
+    ONCE `load_tests` CAGRILMIS OLMALI: yalnizca `tests` tablosunda karsiligi
+    olan test_id'ler yazilir. Boylece marka/yas/sinif filtrelerinden ve
+    orneklemeden elenen muayenelerin kalemleri gecici veritabanina hic
+    girmez. Sonucu degistirmez (build_stats zaten INNER JOIN yapiyordu),
+    disk ve suresi degisir.
     """
-    inserted = 0
-    batch: list[tuple[int, str, str]] = []
+    batch: list[tuple[int, str, str, int]] = []
+
+    # `tests.test_id` INTEGER PRIMARY KEY, yani rowid -- EXISTS aramasi
+    # ek indeks gerektirmez.
+    insert_sql = (
+        "INSERT INTO fails SELECT ?,?,? "
+        "WHERE EXISTS (SELECT 1 FROM tests WHERE test_id = ?)"
+    )
+    if not conn.execute("SELECT 1 FROM tests LIMIT 1").fetchone():
+        raise SystemExit(
+            "load_failures, boş bir `tests` tablosuyla çağrıldı -- "
+            "önce load_tests çalıştırılmalı. Aksi hâlde hiçbir red sebebi "
+            "kaydedilmez ve arıza oranı sıfır çıkar."
+        )
 
     with open_table(path) as reader:
         _require(reader, {"test_id", "rfr_id"}, path)
@@ -528,16 +620,18 @@ def load_failures(
                 continue
 
             category, component = mapped
-            batch.append((test_id, category.value, component))
-            inserted += 1
+            batch.append((test_id, category.value, component, test_id))
             if len(batch) >= 50_000:
-                conn.executemany("INSERT INTO fails VALUES (?,?,?)", batch)
+                conn.executemany(insert_sql, batch)
                 batch.clear()
 
     if batch:
-        conn.executemany("INSERT INTO fails VALUES (?,?,?)", batch)
+        conn.executemany(insert_sql, batch)
     conn.commit()
     conn.execute("CREATE INDEX ix_fails_test ON fails(test_id)")
+    # Sayimi tablodan okuyoruz: EXISTS suzgeci satirlarin bir kismini
+    # yazmadigi icin "eslesen satir" sayaci gercekte kaydedileni vermez.
+    inserted = conn.execute("SELECT COUNT(*) FROM fails").fetchone()[0]
     return inserted
 
 

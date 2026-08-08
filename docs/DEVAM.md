@@ -2,7 +2,7 @@
 
 > Bu dosya uzun bir çalışma oturumunun devrini sağlamak için yazıldı.
 > Yeni sohbete başlarken bunu okutun.
-> Son güncelleme: commit `b33bc85`
+> Son güncelleme: MOT hattı filtre düzeltmeleri
 
 ---
 
@@ -10,12 +10,12 @@
 
 Her yeni PowerShell'de önce: `cd D:\OTOIQ` ve `.\.venv\Scripts\activate`
 
-```powershell
-git push origin main          # 2 commit bekliyor
+`main` = `origin/main`, push bekleyen bir şey yok. `yedek.sql` alınmış
+durumda (repo kökünde, artık `.gitignore`'da).
 
+```powershell
 # 1) Şema kayması — alembic damgası şemadan ileride
 python -m scripts.check_schema        # ölçer, komutları yazar
-docker compose exec db pg_dump -U otoiq otoiq > yedek.sql
 alembic stamp 0005
 alembic upgrade head
 python -m scripts.check_schema        # doğrula
@@ -33,6 +33,11 @@ python -m seed.load_mot --file seed/mot_stats.json --replace-year 2023
 `--sample 10` ~15–20 dk sürer. Tam tarama saatler alır ve yarıda kesilirse
 hiçbir çıktı üretmez.
 
+> Bu hattı **daha önce çalıştırmadıysanız iyi olmuş**: aşağıdaki üç filtre
+> hatası düzeltilmeden üretilen `mot_stats.json` motosiklet ve kamyonet
+> muayenelerini de içerecekti. `seed/mot_stats.json` hâlâ boş (2 bayt),
+> yani veritabanına kirli veri girmemiş.
+
 ---
 
 ## 2. Proje durumu
@@ -40,7 +45,7 @@ hiçbir çıktı üretmez.
 | | |
 |---|---|
 | Yığın | FastAPI + PostgreSQL/pgvector · Next.js 16 · Flutter |
-| Test | 451 geçiyor |
+| Test | 463 geçiyor |
 | Lint | ruff temiz · tsc temiz · `flutter analyze` temiz |
 | Kronik arıza kaydı | ~8.831 (NHTSA) + 285 (editoryal) |
 | Seçim ağacı | 35 marka, 461 model |
@@ -69,15 +74,57 @@ modelleri (M2, M240i, E43, GL63) kullanıcı kararıyla **ayrı** tutuluyor.
 BMW motosikletleri atıldı.
 
 **Büyük `test_id`'lerde float yuvarlaması.** `int(float(x))` 2^53 üstünü
-bozuyordu → farklı testler aynı id'ye düşüp `INSERT OR IGNORE` ile eleniyordu
-→ payda küçülür, **arıza oranı olduğundan yüksek çıkardı.** En tehlikeli
-hataydı; sessizce makul görünen yanlış istatistik üretecekti.
+bozuyordu. Düzeltme doğru ve ucuz bir sigorta, ama gerekçesi ölçümle
+doğrulanmadı — bkz. §3b.
 
 **Muayene verisinin okuma yolu hiç yoktu.** `inspection_stats` tablosu,
 migration'ı ve veri hattı vardı ama hiçbir kod okumuyordu. Rapora bağlandı.
 
 **Eksik migration tüm raporu düşürüyordu.** Artık yalnızca "tablo yok"
 hatası yakalanıp günlüğe yazılıyor; rapor çalışmaya devam ediyor.
+
+---
+
+## 3b. MOT hattı: üç filtre hatası (ham veriyle doğrulandı)
+
+Hepsi testli ve mutasyonla sınandı. Ölçümler `dft_test_result_2023.zip`
+dosyasının ilk 3 milyon satırından.
+
+**Motosiklet ve kamyonet muayeneleri otomobil havuzuna karışıyordu.**
+DVSA `test_class_id` alanı **hiç filtrelenmiyordu**. Ölçülen kirlilik:
+Honda %9,4 · Suzuki %7,9 · BMW %1,6 motosiklet (sınıf 1/2); genelde %3,1
+yük aracı (sınıf 7). Hata iki katmanlıydı — motosikletler baseline'ın
+**paydasına** da girdiği için yalnızca o markaların değil **tüm**
+karşılaştırmaların ölçeğini kaydırıyordu. Artık yalnızca sınıf 4 (binek).
+
+**Terk edilen muayeneler paydayı şişiriyordu.** `test_result` sütunu
+`_require` listesindeydi ama **hiç okunmuyordu** — kaybolmuş bir filtrenin
+klasik izi. ABA/ABR/ABRVE/R kodları muayenenin *yapılmadığı* kayıtlardır
+(ölçülen: %0,58) ve paydaya girince arıza oranı olduğundan **düşük**
+çıkıyordu. PRS (istasyonda onarılıp geçen) bilinçli olarak sayılıyor:
+araç gerçekten kalmış, red kalemleri `test_item`'da duruyor.
+
+**`--sample` ikinci geçişe uygulanmıyordu.** `fails` tablosuna dosyadaki
+her eşleşen kalem yazılıyordu — markası tutmayan, yaşı dışarıda kalan,
+örneklemede elenen testlerinki dahil. Sonuç doğruydu (`build_stats` zaten
+INNER JOIN yapıyor) ama `--sample 10` yalnızca ilk geçişi hızlandırıyor,
+ikinci geçiş yine 1,98 GB'lik `test_item` dosyasının tamamını SQLite'a
+yazıp üzerine indeks kuruyordu. Artık `tests`'te karşılığı olmayan kalem
+hiç yazılmıyor.
+
+### Notlardaki iki kök neden düzeltmesi
+
+**`test_id % N == 0` neden SIFIR seçmişti:** float yuvarlaması yüzünden
+değil — **DVSA test_id değerlerinin tamamı tek sayı.** 800 bin satırlık
+ölçümde `test_id % 10` dağılımı yalnızca {1, 3, 5, 7, 9}, her biri ~%20.
+Çift sayı hiç yok, dolayısıyla `% 10 == 0` hiçbir zaman tutmuyor.
+
+**2^53 eşiği bu veri setinde aşılmıyor:** ölçülen `test_id` aralığı
+755 – 1.999.996.901 (≈2×10⁹), 2^53'ün (≈9×10¹⁵) yedi kat mertebe altında.
+Yani float yuvarlaması bu veride **hiç tetiklenmemişti**; `_int`
+düzeltmesi gelecek yıllara karşı sigortadır, düzelttiği somut bir sayı
+kayması değil. Notlarda "en tehlikeli hata" diye kayıtlıydı; asıl
+tehlikeli olan yukarıdaki sınıf filtresiydi.
 
 ---
 
@@ -128,4 +175,11 @@ olarak ertelendi.
 - `open.data.dvsa.gov.uk/mot-anonymised/` **listelemeye kapalı**; doğru yer
   [data.gov.uk veri seti sayfası](https://www.data.gov.uk/dataset/c63fca52-ae4c-4b75-bab5-8b4735e1a4c9/anonymised-mot-tests-and-results).
 - Ham DVSA dosyaları ve `mot.sqlite` `.gitignore`'da; repo köküne
-  taşınırlarsa `git add -A` 1,5 GB'ı stage'lemeye çalışır.
+  taşınırlarsa `git add -A` 1,5 GB'ı stage'lemeye çalışır. `yedek.sql`
+  (pg_dump çıktısı, 124 MB) aynı tuzağa düşüyordu — o da eklendi.
+- 2023 arşivlerinden **yalnızca `test_result.csv` deflate64**;
+  `test_item.csv` düz deflate. Yani hata ilk dosyada çıkar, ikincisinde
+  çıkmaz — "bir tanesi açıldı, sorun yok" diye düşünmeyin.
+- `lookup.zip` içindeki `mdr_test_outcome.csv` ve `mdr_test_type.csv`
+  küçük dosyalar ve kod tablolarının **resmî listesi**. Filtre yazmadan
+  önce bunlara bakın; sınıf/sonuç hataları tam da bakılmadığı için oluştu.
