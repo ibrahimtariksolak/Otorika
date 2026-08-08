@@ -1,9 +1,15 @@
 # OtoIQ
 
-Araç arıza teşhisi (RAG destekli), kronik arıza istihbaratı ve ikinci el
-değerlemeyi tek veri modelinde birleştiren platform. Backend (FastAPI), web
-arayüzü (Next.js) ve mobil uygulama (Flutter) aynı API'yi paylaşır. Tam ürün
-konsepti için proje kökündeki `otoiq-proje-spesifikasyonu.md` dosyasına bakın.
+Araç arıza teşhisi (RAG destekli) ve kronik arıza istihbaratını tek veri
+modelinde birleştiren platform. Backend (FastAPI), web arayüzü (Next.js) ve
+mobil uygulama (Flutter) aynı API'yi paylaşır. Tam ürün konsepti için proje
+kökündeki `otoiq-proje-spesifikasyonu.md` dosyasına bakın.
+
+> Spesifikasyondaki **Modül B (ikinci el değerleme)** koddan kaldırıldı
+> (alembic 0009). Uçları kimlik doğrulaması istemiyordu, fiyat tahmini
+> marka/modeli hiç kullanmayan sabit bir formüldü ve ürettiği `risk_score`
+> projenin "puan verilmiyor" ilkesini ihlal ediyordu. Gerçek ilan verisi
+> olmadan değerleme yapılamaz; yeniden ele alınırsa sıfırdan yazılmalı.
 
 ## Proje yapısı
 
@@ -26,15 +32,15 @@ app/
   core/config.py        Ayarlar (pydantic-settings, .env'den okur)
   db/                    SQLAlchemy session + declarative base
   models/                Vehicle, HealthPassport, ChronicIssue, DiagnosisRequest,
-                          Listing, ValuationReport, ServiceProvider, User...
+                          InspectionStat, ServiceProvider, User...
   schemas/                Pydantic request/response şemaları
   services/
     diagnosis_service.py       Modül A: RAG + Claude tool-calling ile teşhis
     chronic_issue_service.py   Modül D: pgvector benzerlik araması
     embedding_service.py       Voyage AI / yerel stub embedding sağlayıcısı
-    valuation_service.py       Modül B: kural tabanlı fiyat tahmini + kronik arıza riski
+    inspection_stat_service.py Muayene (UK MOT) istatistiklerini rapora hazırlar
     health_score_service.py    Modül C: sağlık pasaportu skorlama
-  api/v1/                 Route'lar (vehicles, diagnosis, chronic-issues, valuation, health-passport)
+  api/v1/                 Route'lar (vehicles, diagnosis, chronic-issues, health-passport)
 ```
 
 ## Kurulum

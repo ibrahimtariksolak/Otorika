@@ -27,7 +27,7 @@ from app.models.chronic_issue import (
 from app.models.issue_confirmation import IssueConfirmation
 from app.models.maintenance import ReportQuery
 from app.models.user import User
-from app.models.valuation import DiagnosisRequest
+from app.models.diagnosis import DiagnosisRequest
 from app.models.vehicle import Vehicle
 from app.schemas.admin import (
     AdminStats,

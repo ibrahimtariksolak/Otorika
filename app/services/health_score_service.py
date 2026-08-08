@@ -9,7 +9,7 @@ etki (recency weighting) eklenmelidir.
 from sqlalchemy.orm import Session
 
 from app.models.health_passport import HealthPassport
-from app.models.valuation import DiagnosisRequest, DiagnosisStatus
+from app.models.diagnosis import DiagnosisRequest, DiagnosisStatus
 
 _URGENCY_PENALTY = {"low": 2, "medium": 5, "high": 10, "critical": 20}
 

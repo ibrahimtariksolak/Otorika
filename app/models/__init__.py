@@ -10,5 +10,5 @@ from app.models.issue_confirmation import IssueConfirmation  # noqa: F401
 from app.models.maintenance import MaintenanceRecord, ReportQuery  # noqa: F401
 from app.models.service_provider import Appointment, ServiceProvider  # noqa: F401
 from app.models.user import User  # noqa: F401
-from app.models.valuation import DiagnosisRequest, Listing, ValuationReport  # noqa: F401
+from app.models.diagnosis import DiagnosisRequest  # noqa: F401
 from app.models.vehicle import Vehicle  # noqa: F401

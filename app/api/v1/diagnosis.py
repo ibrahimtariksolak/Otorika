@@ -7,7 +7,7 @@ from app.api.deps import get_current_user
 from app.core.rate_limit import enforce_diagnosis_rate_limit
 from app.db.session import get_db
 from app.models.user import User
-from app.models.valuation import DiagnosisRequest
+from app.models.diagnosis import DiagnosisRequest
 from app.models.vehicle import Vehicle
 from app.schemas.diagnosis import DiagnosisCreate, DiagnosisRead
 from app.services.diagnosis_service import run_diagnosis

@@ -1,14 +1,20 @@
 """
-Modül A (teşhis) ve Modül B (değerleme) modelleri.
+Modül A — teşhis modeli.
 
-DiagnosisRequest kronik arıza eşleşmesini (matched_chronic_issue_id) doğrudan
-üzerinde taşır — bu, "AI teşhisi kronik arıza veritabanına dayandı mı"
-sorusunu veritabanı seviyesinde izlenebilir kılar.
+Bu sınıf daha önce `app/models/valuation.py` içinde yaşıyordu. Değerleme
+modülü kaldırılırken (bkz. alembic 0009) buraya taşındı: teşhis canlı ve
+her yerde kullanılıyor, değerleme ise hiçbir arayüze bağlı olmayan yarım
+bir özellikti. İkisinin aynı dosyayı paylaşması yalnızca ilk şemadan
+kalma bir tesadüftü.
+
+DiagnosisRequest kronik arıza eşleşmesini (matched_chronic_issue_id)
+doğrudan üzerinde taşır — bu, "AI teşhisi kronik arıza veritabanına
+dayandı mı" sorusunu veritabanı seviyesinde izlenebilir kılar.
 """
 import enum
 import uuid
 
-from sqlalchemy import Enum, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import Enum, ForeignKey, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -93,45 +99,3 @@ class DiagnosisRequest(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         if self.llm_raw_response:
             return self.llm_raw_response.get("based_on_known_chronic_issue")
         return None
-
-
-class Listing(Base, UUIDPrimaryKeyMixin, TimestampMixin):
-    """İkinci el satış ilanı — değerleme modülünün girdisi."""
-
-    __tablename__ = "listings"
-
-    vehicle_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("vehicles.id"), nullable=True
-    )
-    brand: Mapped[str] = mapped_column(String(100), nullable=False)
-    model: Mapped[str] = mapped_column(String(100), nullable=False)
-    year: Mapped[int] = mapped_column(Integer, nullable=False)
-    mileage_km: Mapped[int] = mapped_column(Integer, nullable=False)
-    asking_price_try: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
-
-    valuation_reports: Mapped[list["ValuationReport"]] = relationship(back_populates="listing")
-
-
-class ValuationReport(Base, UUIDPrimaryKeyMixin, TimestampMixin):
-    """
-    ML fiyat tahmini + kronik arıza tabanlı risk skoru çıktısı.
-    predicted_price ve risk_score, valuation_service içinde hesaplanır.
-    """
-
-    __tablename__ = "valuation_reports"
-
-    listing_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("listings.id"), nullable=False, index=True
-    )
-    predicted_price_try: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
-    price_deviation_pct: Mapped[float | None] = mapped_column(
-        Numeric(6, 2), nullable=True, doc="İlan fiyatının tahmine göre sapma yüzdesi"
-    )
-    risk_score: Mapped[int] = mapped_column(
-        Integer, default=0, doc="0 (düşük risk) - 100 (yüksek risk)"
-    )
-    chronic_issue_warning: Mapped[str | None] = mapped_column(
-        Text, nullable=True, doc="Bu marka/model/motor için bilinen kronik arıza uyarısı"
-    )
-
-    listing: Mapped["Listing"] = relationship(back_populates="valuation_reports")

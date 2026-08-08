@@ -1,10 +1,15 @@
 """
 OtoIQ API — giriş noktası.
 
-Modüler monolith: her modül (vehicles, diagnosis, chronic_issues, valuation,
+Modüler monolith: her modül (vehicles, diagnosis, chronic_issues,
 health_passport) kendi router'ını app/api/v1 altında tanımlar, burada toplanır.
 İleride her modül ayrı bir servise (mikroservis) çıkarılabilecek şekilde
 sınırları net tutulmuştur (bkz. proje spesifikasyonu, "Mimari not").
+
+Değerleme (valuation) modülü kaldırıldı — bkz. alembic 0009. Kısaca: uçları
+kimlik doğrulaması istemiyordu, `predict_price` marka/modeli hiç kullanmayıp
+her araca aynı tabanı veriyordu ve `risk_score` projenin "puan verilmiyor"
+ilkesini ihlal ediyordu.
 """
 import logging
 
@@ -22,7 +27,6 @@ from app.api.v1 import (
     issue_confirmations,
     issue_reports,
     maintenance,
-    valuation,
     vehicle_report,
     vehicles,
 )
@@ -58,7 +62,6 @@ app.include_router(dtc.router, prefix=settings.api_v1_prefix)
 app.include_router(admin.router, prefix=settings.api_v1_prefix)
 app.include_router(vehicle_report.router, prefix=settings.api_v1_prefix)
 app.include_router(maintenance.router, prefix=settings.api_v1_prefix)
-app.include_router(valuation.router, prefix=settings.api_v1_prefix)
 app.include_router(health_passport.router, prefix=settings.api_v1_prefix)
 
 

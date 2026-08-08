@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models.chronic_issue import ChronicIssue
-from app.models.valuation import DiagnosisRequest, DiagnosisStatus
+from app.models.diagnosis import DiagnosisRequest, DiagnosisStatus
 from app.models.vehicle import Vehicle
 from app.services.chronic_issue_service import find_similar_issues
 

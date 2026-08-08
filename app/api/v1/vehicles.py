@@ -8,7 +8,7 @@ from app.db.session import get_db
 from app.models.health_passport import HealthPassport
 from app.models.maintenance import MaintenanceRecord
 from app.models.user import User
-from app.models.valuation import DiagnosisRequest
+from app.models.diagnosis import DiagnosisRequest
 from app.models.vehicle import Vehicle
 from app.schemas.vehicle import VehicleCreate, VehicleRead, VehicleUpdate
 

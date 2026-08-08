@@ -2,7 +2,7 @@
 
 > Bu dosya uzun bir çalışma oturumunun devrini sağlamak için yazıldı.
 > Yeni sohbete başlarken bunu okutun.
-> Son güncelleme: MOT hattı filtre düzeltmeleri
+> Son güncelleme: MOT hattı filtre düzeltmeleri + değerleme modülü kaldırıldı
 
 ---
 
@@ -17,7 +17,7 @@ durumda (repo kökünde, artık `.gitignore`'da).
 # 1) Şema kayması — alembic damgası şemadan ileride
 python -m scripts.check_schema        # ölçer, komutları yazar
 alembic stamp 0005
-alembic upgrade head
+alembic upgrade head                  # 0009 dahil — bkz. aşağıdaki not
 python -m scripts.check_schema        # doğrula
 
 # 2) Model normalizasyonunu veritabanına işle
@@ -29,6 +29,20 @@ python -m seed.mot_ingest --results dft_test_result_2023.zip `
     --data-year 2023 --scratch D:\mot.sqlite --sample 10
 python -m seed.load_mot --file seed/mot_stats.json --replace-year 2023
 ```
+
+**0009 iki tablo düşürüyor** (`listings`, `valuation_reports` — bkz. §5).
+`alembic upgrade head` demeden önce boş olduklarını doğrulayın; bir
+dakikalık iş, geri dönüşü olmayan adım:
+
+```powershell
+docker compose exec db psql -U otoiq -d otoiq -c `
+  "SELECT (SELECT COUNT(*) FROM listings) AS listings,
+          (SELECT COUNT(*) FROM valuation_reports) AS reports;"
+```
+
+İkisi de 0 ise devam edin. Değilse `alembic upgrade 0008`'de durup haber
+verin: migration'ın `downgrade`'i şemayı geri getirir ama **veriyi
+getirmez**.
 
 `--sample 10` ~15–20 dk sürer. Tam tarama saatler alır ve yarıda kesilirse
 hiçbir çıktı üretmez.
@@ -45,7 +59,7 @@ hiçbir çıktı üretmez.
 | | |
 |---|---|
 | Yığın | FastAPI + PostgreSQL/pgvector · Next.js 16 · Flutter |
-| Test | 463 geçiyor |
+| Test | 462 geçiyor |
 | Lint | ruff temiz · tsc temiz · `flutter analyze` temiz |
 | Kronik arıza kaydı | ~8.831 (NHTSA) + 285 (editoryal) |
 | Seçim ağacı | 35 marka, 461 model |
@@ -155,10 +169,30 @@ kısmen kapatacak; kalıcı çözüm **editoryal içerik** (en çok satan ~30 ar
 için kendi araştırmanızla yazılmış ~120 kayıt). `seed/manual_records.py`
 zorlayıcı giriş formatı hazır.
 
-**Karar bekleyen:** `valuation` modülü (API + model + servis + şema)
-hiçbir arayüze bağlı değil — yarım kalmış özellik. Silmek tablo düşüren
-migration gerektirir. `DiagnosisRequest` modeli de o dosyada yaşıyor ve
-her yerde kullanılıyor, dolayısıyla dosya tümüyle silinemez.
+**Değerleme modülü kaldırıldı (karar verildi).** "Yarım kalmış özellik"
+sanılıyordu; incelemede daha kötüsü çıktı — router `main.py`'de
+**kayıtlıydı**, yani uçlar canlıydı:
+
+- Her iki uç da kimlik doğrulaması istemiyordu (diğer tüm yazma uçları
+  `get_current_user` kullanırken bunlar yalnızca `get_db` alıyordu).
+- `predict_price`, `brand` ve `model` parametrelerini alıp **hiç
+  kullanmıyordu**: her araca 1.000.000 TL taban. Clio ile S-Serisi aynı
+  fiyatı alıp bu sayı `predicted_price_try` olarak dışarı veriliyordu.
+- `risk_score` §4'teki "puan verilmiyor" ilkesinin ihlaliydi ve 0008'de
+  düzeltilen hatanın aynısıydı: skor kronik arıza **kayıt sayısından**
+  üretiliyordu. Clio (0 NHTSA kaydı) → `risk_score = 0`, yani "temiz";
+  Corolla → yüksek risk. Tam tersi.
+
+`DiagnosisRequest` `app/models/diagnosis.py`'ye taşındı (tabloya
+dokunulmadı). Migration `0009` iki tabloyu düşürüyor, `downgrade` şemayı
+geri getiriyor. Spesifikasyondaki Modül B geçerliliğini koruyor ama
+gerçek ilan verisi olmadan yapılamaz; yeniden ele alınırsa sıfırdan.
+
+Aynı hatanın başka bir modülde tekrarlanmaması için
+`tests/test_app_imports.py` içine **toplu bir koruma** eklendi: durum
+değiştiren her uç ya `get_current_user` istemeli ya da
+`PUBLIC_WRITE_ROUTES` listesinde açıkça yer almalı (şu an yalnızca
+`register` ve `login`).
 
 **Yayına alma:** Clio arayan kullanıcı boş ekran görmeden yayınlamamak
 üzerinde anlaşıldı. Ödeme altyapısı ve embedding sağlayıcısı bilinçli
