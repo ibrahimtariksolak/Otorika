@@ -34,18 +34,35 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+def _columns() -> set[str]:
+    inspector = sa.inspect(op.get_bind())
+    return {c["name"] for c in inspector.get_columns("report_queries")}
+
+
 def upgrade() -> None:
-    op.add_column(
-        "report_queries",
-        sa.Column(
-            "safety_critical_count",
-            sa.Integer(),
-            nullable=False,
-            server_default="0",
-        ),
-    )
-    op.drop_column("report_queries", "overall_score")
-    op.drop_column("report_queries", "verdict")
+    # KOLONLARIN VARLIGI KONTROL EDILIYOR -- migration yeniden calistirilabilir.
+    #
+    # Gercek bir kurulumda `alembic_version` "0008'deyim" diyordu ama 0006'nin
+    # tablosu yoktu: damga semadan ilerideydi. Boyle bir kaymayi duzeltmenin
+    # yolu damgayi geri cekip yeniden yukseltmek; ama bu, zaten uygulanmis
+    # migration'larin TEKRAR calismasi demek.
+    #
+    # 0007 bunu zaten kaldiriyordu (ADD VALUE IF NOT EXISTS). 0008 kaldirmiyordu
+    # ve "column already exists" ile kurtarma yolunu tikiyordu.
+    existing = _columns()
+    if "safety_critical_count" not in existing:
+        op.add_column(
+            "report_queries",
+            sa.Column(
+                "safety_critical_count",
+                sa.Integer(),
+                nullable=False,
+                server_default="0",
+            ),
+        )
+    for column in ("overall_score", "verdict"):
+        if column in existing:
+            op.drop_column("report_queries", column)
 
 
 def downgrade() -> None:
