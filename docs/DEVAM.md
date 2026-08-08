@@ -218,16 +218,28 @@ olarak ertelendi.
   küçük dosyalar ve kod tablolarının **resmî listesi**. Filtre yazmadan
   önce bunlara bakın; sınıf/sonuç hataları tam da bakılmadığı için oluştu.
 
-**Ortam üçe bölünmüş — çözülmesi gereken:**
+**Ortam ayrışımı — FastAPI çözüldü, Python açık kaldı:**
 
 | | Python | FastAPI |
 |---|---|---|
-| Yerel `.venv` | 3.11 | **0.139.0** |
-| CI (`.github/workflows/ci.yml`) | 3.12 | 0.115.6 (`requirements.txt`) |
-| Üretim (Dockerfile → Railway) | 3.12 | 0.115.6 (`requirements.txt`) |
+| Yerel `.venv` | **3.11** | 0.139.0 |
+| CI (`.github/workflows/ci.yml`) | 3.12 | 0.139.0 |
+| Üretim (Dockerfile → Railway) | 3.12 | 0.139.0 |
 
-Yani **geliştirme ve test, yayınlanan sürümden farklı bir FastAPI'de
-yapılıyor.** Bu somut bir hataya yol açtı: FastAPI 0.139
-`include_router`'ın rota yapısını değiştirdi, rota tarayan test yerelde
-kırmızıya döndü ama CI'da (0.115.6) sorunsuz geçerdi. Tersi de geçerli:
-0.139'a özgü bir hata CI'dan kaçar. Pin ile fiili ortam hizalanmalı.
+FastAPI pin'i uzun süre `0.115.6`'daydı ama yerel ortamda `0.139.0`
+kuruluydu; yani **geliştirme ve test, CI ile üretimin yayınladığı
+sürümden farklı bir FastAPI'de yapılıyordu.** Somut bir hataya yol açtı:
+0.139 `include_router`'ın rota yapısını değiştirdi, rota tarayan güvenlik
+testi sessizce boş kümede gezmeye başladı — yerelde kırmızı, CI'da yeşil
+olurdu. Pin fiilen geliştirilen sürüme hizalandı.
+
+Kalan iş: yerel Python 3.11, CI ve üretim 3.12 (`ruff.toml` da
+`target-version = "py312"`). Aradaki fark bugüne kadar bir soruna yol
+açmadı ama aynı sınıf hatanın ikinci ekseni. `.venv`'i 3.12 ile yeniden
+kurmak temizler:
+
+```powershell
+deactivate; Remove-Item -Recurse -Force .venv
+py -3.12 -m venv .venv; .\.venv\Scripts\activate
+pip install -r requirements.txt
+```

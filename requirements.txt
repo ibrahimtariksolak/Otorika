@@ -1,4 +1,15 @@
-fastapi==0.115.6
+# DIKKAT: bu pin ile yerel .venv arasindaki fark gercek bir hataya yol acti.
+# Pin uzun sure 0.115.6'daydi ama yerel ortama 0.139.0 kurulmustu; yani
+# gelistirme ve test, CI ile uretimin yayinladigi surumden FARKLI bir
+# FastAPI'de yapiliyordu. 0.139 `include_router`'in rota yapisini
+# degistirdi ve rota tarayan bir guvenlik testi sessizce bos kumede
+# gezmeye basladi (bkz. tests/test_app_imports.py). Yerelde kirmizi,
+# CI'da yesil olurdu.
+#
+# Pin, fiilen gelistirilen ve 463 testin gectigi surume hizalandi.
+# Degistirmeden once `pip install -r requirements.txt` ile .venv'i
+# esitleyin -- aksi halde ayni ayrisim geri doner.
+fastapi==0.139.0
 uvicorn[standard]==0.34.0
 sqlalchemy==2.0.36
 psycopg[binary]==3.2.3
