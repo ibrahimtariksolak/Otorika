@@ -241,3 +241,59 @@ def test_report_omits_license_text_when_no_data(db_session, brand):
     assert report.inspection_stats == []
     assert report.inspection_sources == []
     assert report.inspection_uncovered == []
+
+
+# --------------------------------------------------------------------------
+# Eksik migration raporu DUSURMEMELI
+# --------------------------------------------------------------------------
+#
+# Gercek kurulumda `alembic upgrade head` calistirilmamisti ve satin alma
+# oncesi rapor komple "Sunucuda hata oluştu" veriyordu. Sebep: rapor
+# inspection_stats tablosunu sorguluyor, tablo yok, ProgrammingError 500'e
+# donusuyor.
+#
+# Muayene istatistikleri raporun TAMAMLAYICI parcasi; cekirdek deger kronik
+# ariza kayitlarinda. Eksik bir yan tablo yuzunden calisabilecek bir urunu
+# tamamen kapatmak yanlis.
+
+
+def test_report_survives_missing_inspection_table(db_session, brand, caplog):
+    """
+    Tablo yoksa rapor CALISMAYA DEVAM ETMELI, 500 vermemeli.
+
+    Sessizce yutmuyoruz: günlüğe net bir uyarı yazılır.
+    """
+    import logging
+
+    from sqlalchemy import text
+
+    from app.services.vehicle_report_service import build_report
+
+    db_session.execute(text("DROP TABLE IF EXISTS inspection_stats CASCADE"))
+    db_session.flush()
+
+    with caplog.at_level(logging.WARNING):
+        report = build_report(db_session, brand=brand, model="Clio")
+
+    assert report.inspection_stats == []
+    assert any("alembic upgrade head" in r.message for r in caplog.records), (
+        "eksik migration günlüğe yazılmalı -- sessiz yutma değil"
+    )
+
+
+def test_real_query_errors_still_raise(db_session, brand, monkeypatch):
+    """
+    'Tablo yok' DISINDAKI hatalar yutulmamali.
+
+    Her ProgrammingError'i yakalasaydik, yazim hatasi olan bir sorgu da
+    sessizce "veri yok" diye gorunurdu -- bulunmasi en zor hata turu.
+    """
+    import app.services.inspection_stat_service as svc
+
+    monkeypatch.setattr(svc, "_is_missing_table", lambda exc: False)
+    db_session.execute(__import__("sqlalchemy").text(
+        "DROP TABLE IF EXISTS inspection_stats CASCADE"))
+    db_session.flush()
+
+    with pytest.raises(Exception):
+        svc.find_inspection_stats(db_session, brand=brand, model="Clio")

@@ -26,13 +26,27 @@ MOT_UNCOVERED_CATEGORIES). "Bu araçta motor sorunu görünmüyor" demek,
 """
 from __future__ import annotations
 
+import logging
 from datetime import date
 
 from sqlalchemy import select
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session
 
 from app.models.inspection_stat import InspectionStat
 from app.services.issue_category import CATEGORY_LABELS_TR, IssueCategory
+
+logger = logging.getLogger(__name__)
+
+
+def _is_missing_table(exc: ProgrammingError) -> bool:
+    """
+    Hata "tablo yok" mu, yoksa gercek bir sorun mu?
+
+    Ayrimi yapmak sart: her ProgrammingError'i yutmak, yazim hatasi olan
+    bir sorguyu da sessizce "veri yok" diye gosterirdi.
+    """
+    return type(getattr(exc, "orig", None)).__name__ == "UndefinedTable"
 
 #: MOT'un HİÇ ölçmediği kategoriler.
 #
@@ -103,7 +117,27 @@ def find_inspection_stats(
         InspectionStat.model.ilike(model.strip()),
         InspectionStat.test_count >= MIN_TEST_COUNT,
     )
-    rows = list(db.execute(stmt).scalars().all())
+    try:
+        rows = list(db.execute(stmt).scalars().all())
+    except ProgrammingError as exc:
+        if not _is_missing_table(exc):
+            raise
+        # MIGRATION UYGULANMAMIS.
+        #
+        # Muayene istatistikleri raporun TAMAMLAYICI parcasi; cekirdek deger
+        # kronik ariza kayitlarinda. Eksik bir yan tablo yuzunden raporun
+        # tamamini 500 ile dusurmek, kullaniciyi calisabilecek bir urunden
+        # mahrum birakiyordu -- nitekim gercekte oldu: `alembic upgrade head`
+        # calistirilmamis bir kurulumda "Sunucuda hata oluştu" cikiyordu.
+        #
+        # Sessizce yutmuyoruz: gunluge net bir uyari yaziliyor. Kullanici
+        # calisan raporu goruyor, gelistirici eksik migration'i goruyor.
+        db.rollback()  # basarisiz sorgu oturumu kilitler; sonraki yazma icin sart
+        logger.warning(
+            "inspection_stats tablosu yok -- muayene istatistikleri atlandı. "
+            "`alembic upgrade head` çalıştırın."
+        )
+        return []
     if not rows:
         return []
 
