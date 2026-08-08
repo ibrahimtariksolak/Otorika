@@ -239,7 +239,27 @@ açmadı ama aynı sınıf hatanın ikinci ekseni. `.venv`'i 3.12 ile yeniden
 kurmak temizler:
 
 ```powershell
-deactivate; Remove-Item -Recurse -Force .venv
-py -3.12 -m venv .venv; .\.venv\Scripts\activate
+deactivate
+Remove-Item -Recurse -Force .venv
+Get-ChildItem -Path . -Include __pycache__ -Recurse -Directory -Force |
+  Where-Object { $_.FullName -notmatch '\\\.venv\\' } | Remove-Item -Recurse -Force
+
+py -3.12 -m venv .venv
+.\.venv\Scripts\activate
+python -m pip install --upgrade pip
 pip install -r requirements.txt
+pip install zipfile-deflate64        # yalnızca MOT hattı için, bkz. aşağıdaki not
+
+python -c "import sys, fastapi; print(sys.version); print('fastapi', fastapi.__version__)"
+ruff check .
+pytest -q                            # 463 beklenir
 ```
+
+Beklenen: Python 3.12.x · fastapi 0.139.0 · 463 test.
+`requirements.txt`'teki tüm paketlerin Windows + Python 3.12 wheel'i var,
+yani derleyici gerekmiyor (ölçüldü).
+
+> **`zipfile-deflate64` `requirements.txt`'te DEĞİL** — uygulamanın
+> çalışması için gerekli olmadığından bilinçli olarak dışarıda. Ama
+> `.venv` her yeniden kurulduğunda kaybolur ve MOT hattı yine deflate64
+> hatasıyla durur. Yukarıdaki satır bunu kapatır.

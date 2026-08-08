@@ -31,3 +31,17 @@ httpx==0.28.1
 # Test
 pytest==8.3.4
 pytest-asyncio==0.25.0
+
+# VERI HATTI -- BILEREK BURAYA DAHIL DEGIL
+#
+# seed/mot_ingest.py, DVSA'nin deflate64 ile sikistirilmis buyuk
+# arsivlerini acabilmek icin `zipfile-deflate64` paketine ihtiyac duyar.
+# Uygulamanin CALISMASI icin gerekli olmadigi ve uretim imajini gereksiz
+# sisirdigi icin zorunlu bagimlilik yapilmadi (bkz. mot_ingest.py'deki
+# _DEFLATE64_READY notu; paket yoksa hat ne yapilmasi gerektigini
+# soyleyerek duruyor).
+#
+# ANCAK: `.venv` yeniden kurulunca bu paket de gider ve MOT hatti yine
+# deflate64 hatasiyla durur. Veri hattini calistiracaksaniz:
+#
+#     pip install zipfile-deflate64
