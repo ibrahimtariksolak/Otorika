@@ -69,9 +69,26 @@ model_list:
   # (_refuse_untrusted_llm_in_production). Yayina cikarken ucretli katmana
   # gecilecek -- orada istemler egitimde kullanilmaz.
   #
-  # Model secimi: Flash-Lite en yuksek gunluk kotayi verir, Flash daha
-  # yetenekli. Guncel model adlarini ve limitleri AI Studio'dan dogrulayin;
-  # Google bunlari sik degistiriyor (Gemini 1.5 artik gecmiste kaldi).
+  # MODEL ADI ESKIYOR -- TAHMIN ETMEYIN, LISTELEYIN.
+  #
+  # Google modelleri hizla emekliye ayiriyor ve hata mesaji ancak proxy
+  # ayaga kalktiktan sonra goruluyor:
+  #
+  #   404: models/gemini-2.5-flash is no longer available to new users
+  #
+  # Anahtarinizin GERCEKTEN erisebildigi modelleri soyle listeleyin:
+  #
+  #   (curl.exe -s "https://generativelanguage.googleapis.com/v1beta/models?key=$env:GEMINI_API_KEY" `
+  #     | ConvertFrom-Json).models `
+  #     | Where-Object { $_.supportedGenerationMethods -contains "generateContent" } `
+  #     | Select-Object -ExpandProperty name
+  #
+  # Ciktidaki `models/` onekini ATIN; litellm `gemini/` onekiyle bekler.
+  # Ornek: liste "models/gemini-3-flash" derse -> gemini/gemini-3-flash
+  #
+  # Flash-Lite en yuksek gunluk kotayi verir, Flash daha yeteneklidir.
+  # Degisiklikten sonra proxy'yi yeniden baslatip dogrulayin:
+  #   curl.exe -s http://localhost:4000/health   ->  "unhealthy_count":0
   - model_name: gemini-flash
     litellm_params:
       model: gemini/gemini-2.5-flash
