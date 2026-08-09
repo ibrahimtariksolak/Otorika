@@ -1,6 +1,13 @@
 __pycache__/
 *.pyc
 .env
+# .env yedekleri de gizli deger tasir (JWT_SECRET, API anahtarlari) ama
+# `.env` deseni bunlari YAKALAMAZ -- `.env.bak-194331` gibi bir dosya
+# `git add -A` ile sessizce stage'lenirdi. `.env.example` bilerek takip
+# ediliyor, o yuzden desen dar tutuldu.
+.env.bak*
+.env.local
+.env.*.bak
 .venv/
 venv/
 # LiteLLM proxy'si ayri bir sanal ortamda ve REPO DISINDA yasamali
