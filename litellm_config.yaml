@@ -4,36 +4,42 @@
 #
 # Calistirmak icin (iki tuzak var, ikisi de vakit kaybettirdi):
 #
-#   1) AYRI SANAL ORTAMA KURUN. litellm[proxy] kendi fastapi/uvicorn/httpx
-#      surumlerini ceker; uygulamanin .venv'ine kurulursa requirements.txt
-#      pinlerini sessizce oynatir.
+#   1) SANAL ORTAM REPONUN DISINDA OLMALI. Iki ayri sebepten:
 #
-#        python -m venv .venv-litellm
-#        .\.venv-litellm\Scripts\python.exe -m pip install "litellm[proxy]"
-#        .\.venv-litellm\Scripts\python.exe -m pip install "fastapi==0.140.6"
+#      a. litellm[proxy] kendi fastapi/uvicorn/httpx surumlerini ceker;
+#         uygulamanin .venv'ine kurulursa requirements.txt pinlerini
+#         sessizce oynatir.
 #
-#      Ikinci satir sart: litellm 1.96 `fastapi>=0.136.3,<1.0` diyor ama
-#      `get_flat_dependant` fastapi 0.140.7'de kaldirildi, dolayisiyla pip
-#      en yenisini kurunca proxy import hatasiyla hic acilmiyor.
-#      0.140.6 bu fonksiyonu tasiyan son surum.
+#      b. Daha ince olani: litellm `load_dotenv()` cagiriyor ve
+#         python-dotenv'in `find_dotenv` fonksiyonu varsayilan olarak
+#         CALISILAN KLASORDEN DEGIL, CAGIRAN MODULUN DOSYA KONUMUNDAN
+#         yukari yuruyor (usecwd=False). Ortam repo icindeyse yol soyle
+#         ilerliyor:
 #
-#   2) REPO KOKUNDEN CALISTIRMAYIN. litellm/proxy/proxy_cli.py icinde
-#      `load_dotenv()` var; calisilan klasorden yukari dogru .env ariyor ve
-#      bizim .env'imizi buluyor. Sonuc:
+#           .venv-litellm\Lib\site-packages\litellm\proxy\  ->  ...
+#           ->  .venv-litellm  ->  D:\OTOIQ  ->  .env BULUNDU
 #
-#        DATABASE_URL uses unsupported scheme 'postgresql+psycopg'
+#         Sonuc, uygulamanin DATABASE_URL'inin proxy'ye sizmasi:
 #
-#      cunku bizimki SQLAlchemy bicimi, litellm ise duz postgresql:// bekliyor.
-#      Ustelik proxy'nin veritabani bilgilerimizi gormesi zaten gereksiz.
-#      Tarafsiz bir klasorden, mutlak yollarla calistirin:
+#           DATABASE_URL uses unsupported scheme 'postgresql+psycopg'
 #
-#        cd $env:TEMP
-#        $env:GEMINI_API_KEY = "..."
-#        D:\OTOIQ\.venv-litellm\Scripts\litellm.exe `
-#            --config D:\OTOIQ\litellm_config.yaml --port 4000
+#         (bizimki SQLAlchemy bicimi, litellm duz postgresql:// bekliyor).
+#         Bu yuzden `cd $env:TEMP` gibi cozumler ISE YARAMAZ -- arama CWD'ye
+#         bakmiyor. Ortami repo disina almak tek gercek cozum. Yan fayda:
+#         proxy veritabani bilgilerimizi hic gormuyor.
 #
-#      (load_dotenv mevcut ortam degiskenlerini ezmez; bu yuzden anahtari
-#      kabukta vermek her durumda calisir.)
+#        python -m venv D:\litellm-venv
+#        D:\litellm-venv\Scripts\python.exe -m pip install "litellm[proxy]" "fastapi==0.140.6"
+#
+#   2) fastapi==0.140.6 SART. litellm 1.96 `fastapi>=0.136.3,<1.0` diyor ama
+#      `get_flat_dependant` fastapi 0.140.7'de kaldirildi; pip en yenisini
+#      kurunca proxy import hatasiyla hic acilmiyor. 0.140.6 bu fonksiyonu
+#      tasiyan SON surum (wheel'ler tek tek taranarak bulundu).
+#
+#   Calistirma:
+#     $env:GEMINI_API_KEY = "..."
+#     D:\litellm-venv\Scripts\litellm.exe `
+#         --config D:\OTOIQ\litellm_config.yaml --port 4000
 #
 # Sonra .env icinde:
 #   ANTHROPIC_BASE_URL=http://localhost:4000
