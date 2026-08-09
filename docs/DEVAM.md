@@ -67,6 +67,39 @@ hiçbir çıktı üretmez.
 **Ortam:** `VOYAGE_API_KEY` ve `ANTHROPIC_API_KEY` boş. Semantik arama kapalı
 (sekmeler kaldırıldı), AI teşhisi çalışmıyor ama çökmüyor.
 
+**Geliştirmede ücretsiz LLM (Gemini).** Teşhis akışını para harcamadan
+çalışır hâlde denemek için LiteLLM proxy'si Gemini'ye yönlendirilebilir —
+backend'de sıfır kod değişikliği, çünkü `diagnosis_service` zaten
+`ANTHROPIC_BASE_URL` doluysa oraya konuşuyor:
+
+```powershell
+pip install 'litellm[proxy]'
+$env:GEMINI_API_KEY = "..."                     # aistudio.google.com
+litellm --config litellm_config.yaml --port 4000
+# .env: ANTHROPIC_BASE_URL=http://localhost:4000
+#       ANTHROPIC_MODEL=gemini-flash
+#       ANTHROPIC_API_KEY=sk-anything
+```
+
+Ollama'ya göre avantajı function-calling'i sağlam desteklemesi; kod forced
+`tool_choice` kullanıyor ve `_parse_fallback_text` tam da DeepSeek-R1 bunu
+her zaman onurlandırmadığı için yazılmıştı.
+
+> **Ücretsiz katman üretimde kullanılamaz.** Gönderilen istemler modeli
+> geliştirmek için kullanılır ve insan değerlendiriciler inceleyebilir.
+> LLM'e giden istem `user_description` içeriyor — serbest metin, yani
+> servis adı, semt, plaka, telefon. NHTSA metinlerinde PII maskeleniyor
+> (`seed/redact.py`) ama kullanıcının canlı girdisi maskelenmiyor. KVKK
+> açısından iki ayrı mesele: yurt dışına aktarım (m.9) ve sağlayıcının
+> veriyi kendi amacıyla işlemesi.
+>
+> Bu yüzden `ENVIRONMENT=production` iken dolu bir `ANTHROPIC_BASE_URL`
+> ile uygulama **açılmıyor** (`app/core/config.py`,
+> `_refuse_untrusted_llm_in_production`). Kaçış yolu var ama bir hata
+> değil bir **beyan**: `LLM_ALLOW_UNTRUSTED_PROVIDER=true`. Yayına
+> çıkarken ücretli katmana geçilecek — orada istemler eğitimde
+> kullanılmaz. Hukuki tarafı bir hukukçuya doğrulatın.
+
 ---
 
 ## 3. Bu oturumda çözülen kritik hatalar

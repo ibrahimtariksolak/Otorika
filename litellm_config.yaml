@@ -19,5 +19,28 @@ model_list:
       model: ollama_chat/deepseek-r1:8b
       api_base: http://localhost:11434
 
+  # --- Google Gemini (AI Studio) -- YALNIZCA GELISTIRME ---
+  #
+  # Ucretsiz katman, kredi karti istemeden gunluk binlerce istek verir ve
+  # teshis akisini gercekten calisir hâlde denemeyi mumkun kilar. Ollama'ya
+  # gore avantaji, function-calling'i saglam desteklemesi: kod forced
+  # tool_choice kullaniyor (bkz. diagnosis_service), DeepSeek-R1 bunu her
+  # zaman onurlandirmadigi icin _parse_fallback_text yazilmisti.
+  #
+  # UCRETSIZ KATMAN URETIMDE KULLANILAMAZ. Gonderilen istemler modeli
+  # gelistirmek icin kullanilir ve insan degerlendiricilerce incelenebilir;
+  # kullanicinin ariza tarifi ise serbest metindir ve kisisel veri
+  # icerebilir. Bu yuzden config.py'de baslangicta patlayan bir koruma var
+  # (_refuse_untrusted_llm_in_production). Yayina cikarken ucretli katmana
+  # gecilecek -- orada istemler egitimde kullanilmaz.
+  #
+  # Model secimi: Flash-Lite en yuksek gunluk kotayi verir, Flash daha
+  # yetenekli. Guncel model adlarini ve limitleri AI Studio'dan dogrulayin;
+  # Google bunlari sik degistiriyor (Gemini 1.5 artik gecmiste kaldi).
+  - model_name: gemini-flash
+    litellm_params:
+      model: gemini/gemini-2.5-flash
+      api_key: os.environ/GEMINI_API_KEY
+
 litellm_settings:
   drop_params: true  # bazi Anthropic'e ozgu parametreleri Ollama desteklemiyorsa yok say

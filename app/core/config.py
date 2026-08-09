@@ -4,6 +4,7 @@ Tum gizli degerler .env dosyasindan okunur (bkz. .env.example).
 """
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -41,6 +42,10 @@ class Settings(BaseSettings):
     anthropic_base_url: str = ""
     anthropic_model: str = "claude-sonnet-5"
 
+    # Uretimde vetlenmemis bir LLM saglayicisina izin verir. VARSAYILAN
+    # KAPALI ve oyle kalmali; aciklamasi asagidaki dogrulayicida.
+    llm_allow_untrusted_provider: bool = False
+
     # Embedding / RAG (kronik ariza eslestirmesi icin)
     voyage_api_key: str = ""
     embedding_model: str = "voyage-3-lite"
@@ -51,6 +56,75 @@ class Settings(BaseSettings):
     jwt_secret: str = "CHANGE_ME_IN_PRODUCTION"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60 * 24
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.strip().lower() in ("production", "prod")
+
+    @model_validator(mode="after")
+    def _refuse_untrusted_llm_in_production(self) -> "Settings":
+        """
+        Uretimde vetlenmemis bir LLM ucuna baglanmayi REDDEDER.
+
+        NEDEN BU KONTROL VAR
+
+        Gelistirme sirasinda ucretsiz saglayicilar kullanmak makul ve
+        ucuz: LiteLLM proxy'si sayesinde `ANTHROPIC_BASE_URL` bir yerel
+        Ollama'ya ya da Google AI Studio'nun ucretsiz Gemini katmanina
+        yonlendirilebiliyor ve backend kodu hic degismiyor.
+
+        Ama tam da bu kolaylik bir tuzak: ayni `.env` uretime kopyalanirsa
+        hicbir sey hata vermez, sistem calismaya devam eder ve GERCEK
+        KULLANICI VERISI o uca akmaya baslar. Sessiz, gorunmez, geri
+        alinamaz.
+
+        Riskin somut olcusu, LLM'e giden istemin icerigi (bkz.
+        diagnosis_service.run_diagnosis):
+
+            Kullanicinin ariza tarifi: {user_description}
+
+        `user_description` SERBEST METINDIR. Kullanicilar oraya servis
+        adi, semt, plaka, telefon yazar. NHTSA metinlerinde PII
+        maskeliyoruz (seed/redact.py) ama kullanicinin canli girdisi
+        maskelenmiyor.
+
+        Ucretsiz katmanlarin tipik sarti, gonderilen istemlerin modeli
+        gelistirmek icin kullanilmasi ve insan degerlendiricilerce
+        incelenebilmesidir. KVKK acisindan bu iki ayri mesele dogurur:
+        yurt disina aktarim (m.9) ve saglayicinin veriyi sizin adiniza
+        islemek yerine KENDI amaci icin kullanmasi -- ki bu onu ayri bir
+        veri sorumlusu yapar.
+
+        NEDEN "base_url dolu" olcut olarak yeterli
+
+        Proxy'nin arkasinda ne oldugunu kod goremez; `http://localhost:4000`
+        bir Ollama da olabilir, disariya cikan bir kopru de. Dolayisiyla
+        tek durustu olcut sudur: uretimde ya resmi API'ye dogrudan
+        konusulur (base_url bos), ya da yetkili biri saglayiciyi
+        DEGERLENDIRDIGINI acikca beyan eder.
+
+        Bayragi acmak bir hata degil, bir BEYANDIR: "bu ucu inceledim,
+        sozlesmesi var, verimle egitim yapmiyor."
+        """
+        if (
+            self.is_production
+            and self.anthropic_base_url.strip()
+            and not self.llm_allow_untrusted_provider
+        ):
+            raise ValueError(
+                "ENVIRONMENT=production iken ANTHROPIC_BASE_URL dolu: istekler "
+                f"resmî API yerine {self.anthropic_base_url.strip()!r} adresine "
+                "gidiyor ve kod bu adresin arkasında ne olduğunu göremiyor.\n\n"
+                "Kullanıcının arıza tarifi serbest metindir; içinde kişisel veri "
+                "olabilir. Ücretsiz LLM katmanları gönderilen istemleri model "
+                "eğitimi için kullanır ve insan değerlendiriciler inceleyebilir "
+                "-- bu, KVKK açısından yurt dışına aktarım ve sağlayıcının veriyi "
+                "kendi amacıyla işlemesi demektir.\n\n"
+                "Çözüm: üretimde ANTHROPIC_BASE_URL'i boş bırakıp resmî API'ye "
+                "bağlanın. Sağlayıcıyı gerçekten değerlendirdiyseniz ve sözleşmeniz "
+                "varsa LLM_ALLOW_UNTRUSTED_PROVIDER=true ile açıkça beyan edin."
+            )
+        return self
 
 
 @lru_cache
