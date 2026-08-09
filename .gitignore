@@ -3,6 +3,11 @@ __pycache__/
 .env
 .venv/
 venv/
+# LiteLLM proxy AYRI bir sanal ortamda yasar. Ayni .venv'e kurulursa
+# litellm[proxy] kendi fastapi/uvicorn/httpx surumlerini cekip
+# requirements.txt'teki pinleri sessizce oynatir -- FastAPI 0.115 -> 0.139
+# kaymasinin bize kaybettirdigi zamanin aynisi.
+.venv-litellm/
 *.egg-info/
 .pytest_cache/
 .DS_Store

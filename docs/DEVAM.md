@@ -73,13 +73,29 @@ backend'de sıfır kod değişikliği, çünkü `diagnosis_service` zaten
 `ANTHROPIC_BASE_URL` doluysa oraya konuşuyor:
 
 ```powershell
-pip install 'litellm[proxy]'
+# Kurulum (bir kez) -- AYRI ortam, bkz. litellm_config.yaml'daki tuzaklar
+python -m venv .venv-litellm
+.\.venv-litellm\Scripts\python.exe -m pip install "litellm[proxy]"
+.\.venv-litellm\Scripts\python.exe -m pip install "fastapi==0.140.6"
+
+# Her calistirmada -- REPO KOKUNDEN DEGIL, tarafsiz klasorden
+cd $env:TEMP
 $env:GEMINI_API_KEY = "..."                     # aistudio.google.com
-litellm --config litellm_config.yaml --port 4000
+D:\OTOIQ\.venv-litellm\Scripts\litellm.exe `
+    --config D:\OTOIQ\litellm_config.yaml --port 4000
+
 # .env: ANTHROPIC_BASE_URL=http://localhost:4000
 #       ANTHROPIC_MODEL=gemini-flash
 #       ANTHROPIC_API_KEY=sk-anything
+# Sonra backend'i YENIDEN BASLATIN -- get_settings() lru_cache'li.
 ```
+
+İki tuzak, ikisi de vakit kaybettirdi: `litellm[proxy]` uygulamanın
+`.venv`'ine kurulursa pinleri oynatır; ve `fastapi==0.140.6` şart, çünkü
+litellm'in kullandığı `get_flat_dependant` 0.140.7'de kaldırıldı ama
+litellm'in üst sınırı (`<1.0`) fazla gevşek. Ayrıca proxy repo kökünden
+çalıştırılırsa `load_dotenv()` bizim `.env`'imizi okuyup
+`DATABASE_URL uses unsupported scheme 'postgresql+psycopg'` diye durur.
 
 Ollama'ya göre avantajı function-calling'i sağlam desteklemesi; kod forced
 `tool_choice` kullanıyor ve `_parse_fallback_text` tam da DeepSeek-R1 bunu
