@@ -3,7 +3,6 @@ import { DatabaseStatsBadge } from "@/components/DatabaseStatsBadge";
 import {
   Stethoscope,
   Database,
-  LineChart,
   ShieldCheck,
   ArrowRight,
   ClipboardList,
@@ -20,7 +19,7 @@ const modules = [
     icon: ClipboardList,
     title: "Satın alma öncesi rapor",
     description:
-      "Almayı düşündüğün aracın bilinen kronik arızalarını, sistem bazlı risk skorunu, satıcıya soracağın soruları ve kontrol listesini tek ekranda gör — sonunda net bir karar.",
+      "Almayı düşündüğün aracın bilinen kronik arızalarını sistemlere ayrılmış hâlde, kaçının senin motoruna ait olduğunu, satıcıya soracağın soruları ve kontrol listesini tek ekranda gör.",
     href: "/vehicle-report",
   },
   {
@@ -51,14 +50,17 @@ const modules = [
       "Yapılan bakımları, değişen parçaları ve masrafları kaydet. Satarken tam bakım geçmişi güçlü bir satış argümanı olur.",
     href: "/register",
   },
-  {
-    icon: LineChart,
-    title: "İkinci el değerleme",
-    description:
-      "İlan fiyatının piyasa tahminine göre sapmasını ve kronik arıza riskini gör — araç alırken gözün açık olsun.",
-    href: "/register",
-  },
 ];
+// "İkinci el değerleme" kartı KALDIRILDI.
+//
+// Var olmayan bir özelliği tanıtıyordu: arkasındaki modül (fiyat tahmini +
+// risk skoru) alembic 0009 ile silindi. Silinme sebebi de zaten burada
+// vaat edilen şeyin yapılamamasıydı -- "piyasa tahmini" gerçek ilan verisi
+// ister, elimizde yok; eski kod her araca aynı sabit tabanı veriyordu.
+//
+// Olmayan bir özelliği tanıtmak, "veri yok"u "sorun yok" diye sunmaktan
+// daha kötüdür: kullanıcı kaydolduktan sonra bulamayacağı bir şey için
+// kaydoluyor. Modül geri gelirse kart da geri gelir.
 
 const steps = [
   {
@@ -69,7 +71,7 @@ const steps = [
   {
     title: "Raporu incele",
     description:
-      "Bilinen kronik arızalar, sistem bazlı risk skoru, satıcıya soracağın sorular ve kontrol listesi.",
+      "Bilinen kronik arızalar sistemlere ayrılmış hâlde, kaç kayda dayandığı, satıcıya soracağın sorular ve kontrol listesi.",
   },
   {
     title: "Bilerek karar ver",

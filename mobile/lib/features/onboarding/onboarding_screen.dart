@@ -26,8 +26,8 @@ const List<_Slide> _slides = [
     title: 'Almadan önce öğren',
     body:
         'Marka, model ve motor bilgisini gir; o araçta bilinen kronik '
-        'arızaları, sistem bazlı risk skorunu ve net bir kararı tek '
-        'ekranda gör.',
+        'arızaları sistemlere ayrılmış hâlde, kaçının senin motoruna ait '
+        'olduğunu ve satıcıya soracağın soruları tek ekranda gör.',
   ),
   _Slide(
     icon: Icons.search_rounded,

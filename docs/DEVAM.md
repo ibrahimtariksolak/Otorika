@@ -185,8 +185,31 @@ sanılıyordu; incelemede daha kötüsü çıktı — router `main.py`'de
 
 `DiagnosisRequest` `app/models/diagnosis.py`'ye taşındı (tabloya
 dokunulmadı). Migration `0009` iki tabloyu düşürüyor, `downgrade` şemayı
-geri getiriyor. Spesifikasyondaki Modül B geçerliliğini koruyor ama
-gerçek ilan verisi olmadan yapılamaz; yeniden ele alınırsa sıfırdan.
+geri getiriyor.
+
+**Arayüz kaldırılan özelliği tanıtmaya devam ediyordu.** Backend silindi
+ama web sitesinin ana sayfasında "İkinci el değerleme — ilan fiyatının
+piyasa tahminine göre sapmasını gör" kartı duruyordu ve `/register`'a
+yönlendiriyordu. Yani kullanıcı, kaydolduktan sonra bulamayacağı bir şey
+için kaydoluyordu. Kart kaldırıldı.
+
+Aynı taramada **daha sinsi bir tanesi** çıktı: hem web hem mobil, satın
+alma öncesi raporu "sistem bazlı **risk skoru**" diye tanıtıyordu — oysa
+skor `0008` ile bilinçli olarak kaldırılmıştı (§4). Dört yerde düzeltildi:
+`frontend/src/app/page.tsx` (2), `mobile/.../home_screen.dart`,
+`mobile/.../onboarding_screen.dart`. Metinler artık raporun gerçekten
+verdiğini söylüyor: sistemlere ayrılmış kayıtlar, kaçının o motora ait
+olduğu, satıcı soruları, kontrol listesi.
+
+> Sağlık pasaportundaki skor (`passport.score`, Modül C) **meşru** ve
+> duruyor: kullanıcının kendi bakım kayıtlarına dayanıyor, yani paydası
+> var. Kaldırılan skor, kaç aracın yolda olduğu bilinmeden şikayet
+> sayısından üretilendi.
+
+Modül B'ye dönülürse: "piyasa tahmini" gerçek ilan verisi ister ve o veri
+üçüncü taraf ilan sitelerinden gelir — hem teknik hem **hukuki** bir
+mesele (kullanıcı sınırı: *"asla KVKK ve yasal sınırlar dışına
+çıkamayız"*). Sıfırdan ve önce hukuki zeminle ele alınmalı.
 
 Aynı hatanın başka bir modülde tekrarlanmaması için
 `tests/test_app_imports.py` içine **toplu bir koruma** eklendi: durum

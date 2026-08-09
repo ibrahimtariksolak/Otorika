@@ -81,7 +81,12 @@ class HomeScreen extends ConsumerWidget {
                   _HomeTile(
                     icon: Icons.assignment_outlined,
                     title: 'Satın alma öncesi rapor',
-                    subtitle: 'Kronik arızalar, risk skoru, satıcı soruları ve net karar',
+                    // PUAN VAAT EDILMIYOR: rapor 0-100 skoru ve "ALINABILIR /
+                    // DIKKATLI OLUN" hukmunu birakti (bkz. alembic 0008).
+                    // Arayuzun vaat ettigi sey, urunun verdigi seyle ayni
+                    // olmali -- aksi hâlde kullanici bulamayacagi bir sey
+                    // icin bu ekrana giriyor.
+                    subtitle: 'Kronik arızalar sistemlere ayrılmış, satıcı soruları ve kontrol listesi',
                     onTap: () => context.push('/vehicle-report'),
                   ),
                   const SizedBox(height: 12),
