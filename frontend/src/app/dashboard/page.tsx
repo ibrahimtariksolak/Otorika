@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Car, Plus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { RequireAuth } from "@/components/AuthRedirect";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
 import type { Vehicle } from "@/types";
@@ -35,6 +36,11 @@ export default function DashboardPage() {
         </Link>
       }
     >
+      {/* Yetkisiz girilirse: token yok -> araç listesi hiç istenmiyor ->
+          `vehicles` sonsuza kadar null kalıyor ve kullanıcı dönen bir
+          çember izliyordu. Hata yok, yönlendirme yok, yalnızca bekleme. */}
+      <RequireAuth />
+
       {vehicles === null && (
         <div className="flex justify-center py-20">
           <div className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-brand" />

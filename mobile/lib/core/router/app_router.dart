@@ -67,16 +67,29 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
 
       // Auth durumu artik cozuldu. Web'deki gibi: ana ekran (kronik ariza
-      // aramasi da dahil, ileride eklenecek) hesap gerektirmeden gezilebilir.
-      // Sadece kisisel ozellikler (Araclarim ve alt sayfalari, teshis akisi)
-      // giris ister -- asagidaki `isProtected` kontrolu.
-      if (loc == '/splash') return '/home';
+      // aramasi da dahil) hesap gerektirmeden gezilebilir. Sadece kisisel
+      // ozellikler (Araclarim ve alt sayfalari, teshis akisi) giris ister --
+      // asagidaki `isProtected` kontrolu.
+      //
+      // VARIS NOKTASI OTURUMA GORE DEGISIR: giris yapmis kullanici
+      // uygulamayi actiginda kendi garajini gormeli, tanitim niteligindeki
+      // genel ana ekrani degil. Web'de ayni sorun daha gorunurdu -- giris
+      // yapmis kullanici ana sayfaya donup "Ucretsiz hesap olustur" karti
+      // goruyordu, yani urun ona zaten sahip oldugu seyi satiyordu.
+      //
+      // Mobilde /home bir TANITIM sayfasi degil, menu niteliginde bir hub
+      // (satin alma raporu, kronik arizalar, ariza kodu...). Bu yuzden ondan
+      // uzaklastirmiyoruz, yalnizca varsayilan varisi degistiriyoruz;
+      // kullanici hub'a istedigi zaman donebilmeli.
+      if (loc == '/splash') {
+        return auth.isAuthenticated ? '/vehicles' : '/home';
+      }
 
       final isProtected = loc.startsWith('/vehicles');
       if (isProtected && !auth.isAuthenticated) return '/login';
 
       final isAuthOnlyRoute = loc == '/login' || loc == '/register';
-      if (auth.isAuthenticated && isAuthOnlyRoute) return '/home';
+      if (auth.isAuthenticated && isAuthOnlyRoute) return '/vehicles';
 
       return null;
     },

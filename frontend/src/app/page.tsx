@@ -9,6 +9,7 @@ import {
   ScanLine,
   Wrench,
 } from "lucide-react";
+import { GuestOnly } from "@/components/AuthRedirect";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { FadeIn, Stagger, StaggerItem } from "@/components/motion/FadeIn";
@@ -83,6 +84,11 @@ const steps = [
 export default function Home() {
   return (
     <>
+      {/* Giris yapmis kullanici burada isi olmadigi icin panele gonderilir.
+          Sayfanin kendisi SUNUCU BILESENI olarak kaliyor -- tanitim sayfasi
+          arama motorlarinca goruldugu icin SSR'i feda etmiyoruz; yalnizca
+          bu kucuk istemci bileseni yonlendirmeyi yapiyor. */}
+      <GuestOnly />
       <Navbar />
       <main className="flex-1">
         {/* Hero */}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Gauge } from "lucide-react";
+import { GuestOnly } from "@/components/AuthRedirect";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/api";
 import { Input } from "@/components/ui/Input";
@@ -34,6 +35,8 @@ export default function LoginPage() {
 
   return (
     <main className="flex-1 flex items-center justify-center px-6 py-16">
+      {/* Zaten girmis biri giris formunu gormemeli. */}
+      <GuestOnly />
       <FadeIn className="w-full max-w-sm">
         <Link href="/" className="flex items-center gap-2 font-semibold text-lg justify-center">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-on-brand">
