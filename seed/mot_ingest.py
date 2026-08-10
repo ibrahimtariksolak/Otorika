@@ -309,9 +309,9 @@ def _year_of(value: str | None) -> int | None:
 # --------------------------------------------------------------------------
 
 
-def load_item_categories(path: Path) -> dict[int, tuple[IssueCategory, str]]:
+def _load_item_tree(path: Path) -> dict[int, tuple[IssueCategory, str]]:
     """
-    dft_item_group_extract.csv'den test_item_id -> (kategori, bilesen adi).
+    item_group.csv'den test_item_id -> (kategori, bilesen adi).
 
     Dosya bir agac: her satirin parent_id'si var, kok satirlarin parent'i 0.
     Bir kalemin hangi kategoriye girdigini bulmak icin agacta yukari
@@ -352,6 +352,94 @@ def load_item_categories(path: Path) -> dict[int, tuple[IssueCategory, str]]:
         if category is None:
             continue
         resolved[item_id] = (category, names[item_id])
+
+    return resolved
+
+
+def _load_rfr_map(path: Path) -> dict[int, int]:
+    """
+    item_detail.csv'den rfr_id -> test_item_id.
+
+    BU ESLEME OLMADAN HAT SESSIZCE BOS CIKTI URETIYORDU.
+
+    `test_item.csv`'deki `rfr_id` ("reason for rejection") ile
+    `item_group.csv`'deki `test_item_id` AYRI KIMLIK UZAYLARIDIR. Gercek
+    2023 verisinde olculdu:
+
+        item_group.test_item_id : 0 - 25.129      (1.273 benzersiz)
+        test_item.rfr_id        : 10.001 - 40.683 (1.153 benzersiz)
+        kesisim                 : 0
+
+    Yani rfr_id'yi dogrudan agacta aramak HER SATIRDA None donuyordu:
+    "0 red sebebi alindi", ardindan "0 istatistik kaydi uretildi". Hat
+    saatlerce calisip bos bir dosya yaziyordu.
+
+    Kopru `item_detail.csv`: her red sebebini bir bilesene bagliyor.
+    Sinif 4 (binek) satirlari tercih ediliyor -- ayni rfr_id birden fazla
+    test sinifi icin tekrarlanabiliyor ve biz yalnizca binek muayenelerini
+    sayiyoruz (bkz. PASSENGER_CAR_TEST_CLASS).
+    """
+    mapping: dict[int, int] = {}
+    preferred: set[int] = set()
+
+    with open_table(path, member="item_detail") as reader:
+        _require(reader, {"rfr_id", "test_item_id"}, path)
+        has_class = "test_class_id" in (reader.fieldnames or [])
+
+        for row in reader:
+            rfr_id = _int(row.get("rfr_id"))
+            item_id = _int(row.get("test_item_id"))
+            if rfr_id is None or item_id is None:
+                continue
+
+            is_car = (
+                has_class
+                and (row.get("test_class_id") or "").strip() == PASSENGER_CAR_TEST_CLASS
+            )
+            # Binek satiri her zaman kazanir; digerleri yalnizca bosluk doldurur.
+            if is_car:
+                mapping[rfr_id] = item_id
+                preferred.add(rfr_id)
+            elif rfr_id not in preferred:
+                mapping.setdefault(rfr_id, item_id)
+
+    return mapping
+
+
+def load_item_categories(
+    path: Path, detail_path: Path | None = None
+) -> dict[int, tuple[IssueCategory, str]]:
+    """
+    rfr_id -> (kategori, bilesen adi).
+
+    Iki tabloyu birlestirir:
+        item_detail.csv : rfr_id -> test_item_id   (kopru)
+        item_group.csv  : test_item_id -> agac -> ust bolum -> kategori
+
+    [detail_path] yalnizca kullanici iki tabloyu AYRI dosyalar olarak
+    verdiyse gerekir; `lookup.zip` ikisini de icerdigi icin normalde bos.
+    """
+    tree = _load_item_tree(path)
+    rfr_to_item = _load_rfr_map(detail_path or path)
+
+    resolved: dict[int, tuple[IssueCategory, str]] = {}
+    for rfr_id, item_id in rfr_to_item.items():
+        mapped = tree.get(item_id)
+        if mapped is not None:
+            resolved[rfr_id] = mapped
+
+    if not resolved:
+        # SESSIZ BOS CIKTI URETME. Buraya dusmek, iki tablonun
+        # birbirine bagli olmadigi anlamina gelir; devam etmek saatlerce
+        # calisip bos bir mot_stats.json yazmak demektir.
+        raise SystemExit(
+            "Hiçbir red sebebi (rfr_id) bir bileşen kategorisine eşlenemedi.\n"
+            f"  item_group ağacı: {len(tree):,} kalem\n"
+            f"  item_detail köprüsü: {len(rfr_to_item):,} rfr_id\n"
+            "DVSA lookup düzenini değiştirmiş olabilir; seed/mot_ingest.py "
+            "içindeki _load_rfr_map ve _load_item_tree sütun adlarını "
+            "kontrol edin."
+        )
 
     return resolved
 
@@ -811,6 +899,20 @@ def main() -> None:
         print("Red sebepleri okunuyor...", file=sys.stderr)
         fails = load_failures(conn, Path(args.items), item_categories)
         print(f"  {fails:,} red sebebi alındı", file=sys.stderr)
+
+        # SIFIR RED SEBEBI = SESSIZ ARIZA.
+        #
+        # Gercek bir calistirmada 3 milyon test yuklendi, ardindan
+        # "0 red sebebi alindi" ve "0 istatistik kaydi uretildi" yazip
+        # BASARIYLA cikildi. Bos bir mot_stats.json, "bu araclarda sorun
+        # yok" gibi okunabilecek bir dosyadir -- olmamasi daha iyidir.
+        if fails == 0:
+            raise SystemExit(
+                f"{tests:,} muayene yüklendi ama HİÇBİR red sebebi eşleşmedi.\n"
+                "Bu, iki dosyanın birbirine bağlanamadığı anlamına gelir "
+                "(test_id uzayları farklı olabilir ya da --items yanlış dosya).\n"
+                "Boş bir istatistik dosyası yazmaktansa duruyoruz."
+            )
 
         stats = build_stats(conn, args.data_year)
     finally:

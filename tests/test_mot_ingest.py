@@ -36,18 +36,71 @@ _LOOKUP_ROWS = [
     (5651, 4, 5650, 5650, "Tyre tread depth"),
 ]
 
+# rfr_id -> test_item_id koprusu (item_detail.csv).
+#
+# SAYILAR BILEREK FARKLI UZAYDA. Eski fixture'lar rfr_id ile test_item_id'yi
+# AYNI sayi yaziyordu ve bu, gercek veride var olmayan bir iliskiyi test
+# ediyordu: hat iki tabloyu hic birlestirmeden yesil kaliyordu. Gercek 2023
+# verisinde olculen durum:
+#
+#     item_group.test_item_id : 0 - 25.129
+#     test_item.rfr_id        : 10.001 - 40.683
+#     kesisim                 : 0
+#
+# Fixture artik bu ayrimi tasiyor; rfr_id'ler 30000'li, test_item_id'ler
+# 5000'li.
+_DETAIL_ROWS = [
+    # (rfr_id, test_class_id, test_item_id)
+    (30431, 4, 5431),   # Brake discs
+    (30432, 4, 5432),   # Brake pads
+    (30191, 4, 5191),   # Shock absorbers
+    (30651, 4, 5651),   # Tyre tread depth  [kategorisi dislanmis]
+    (30431, 1, 9999),   # ayni rfr_id, MOTOSIKLET sinifi -> binek kazanmali
+]
 
-@pytest.fixture()
-def lookup_file(tmp_path: Path) -> Path:
-    path = tmp_path / "lookup.csv"
-    with path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.writer(handle)
+#: Testlerde kullanilan kisa adlar -- gercek rfr_id'ler.
+RFR_BRAKE_DISC = 30431
+RFR_BRAKE_PAD = 30432
+RFR_SHOCK = 30191
+RFR_TYRE = 30651
+
+
+def _write_lookup(tmp_path: Path, delimiter: str = ",") -> tuple[Path, Path]:
+    """item_group ve item_detail'i AYRI dosyalar olarak yazar."""
+    group = tmp_path / "item_group.csv"
+    detail = tmp_path / "item_detail.csv"
+    with group.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle, delimiter=delimiter)
         writer.writerow(
             ["test_item_id", "test_class_id", "parent_id",
              "test_item_set_section_id", "item_name"]
         )
         writer.writerows(_LOOKUP_ROWS)
-    return path
+    with detail.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle, delimiter=delimiter)
+        writer.writerow(["rfr_id", "test_class_id", "test_item_id"])
+        writer.writerows(_DETAIL_ROWS)
+    return group, detail
+
+
+@pytest.fixture()
+def lookup_pair(tmp_path: Path) -> tuple[Path, Path]:
+    return _write_lookup(tmp_path)
+
+
+@pytest.fixture()
+def lookup_file(tmp_path: Path) -> Path:
+    """
+    Gercek `lookup.zip` gibi IKI tabloyu da iceren bir arsiv.
+
+    DVSA ikisini tek arsivde dagitiyor; hat da oradan okuyor.
+    """
+    group, detail = _write_lookup(tmp_path)
+    archive = tmp_path / "lookup.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.write(group, "item_group.csv")
+        zf.write(detail, "item_detail.csv")
+    return archive
 
 
 def _write_results(path: Path, rows: list[dict]) -> None:
@@ -124,8 +177,8 @@ def test_mot_does_not_cover_engine_and_transmission():
 
 def test_item_tree_resolves_to_categories(lookup_file):
     mapping = load_item_categories(lookup_file)
-    assert mapping[5431] == (IssueCategory.BRAKES, "Brake discs")
-    assert mapping[5191] == (IssueCategory.SUSPENSION, "Shock absorbers")
+    assert mapping[RFR_BRAKE_DISC] == (IssueCategory.BRAKES, "Brake discs")
+    assert mapping[RFR_SHOCK] == (IssueCategory.SUSPENSION, "Shock absorbers")
 
 
 def test_tyres_are_excluded(lookup_file):
@@ -134,7 +187,7 @@ def test_tyres_are_excluded(lookup_file):
     sonucudur. "Bu model lastikten kalıyor" diye bir kronik arıza yoktur.
     """
     mapping = load_item_categories(lookup_file)
-    assert 5651 not in mapping
+    assert RFR_TYRE not in mapping
 
 
 # --------------------------------------------------------------------------
@@ -167,7 +220,7 @@ def _fleet(make: str, model: str, start_id: int, count: int, failing: int):
         for i in range(count)
     ]
     items = [
-        {"test_id": start_id + i, "rfr_id": 5431, "rfr_type_code": "F"}
+        {"test_id": start_id + i, "rfr_id": RFR_BRAKE_DISC, "rfr_type_code": "F"}
         for i in range(failing)
     ]
     return results, items
@@ -196,7 +249,7 @@ def test_multiple_failures_in_one_test_count_once(tmp_path, lookup_file):
     """
     results, items = _fleet("PEUGEOT", "308 HDI", 1, 400, 100)
     # Kalan her araca İKİNCİ bir fren kalemi ekle.
-    items += [{"test_id": r["test_id"], "rfr_id": 5432, "rfr_type_code": "F"}
+    items += [{"test_id": r["test_id"], "rfr_id": RFR_BRAKE_PAD, "rfr_type_code": "F"}
               for r in results[:100]]
     filler_r, filler_i = _fleet("TOYOTA", "COROLLA", 1000, 400, 60)
 
@@ -210,7 +263,7 @@ def test_multiple_failures_in_one_test_count_once(tmp_path, lookup_file):
 def test_advisories_are_not_counted(tmp_path, lookup_file):
     """Tavsiye notu arıza değildir; orana katılırsa oran şişer."""
     results, items = _fleet("PEUGEOT", "308 HDI", 1, 400, 80)
-    items += [{"test_id": r["test_id"], "rfr_id": 5431, "rfr_type_code": "A"}
+    items += [{"test_id": r["test_id"], "rfr_id": RFR_BRAKE_DISC, "rfr_type_code": "A"}
               for r in results[100:300]]
     filler_r, filler_i = _fleet("TOYOTA", "COROLLA", 1000, 400, 80)
 
@@ -289,6 +342,11 @@ def _lookup_csv_text() -> str:
     return header + "\n".join(",".join(str(c) for c in row) for row in _LOOKUP_ROWS)
 
 
+def _detail_csv_text() -> str:
+    header = "rfr_id,test_class_id,test_item_id\n"
+    return header + "\n".join(",".join(str(c) for c in row) for row in _DETAIL_ROWS)
+
+
 def test_lookup_zip_picks_the_right_table(tmp_path: Path):
     """Arsivde baska tablolar varken dogru olani ADIYLA bulmali."""
     archive = _zip_with(
@@ -297,12 +355,13 @@ def test_lookup_zip_picks_the_right_table(tmp_path: Path):
             # Alfabetik olarak ONCE gelir; "ilk CSV" mantigi bunu secerdi.
             "fuel_type.csv": "fuel_type_id,fuel_type\n1,Petrol\n",
             "dft_item_group_extract.csv": _lookup_csv_text(),
+            "item_detail.csv": _detail_csv_text(),
             "test_outcome.csv": "id,outcome\n1,Pass\n",
         },
     )
     categories = load_item_categories(archive)
     assert categories, "dogru tablo bulunamadi"
-    assert categories[5431][0] == IssueCategory.BRAKES
+    assert categories[RFR_BRAKE_DISC][0] == IssueCategory.BRAKES
 
 
 def test_lookup_zip_lists_members_when_table_missing(tmp_path: Path):
@@ -320,7 +379,7 @@ def test_lookup_zip_lists_members_when_table_missing(tmp_path: Path):
 def test_plain_csv_still_works(tmp_path: Path, lookup_file: Path):
     """Kullanici zip'i acip tek CSV verirse de calismali."""
     categories = load_item_categories(lookup_file)
-    assert categories[5431][0] == IssueCategory.BRAKES
+    assert categories[RFR_BRAKE_DISC][0] == IssueCategory.BRAKES
 
 
 # --------------------------------------------------------------------------
@@ -343,13 +402,22 @@ def _pipe_lookup_text() -> str:
     return header + "\n" + rows
 
 
+def _pipe_detail_text() -> str:
+    """item_detail'in boru ayracli hali -- rfr_id koprusu."""
+    header = "rfr_id|test_class_id|test_item_id"
+    rows = "\n".join("|".join(str(c) for c in row) for row in _DETAIL_ROWS)
+    return header + "\n" + rows
+
+
 def test_pipe_delimited_file_is_read(tmp_path: Path):
     """DVSA'nin gercek bicimi: boru isareti."""
-    path = tmp_path / "lookup.csv"
-    path.write_text(_pipe_lookup_text(), encoding="utf-8")
-    categories = load_item_categories(path)
-    assert categories[5431][0] == IssueCategory.BRAKES
-    assert categories[5431][1] == "Brake discs"
+    group = tmp_path / "item_group.csv"
+    detail = tmp_path / "item_detail.csv"
+    group.write_text(_pipe_lookup_text(), encoding="utf-8")
+    detail.write_text(_pipe_detail_text(), encoding="utf-8")
+    categories = load_item_categories(group, detail)
+    assert categories[RFR_BRAKE_DISC][0] == IssueCategory.BRAKES
+    assert categories[RFR_BRAKE_DISC][1] == "Brake discs"
 
 
 def test_pipe_delimited_zip_is_read(tmp_path: Path):
@@ -359,9 +427,10 @@ def test_pipe_delimited_zip_is_read(tmp_path: Path):
         {
             "fuel_type.csv": "fuel_type_id|fuel_type\n1|Petrol\n",
             "dft_item_group_extract.csv": _pipe_lookup_text(),
+            "item_detail.csv": _pipe_detail_text(),
         },
     )
-    assert load_item_categories(archive)[5431][0] == IssueCategory.BRAKES
+    assert load_item_categories(archive)[RFR_BRAKE_DISC][0] == IssueCategory.BRAKES
 
 
 def test_comma_delimited_still_works(tmp_path: Path, lookup_file: Path):
@@ -371,7 +440,7 @@ def test_comma_delimited_still_works(tmp_path: Path, lookup_file: Path):
     DVSA gecmiste bicim degistirdi ve yine degistirebilir; ayraci sabit
     yazmak yerine sezmemizin sebebi bu.
     """
-    assert load_item_categories(lookup_file)[5431][0] == IssueCategory.BRAKES
+    assert load_item_categories(lookup_file)[RFR_BRAKE_DISC][0] == IssueCategory.BRAKES
 
 
 def test_delimiter_sniffing_prefers_the_frequent_one(tmp_path: Path):
@@ -381,16 +450,18 @@ def test_delimiter_sniffing_prefers_the_frequent_one(tmp_path: Path):
     "Brakes, ABS" gibi bir bilesen adi virgul iceriyor; sayim yapmadan
     ilk bulunan ayraci secseydik satir yanlis bolunurdu.
     """
-    path = tmp_path / "lookup.csv"
-    path.write_text(
+    group = tmp_path / "item_group.csv"
+    detail = tmp_path / "item_detail.csv"
+    group.write_text(
         "test_item_id|test_class_id|parent_id|test_item_set_section_id|item_name\n"
         "5430|4|0|5430|Brakes\n"
         "5431|4|5430|5430|Discs, worn or damaged\n",
         encoding="utf-8",
     )
-    categories = load_item_categories(path)
-    assert categories[5431][0] == IssueCategory.BRAKES
-    assert categories[5431][1] == "Discs, worn or damaged", (
+    detail.write_text(_pipe_detail_text(), encoding="utf-8")
+    categories = load_item_categories(group, detail)
+    assert categories[RFR_BRAKE_DISC][0] == IssueCategory.BRAKES
+    assert categories[RFR_BRAKE_DISC][1] == "Discs, worn or damaged", (
         "alan içindeki virgül satırı bölmemeli"
     )
 
@@ -523,7 +594,7 @@ def _fleet_sampled(make, model, start_id, count, fail_ratio):
             "test_result": "F" if failed else "P", "test_type": "NT",
         })
         if failed:
-            items.append({"test_id": test_id, "rfr_id": 5431, "rfr_type_code": "F"})
+            items.append({"test_id": test_id, "rfr_id": RFR_BRAKE_DISC, "rfr_type_code": "F"})
     return results, items
 
 
@@ -838,8 +909,8 @@ def test_failures_of_unknown_tests_are_not_stored(tmp_path, lookup_file):
         for i in range(50)
     ]
     # 50 tanesi bilinen teste, 500 tanesi HIC yuklenmemis testlere ait.
-    items = [{"test_id": i, "rfr_id": 5431, "rfr_type_code": "F"} for i in range(50)]
-    items += [{"test_id": 900_000 + i, "rfr_id": 5431, "rfr_type_code": "F"}
+    items = [{"test_id": i, "rfr_id": RFR_BRAKE_DISC, "rfr_type_code": "F"} for i in range(50)]
+    items += [{"test_id": 900_000 + i, "rfr_id": RFR_BRAKE_DISC, "rfr_type_code": "F"}
               for i in range(500)]
 
     results_path, items_path = tmp_path / "r.csv", tmp_path / "i.csv"
@@ -880,7 +951,7 @@ def test_failures_before_tests_fails_loudly(tmp_path, lookup_file):
     arıza yok" görünen bir çıktı, veri görünümlü bir uydurmadır.
     """
     items_path = tmp_path / "i.csv"
-    _write_items(items_path, [{"test_id": 1, "rfr_id": 5431, "rfr_type_code": "F"}])
+    _write_items(items_path, [{"test_id": 1, "rfr_id": RFR_BRAKE_DISC, "rfr_type_code": "F"}])
     conn = _scratch_db(None)
     try:
         with pytest.raises(SystemExit, match="load_tests"):
