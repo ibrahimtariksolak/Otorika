@@ -47,10 +47,24 @@ getirmez**.
 `--sample 10` ~15–20 dk sürer. Tam tarama saatler alır ve yarıda kesilirse
 hiçbir çıktı üretmez.
 
-> Bu hattı **daha önce çalıştırmadıysanız iyi olmuş**: aşağıdaki üç filtre
-> hatası düzeltilmeden üretilen `mot_stats.json` motosiklet ve kamyonet
-> muayenelerini de içerecekti. `seed/mot_stats.json` hâlâ boş (2 bayt),
-> yani veritabanına kirli veri girmemiş.
+> **Hat bir kez çalıştırıldı ve BOŞ çıktı verdi — sebebi bulundu ve
+> düzeltildi, yeniden çalıştırılması gerekiyor.** 3.067.557 muayene
+> yüklendi, sonra `0 red sebebi alındı` ve `0 istatistik kaydı üretildi`
+> yazıp başarıyla çıktı.
+>
+> Kök neden: `test_item.rfr_id` ile `item_group.test_item_id` **ayrı
+> kimlik uzayları** (0–25.129'a karşı 10.001–40.683, kesişim **sıfır**).
+> Köprü `lookup.zip` içindeki `item_detail.csv`'ydi ve kod onu hiç
+> açmıyordu. Artık zincir doğru: `rfr_id → item_detail → test_item_id →
+> item_group ağacı → kategori`. Gerçek veriyle doğrulandı: 4.775 `rfr_id`
+> kategoriye bağlandı, gerçek red kalemlerinin %37,7'si eşleşiyor.
+>
+> Sınıf ve sonuç filtreleri ise **çalıştı**: 2.046.133 binek dışı araç ve
+> 198.493 tamamlanmamış muayene ayıklandı.
+>
+> Sessiz başarısızlık artık yapısal olarak imkânsız: sıfır eşleşme
+> `SystemExit` veriyor. Boş bir `mot_stats.json`, "bu araçlarda sorun yok"
+> diye okunabilecek bir dosyadır.
 
 ---
 
