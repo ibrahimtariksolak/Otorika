@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { ExternalLink, LayoutDashboard, LogOut, Inbox, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
@@ -22,7 +22,6 @@ const LINKS = [
 export function AdminNav() {
   const { user, logout } = useAuth();
   const pathname = usePathname();
-  const router = useRouter();
 
   return (
     <header className="sticky top-0 z-40 border-b border-brand/25 bg-surface/90 backdrop-blur">
@@ -33,10 +32,10 @@ export function AdminNav() {
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-6">
         <div className="flex items-center gap-6">
           <Link href="/admin" className="flex items-center gap-2 shrink-0">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-on-brand">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-strong to-brand-deep text-on-brand shadow-glow">
               <ShieldCheck size={17} />
             </span>
-            <span className="font-semibold">
+            <span className="font-display font-semibold">
               OtoIQ
               <span className="ml-1.5 rounded bg-brand/12 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-brand align-middle">
                 YÖNETİCİ
@@ -82,8 +81,11 @@ export function AdminNav() {
           )}
           <button
             onClick={() => {
+              // Sert yönlendirme: bkz. AppSidebar.tsx'teki aynı gerekçe
+              // (istemci taraflı push, AdminGuard'ın /login yönlendirmesiyle
+              // yarışabiliyor).
               logout();
-              router.push("/");
+              window.location.href = "/";
             }}
             className="inline-flex items-center gap-1.5 text-sm text-foreground-muted transition-colors hover:text-foreground"
           >

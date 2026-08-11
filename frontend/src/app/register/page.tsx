@@ -45,21 +45,21 @@ export default function RegisterPage() {
       {/* Zaten hesabi olan biri kayit formunu gormemeli. */}
       <GuestOnly />
       <FadeIn className="w-full max-w-sm">
-        <Link href="/" className="flex items-center gap-2 font-semibold text-lg justify-center">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-on-brand">
+        <Link href="/" className="flex items-center gap-2 font-display font-semibold text-lg justify-center">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-strong to-brand-deep text-on-brand shadow-glow">
             <Gauge size={18} />
           </span>
           OtoIQ
         </Link>
 
-        <h1 className="mt-8 text-2xl font-semibold tracking-tight text-center">
+        <h1 className="font-display mt-8 text-2xl font-semibold tracking-tight text-center">
           Hesap oluştur
         </h1>
         <p className="mt-2 text-sm text-foreground-muted text-center">
           Ücretsiz — aracını ekle, teşhis almaya başla.
         </p>
 
-        <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">
+        <form onSubmit={onSubmit} className="card mt-8 flex flex-col gap-4 p-6">
           <Input
             label="Ad soyad"
             type="text"

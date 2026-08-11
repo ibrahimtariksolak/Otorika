@@ -140,8 +140,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           width: 96,
                           height: 96,
                           decoration: BoxDecoration(
-                            color: brand.withValues(alpha: 0.12),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                brand.withValues(alpha: 0.25),
+                                brand.withValues(alpha: 0.05),
+                              ],
+                            ),
                             borderRadius: BorderRadius.circular(28),
+                            border: Border.all(color: brand.withValues(alpha: 0.15)),
                           ),
                           child: Icon(slide.icon, size: 44, color: brand),
                         ).animate().fadeIn(duration: 320.ms).scale(
@@ -192,6 +200,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   decoration: BoxDecoration(
                     color: active ? brand : colors.borderStrong,
                     borderRadius: BorderRadius.circular(999),
+                    boxShadow: active ? AppShadows.glow : null,
                   ),
                 );
               }),

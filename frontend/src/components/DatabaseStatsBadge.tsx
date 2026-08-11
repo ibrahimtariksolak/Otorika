@@ -34,7 +34,11 @@ export function DatabaseStatsBadge() {
   if (!stats || stats.issue_count === 0) return null;
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-3 py-1 text-xs font-medium text-brand">
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/20 bg-brand/10 px-3 py-1 text-xs font-medium text-brand shadow-[0_0_0_1px_rgba(0,227,160,0.06)]">
+      <span className="relative flex h-1.5 w-1.5">
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-60" />
+        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand" />
+      </span>
       <Sparkles size={13} />
       {stats.issue_count.toLocaleString("tr-TR")} kronik arıza kaydı ·{" "}
       {stats.brand_count} marka

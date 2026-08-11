@@ -2,8 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Database, Search } from "lucide-react";
-import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/Footer";
+import { PublicPageShell } from "@/components/PublicPageShell";
 import { Autocomplete } from "@/components/ui/Autocomplete";
 import { TREE_BRANDS, enginesOf, modelsOf } from "@/lib/car-tree";
 import { NoDataNotice } from "@/components/NoDataNotice";
@@ -32,15 +31,15 @@ const confidenceLabel: Record<string, { text: string; className: string }> = {
 function IssueCard({ issue }: { issue: ChronicIssue }) {
   const conf = confidenceLabel[issue.confidence] ?? confidenceLabel.medium;
   return (
-    <div className="rounded-2xl border border-border bg-surface p-5">
+    <div className="card p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs text-foreground-muted">
+          <p className="text-xs text-foreground-muted tabular-nums">
             {issue.brand} {issue.model}
             {issue.engine_code ? ` · ${issue.engine_code}` : ""}
             {issue.year_from ? ` · ${issue.year_from}-${issue.year_to ?? "günümüz"}` : ""}
           </p>
-          <h3 className="mt-1 font-medium">{issue.title}</h3>
+          <h3 className="mt-1 font-display font-semibold">{issue.title}</h3>
           {/*
             Motor kodu olmayan kayıt, modelin TAMAMI için geçerlidir --
             gövde korozyonu, elektrik tesisatı gibi motora bağlı olmayan
@@ -137,16 +136,14 @@ export default function ChronicIssuesPage() {
   }
 
   return (
-    <>
-      <Navbar />
-      <main className="flex-1">
+    <PublicPageShell>
         <div className="mx-auto max-w-3xl px-6 py-16">
           <FadeIn>
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-brand bg-brand/10 px-3 py-1 rounded-full">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-brand bg-brand/10 border border-brand/20 px-3 py-1 rounded-full">
               <Database size={13} />
               Herkese açık — hesap gerekmez
             </span>
-            <h1 className="mt-5 text-3xl font-semibold tracking-tight">
+            <h1 className="font-display mt-5 text-3xl font-semibold tracking-tight">
               Kronik arıza veritabanı
             </h1>
             <p className="mt-3 text-foreground-muted leading-relaxed">
@@ -238,8 +235,6 @@ export default function ChronicIssuesPage() {
           )}
 
         </div>
-      </main>
-      <Footer />
-    </>
+    </PublicPageShell>
   );
 }

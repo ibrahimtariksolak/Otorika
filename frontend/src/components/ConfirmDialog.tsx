@@ -66,7 +66,7 @@ export function ConfirmDialog({
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-sm rounded-2xl border border-border bg-surface p-6"
+        className="card w-full max-w-sm p-6 shadow-lg"
         // Kartın içine tıklamak pencereyi kapatmamalı.
         onClick={(event) => event.stopPropagation()}
       >

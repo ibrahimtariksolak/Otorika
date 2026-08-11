@@ -76,13 +76,13 @@ function DiagnosisDetailContent() {
           Araç detayına dön
         </Link>
 
-        <FadeIn delay={0.05} className="mt-5 rounded-2xl border border-border bg-surface p-5">
+        <FadeIn delay={0.05} className="card mt-5 p-5">
           <p className="text-xs font-medium text-foreground-muted">Belirttiğin şikayet</p>
           <p className="mt-1.5 text-sm leading-relaxed">{diagnosis.user_description}</p>
         </FadeIn>
 
         {diagnosis.status === "failed" && (
-          <FadeIn delay={0.1} className="mt-6 rounded-2xl border border-danger/30 bg-danger/5 p-6 text-center">
+          <FadeIn delay={0.1} className="mt-6 rounded-2xl border border-danger/30 bg-danger/5 p-6 text-center shadow-sm">
             <AlertTriangle size={22} className="mx-auto text-danger" />
             <p className="mt-3 font-medium">Teşhis oluşturulamadı</p>
             <p className="mt-1.5 text-sm text-foreground-muted">
@@ -99,7 +99,7 @@ function DiagnosisDetailContent() {
         )}
 
         {diagnosis.status === "pending" && (
-          <FadeIn delay={0.1} className="mt-6 rounded-2xl border border-border bg-surface p-6 text-center">
+          <FadeIn delay={0.1} className="card mt-6 p-6 text-center">
             <div className="h-6 w-6 mx-auto rounded-full border-2 border-border border-t-brand animate-spin" />
             <p className="mt-3 text-sm text-foreground-muted">Teşhis hâlâ işleniyor...</p>
           </FadeIn>
@@ -107,29 +107,34 @@ function DiagnosisDetailContent() {
 
         {diagnosis.status === "completed" && (
           <>
-            <FadeIn delay={0.1} className="mt-6 rounded-2xl bg-brand text-on-brand p-6">
+            <FadeIn
+              delay={0.1}
+              className="mt-6 rounded-2xl bg-gradient-to-br from-brand-strong to-brand text-on-brand p-6 shadow-glow-lg"
+            >
               <div className="flex items-center gap-2 flex-wrap">
                 {urgency && (
-                  <span className={`text-xs font-medium px-2.5 py-1 rounded-full bg-white/15`}>
+                  <span className={`text-xs font-bold px-2.5 py-1 rounded-full bg-white/15`}>
                     {urgency.text}
                   </span>
                 )}
                 {confidence && (
-                  <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-white/15">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/15">
                     {confidence.text}
                   </span>
                 )}
               </div>
-              <p className="mt-4 text-lg font-medium leading-relaxed">{diagnosis.llm_diagnosis}</p>
+              <p className="mt-4 font-display text-lg font-semibold leading-relaxed">
+                {diagnosis.llm_diagnosis}
+              </p>
             </FadeIn>
 
             {diagnosis.probable_causes && diagnosis.probable_causes.length > 0 && (
               <FadeIn delay={0.14} className="mt-6">
-                <h2 className="text-sm font-medium">Olası nedenler</h2>
+                <h2 className="font-display text-sm font-semibold">Olası nedenler</h2>
                 <Stagger className="mt-3 flex flex-col gap-2">
                   {diagnosis.probable_causes.map((cause, i) => (
                     <StaggerItem key={i}>
-                      <div className="flex items-start gap-2.5 rounded-xl border border-border bg-surface px-4 py-3">
+                      <div className="flex items-start gap-2.5 rounded-xl border border-border bg-surface px-4 py-3 shadow-sm">
                         <span className="mt-0.5 shrink-0 h-5 w-5 rounded-full bg-brand/10 text-brand text-xs font-medium flex items-center justify-center">
                           {i + 1}
                         </span>
@@ -142,9 +147,9 @@ function DiagnosisDetailContent() {
             )}
 
             {hasCost && (
-              <FadeIn delay={0.18} className="mt-6 rounded-2xl border border-border bg-surface p-5">
+              <FadeIn delay={0.18} className="card mt-6 p-5">
                 <p className="text-xs font-medium text-foreground-muted">Tahmini onarım maliyeti</p>
-                <p className="mt-1.5 text-xl font-semibold">
+                <p className="font-display mt-1.5 text-xl font-semibold tabular-nums">
                   {diagnosis.estimated_cost_min_try?.toLocaleString("tr-TR")} —{" "}
                   {diagnosis.estimated_cost_max_try?.toLocaleString("tr-TR")} TL
                 </p>
@@ -154,7 +159,7 @@ function DiagnosisDetailContent() {
             {diagnosis.matched_chronic_issue && (
               <FadeIn
                 delay={0.22}
-                className="mt-6 rounded-2xl border-2 border-brand/30 bg-brand/5 p-5"
+                className="mt-6 rounded-2xl border-2 border-brand/30 bg-brand/5 p-5 shadow-[0_0_0_1px_rgba(0,227,160,0.06),0_8px_24px_-8px_rgba(0,227,160,0.2)]"
               >
                 <div className="flex items-center gap-1.5 text-xs font-medium text-brand">
                   <Database size={14} />

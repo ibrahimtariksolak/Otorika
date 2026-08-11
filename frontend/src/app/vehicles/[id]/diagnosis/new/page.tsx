@@ -89,11 +89,11 @@ function NewDiagnosisContent() {
         </Link>
 
         <FadeIn delay={0.05} className="mt-5">
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-brand bg-brand/10 px-3 py-1 rounded-full">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-brand bg-brand/10 border border-brand/20 px-3 py-1 rounded-full">
             <Sparkles size={13} />
             AI destekli ön teşhis
           </span>
-          <h1 className="mt-4 text-2xl font-semibold tracking-tight">
+          <h1 className="font-display mt-4 text-2xl font-semibold tracking-tight">
             {vehicle ? `${vehicle.brand} ${vehicle.model} için teşhis iste` : "Teşhis iste"}
           </h1>
           <p className="mt-1.5 text-sm text-foreground-muted leading-relaxed">
@@ -105,7 +105,7 @@ function NewDiagnosisContent() {
 
         <FadeIn delay={0.1} className="mt-8">
           {loading ? (
-            <div className="rounded-2xl border border-border bg-surface p-6">
+            <div className="card p-6">
               <ScanningIndicator />
             </div>
           ) : (
@@ -116,7 +116,7 @@ function NewDiagnosisContent() {
                 minLength={10}
                 rows={6}
                 placeholder="Örn. soğuk havada motor titriyor, rölantide arıza lambası yanıp sönüyor, hızlanırken gecikme oluyor..."
-                className="rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-brand transition-colors resize-none"
+                className="rounded-lg border border-border bg-surface-sunken px-3.5 py-2.5 text-sm leading-relaxed shadow-[inset_0_1px_2px_rgba(0,0,0,0.3)] outline-none transition-all focus:border-brand focus:shadow-[inset_0_1px_2px_rgba(0,0,0,0.3),0_0_0_3px_rgba(0,227,160,0.15)] resize-none"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />

@@ -181,7 +181,7 @@ function MaintenanceContent() {
 
           {summary && summary.record_count > 0 && (
             <FadeIn delay={0.08}>
-              <div className="mt-6 grid grid-cols-3 divide-x divide-border rounded-2xl border border-border bg-surface py-5">
+              <div className="card mt-6 grid grid-cols-3 divide-x divide-border py-5">
                 <Metric label="Kayıt" value={String(summary.record_count)} />
                 <Metric
                   label="Toplam gider"
@@ -202,11 +202,8 @@ function MaintenanceContent() {
           <div className="mt-6">
             {showForm ? (
               <FadeIn>
-                <form
-                  onSubmit={onSubmit}
-                  className="rounded-2xl border border-border bg-surface p-6"
-                >
-                  <h2 className="font-medium">Bakım kaydı ekle</h2>
+                <form onSubmit={onSubmit} className="card p-6">
+                  <h2 className="font-display font-semibold">Bakım kaydı ekle</h2>
 
                   <div className="mt-4 flex flex-col gap-4">
                     <div className="flex flex-col gap-1.5">
@@ -219,7 +216,7 @@ function MaintenanceContent() {
                         onChange={(e) =>
                           setForm({ ...form, type: e.target.value as MaintenanceTypeKey })
                         }
-                        className="rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-brand"
+                        className="rounded-lg border border-border bg-surface-sunken px-3.5 py-2.5 text-sm shadow-[inset_0_1px_2px_rgba(0,0,0,0.3)] outline-none transition-all focus:border-brand focus:shadow-[inset_0_1px_2px_rgba(0,0,0,0.3),0_0_0_3px_rgba(0,227,160,0.15)]"
                       >
                         {Object.entries(TYPE_LABELS).map(([key, label]) => (
                           <option key={key} value={key}>
@@ -312,9 +309,9 @@ function MaintenanceContent() {
 
           <section className="mt-8">
             {records.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-border py-14 text-center">
+              <div className="rounded-2xl border border-dashed border-border-strong bg-surface/30 py-14 text-center">
                 <Wrench size={22} className="mx-auto text-foreground-muted" />
-                <p className="mt-3 font-medium">Henüz bakım kaydı yok</p>
+                <p className="mt-3 font-display font-semibold">Henüz bakım kaydı yok</p>
                 <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-foreground-muted">
                   İlk kaydını ekleyerek aracının bakım geçmişini tutmaya başla.
                 </p>
@@ -341,7 +338,7 @@ function MaintenanceContent() {
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="px-4 text-center">
-      <p className="truncate text-base font-bold">{value}</p>
+      <p className="font-display truncate text-base font-bold tabular-nums">{value}</p>
       <p className="mt-0.5 text-xs text-foreground-muted">{label}</p>
     </div>
   );
@@ -357,12 +354,12 @@ function RecordCard({
   onDelete: () => void;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
+    <div className="rounded-xl border border-border bg-surface p-4 shadow-sm transition-shadow hover:shadow-md">
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium">{record.title}</p>
         <div className="flex shrink-0 items-center gap-3">
           {record.cost_try != null && (
-            <span className="text-sm font-bold">
+            <span className="text-sm font-bold tabular-nums">
               {record.cost_try.toLocaleString("tr-TR")} TL
             </span>
           )}

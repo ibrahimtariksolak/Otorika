@@ -2,8 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { ChevronRight, Info, ScanLine, Search } from "lucide-react";
-import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/Footer";
+import { PublicPageShell } from "@/components/PublicPageShell";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Autocomplete } from "@/components/ui/Autocomplete";
@@ -52,12 +51,10 @@ export default function DtcPage() {
   const urgency = result ? (URGENCY_META[result.urgency] ?? URGENCY_META.medium) : null;
 
   return (
-    <>
-      <Navbar />
-      <main className="flex-1">
+    <PublicPageShell>
         <div className="mx-auto max-w-3xl px-6 py-12">
           <FadeIn>
-            <h1 className="text-3xl font-semibold tracking-tight">Arıza kodu sorgula</h1>
+            <h1 className="font-display text-3xl font-semibold tracking-tight">Arıza kodu sorgula</h1>
             <p className="mt-2 leading-relaxed text-foreground-muted">
               OBD cihazının okuduğu arıza kodunu gir; ne anlama geldiğini, olası
               nedenlerini ve aciliyetini gör. Marka/model de girersen o araçta bilinen
@@ -66,10 +63,7 @@ export default function DtcPage() {
           </FadeIn>
 
           <FadeIn delay={0.08}>
-            <form
-              onSubmit={onSubmit}
-              className="mt-8 rounded-2xl border border-border bg-surface p-6"
-            >
+            <form onSubmit={onSubmit} className="card mt-8 p-6">
               <Input
                 label="Arıza kodu"
                 placeholder="P0299"
@@ -112,13 +106,13 @@ export default function DtcPage() {
           {result && (
             <div className="mt-10 flex flex-col gap-4">
               <FadeIn>
-                <div className="rounded-2xl border border-border bg-surface p-6">
+                <div className="card p-6">
                   <div className="flex flex-wrap items-start gap-4">
-                    <span className="rounded-lg bg-brand/10 px-3.5 py-2 font-mono text-base font-bold tracking-wider text-brand">
+                    <span className="rounded-lg border border-brand/20 bg-brand/10 px-3.5 py-2 font-mono text-base font-bold tracking-wider text-brand shadow-sm">
                       {result.code}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <h2 className="font-medium">{result.title}</h2>
+                      <h2 className="font-display font-semibold">{result.title}</h2>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {urgency && (
                           <span
@@ -164,8 +158,8 @@ export default function DtcPage() {
 
               {result.common_causes.length > 0 && (
                 <FadeIn>
-                  <div className="rounded-2xl border border-border bg-surface p-6">
-                    <h3 className="font-medium">Yaygın nedenler</h3>
+                  <div className="card p-6">
+                    <h3 className="font-display font-semibold">Yaygın nedenler</h3>
                     <ul className="mt-4 flex flex-col gap-2.5">
                       {result.common_causes.map((cause) => (
                         <li key={cause} className="flex gap-2">
@@ -183,11 +177,11 @@ export default function DtcPage() {
 
               {result.related_issues.length > 0 && (
                 <FadeIn>
-                  <div className="rounded-2xl border border-border bg-surface p-6">
+                  <div className="card p-6">
                     <div className="flex items-start gap-3">
                       <ScanLine size={18} className="mt-0.5 text-brand" />
                       <div>
-                        <h3 className="font-medium">
+                        <h3 className="font-display font-semibold">
                           Bu araçta ilgili kronik arıza kayıtları
                         </h3>
                         <p className="text-sm text-foreground-muted">
@@ -218,8 +212,6 @@ export default function DtcPage() {
             </div>
           )}
         </div>
-      </main>
-      <Footer />
-    </>
+    </PublicPageShell>
   );
 }

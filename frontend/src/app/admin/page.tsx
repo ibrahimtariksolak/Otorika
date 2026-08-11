@@ -30,7 +30,7 @@ export default function AdminOverviewPage() {
     <main className="flex-1">
       <div className="mx-auto max-w-5xl px-6 py-10">
         <FadeIn>
-          <h1 className="text-2xl font-semibold tracking-tight">Genel bakış</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">Genel bakış</h1>
           <p className="mt-1.5 text-sm text-foreground-muted">
             Platformun anlık durumu ve veri stratejisi için sinyaller.
           </p>
@@ -44,7 +44,7 @@ export default function AdminOverviewPage() {
               <FadeIn delay={0.04}>
                 <Link
                   href="/admin/moderation"
-                  className="group mt-8 flex items-center justify-between gap-4 rounded-2xl border border-accent/40 bg-accent/5 px-6 py-5 transition-colors hover:border-accent"
+                  className="group mt-8 flex items-center justify-between gap-4 rounded-2xl border border-accent/40 bg-accent/5 px-6 py-5 shadow-sm transition-all hover:border-accent hover:shadow-md"
                 >
                   <div className="flex items-center gap-3">
                     <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/12 text-accent">
@@ -110,7 +110,7 @@ export default function AdminOverviewPage() {
                 Çok sorgulanan ama az kaydı olan araçlar, veritabanında öncelikli
                 doldurulması gereken boşluklardır.
               </p>
-              <div className="mt-4 overflow-hidden rounded-2xl border border-border">
+              <div className="mt-4 overflow-hidden rounded-2xl border border-border shadow-sm">
                 {topVehicles.map((v, i) => (
                   <div
                     key={`${v.brand}-${v.model}`}
@@ -137,8 +137,8 @@ export default function AdminOverviewPage() {
 
 function StatCard({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
-      <p className="text-xl font-bold tabular-nums">{value}</p>
+    <div className="card p-4">
+      <p className="font-display text-xl font-bold tabular-nums">{value}</p>
       <p className="mt-0.5 text-xs text-foreground-muted">{label}</p>
     </div>
   );

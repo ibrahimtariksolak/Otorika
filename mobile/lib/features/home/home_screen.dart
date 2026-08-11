@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/providers/auth_provider.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/app_card.dart';
 
 /// Web'deki gibi: hesap acmadan gezilebilen ortak bir ana ekran. Kisisel
 /// ozellikler (Araclarim ve alt sayfalari) icin router zaten giris ister
@@ -19,8 +20,6 @@ class HomeScreen extends ConsumerWidget {
     final user = auth.user;
     final isAuthenticated = auth.isAuthenticated;
 
-    final brand = Theme.of(context).colorScheme.primary;
-
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -30,10 +29,15 @@ class HomeScreen extends ConsumerWidget {
               width: 28,
               height: 28,
               decoration: BoxDecoration(
-                color: brand.withValues(alpha: 0.12),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppColors.accentBright, AppColors.accentDeep],
+                ),
                 borderRadius: BorderRadius.circular(8),
+                boxShadow: AppShadows.glow,
               ),
-              child: Icon(Icons.bolt_rounded, color: brand, size: 16),
+              child: const Icon(Icons.bolt_rounded, color: AppColors.onAccent, size: 16),
             ),
             const SizedBox(width: 10),
             const Text('OtoIQ'),
@@ -179,42 +183,43 @@ class _HomeTile extends StatelessWidget {
     final brand = Theme.of(context).colorScheme.primary;
     final colors = context.appColors;
 
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              // Tasarimdaki ikon kutucugu: yuvarlak avatar degil, kose
-              // yaricapli kare -- tum kart dilinde tekrar eden bicim.
-              Container(
-                width: 42,
-                height: 42,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: brand.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(AppRadius.tile),
-                ),
-                child: Icon(icon, size: 19, color: brand),
+    return AppCard(
+      onTap: onTap,
+      child: Row(
+        children: [
+          // Tasarimdaki ikon kutucugu: yuvarlak avatar degil, kose
+          // yaricapli kare -- tum kart dilinde tekrar eden bicim. Duz alfa
+          // dolgu yerine hafif bir degrade + ince bir cerceve, web'deki
+          // ayni gerekce: tek renkli dolgu koyu zeminde donuk kaliyordu.
+          Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [brand.withValues(alpha: 0.25), brand.withValues(alpha: 0.05)],
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: AppTheme.display(15.5)),
-                    const SizedBox(height: 3),
-                    Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Icon(Icons.chevron_right_rounded, color: colors.foregroundDim, size: 20),
-            ],
+              borderRadius: BorderRadius.circular(AppRadius.tile),
+              border: Border.all(color: brand.withValues(alpha: 0.15)),
+            ),
+            child: Icon(icon, size: 19, color: brand),
           ),
-        ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: AppTheme.display(15.5)),
+                const SizedBox(height: 3),
+                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Icon(Icons.chevron_right_rounded, color: colors.foregroundDim, size: 20),
+        ],
       ),
     ).animate().fadeIn(duration: 300.ms).slideY(begin: 0.05, end: 0);
   }

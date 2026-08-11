@@ -12,8 +12,7 @@ import {
   Stamp,
   Trash2,
 } from "lucide-react";
-import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/Footer";
+import { PublicPageShell } from "@/components/PublicPageShell";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { VehiclePicker } from "@/components/VehiclePicker";
@@ -126,11 +125,13 @@ export default function VehicleReportPage() {
 
   return (
     <>
-      <Navbar />
-      <main className="flex-1">
+    {/* action={<></>}: varsayılan üst çubuk eylemi zaten bu sayfaya
+        götürüyor -- üzerindeyken kendine giden bir buton göstermenin
+        anlamı yok. */}
+    <PublicPageShell action={<></>}>
         <div className="mx-auto max-w-3xl px-6 py-12">
           <FadeIn>
-            <h1 className="text-3xl font-semibold tracking-tight">
+            <h1 className="font-display text-3xl font-semibold tracking-tight">
               Satın alma öncesi rapor
             </h1>
             <p className="mt-2 text-foreground-muted leading-relaxed">
@@ -141,10 +142,7 @@ export default function VehicleReportPage() {
           </FadeIn>
 
           <FadeIn delay={0.08}>
-            <form
-              onSubmit={onSubmit}
-              className="mt-8 rounded-2xl border border-border bg-surface p-6"
-            >
+            <form onSubmit={onSubmit} className="card mt-8 p-6">
               <VehiclePicker
                 value={{
                   brand: form.brand,
@@ -293,8 +291,7 @@ export default function VehicleReportPage() {
             </section>
           )}
         </div>
-      </main>
-      <Footer />
+    </PublicPageShell>
 
       <ConfirmDialog
         open={confirmClear}
@@ -329,8 +326,8 @@ function CoverageCard({ report }: { report: VehicleReport }) {
 
   return (
     <FadeIn>
-      <div className="rounded-2xl border border-border bg-surface p-6">
-        <p className="font-medium">
+      <div className="card p-6">
+        <p className="font-display font-semibold">
           {[report.brand, report.model, report.engine_code, report.year]
             .filter(Boolean)
             .join(" · ")}
@@ -414,11 +411,11 @@ function SectionCard({
 }) {
   return (
     <FadeIn>
-      <div className="rounded-2xl border border-border bg-surface p-6">
+      <div className="card p-6">
         <div className="flex items-start gap-3">
           <Icon size={18} className="mt-0.5 text-brand" />
           <div>
-            <h3 className="font-medium">{title}</h3>
+            <h3 className="font-display font-semibold">{title}</h3>
             <p className="text-sm text-foreground-muted">{subtitle}</p>
           </div>
         </div>
@@ -539,7 +536,7 @@ function InspectionStatsSection({ report }: { report: VehicleReport }) {
 
 function DataSourceNote({ report }: { report: VehicleReport }) {
   return (
-    <div className="rounded-xl bg-surface-muted p-4">
+    <div className="rounded-xl bg-surface-muted p-4 shadow-sm">
       <p className="flex items-center gap-2 text-xs font-semibold text-foreground-muted">
         <ShieldCheck size={14} />
         {report.known_issues.length} kayıt · {report.total_verifications} doğrulama
@@ -573,7 +570,7 @@ function HistoryRow({
         : "bg-brand/10 text-brand";
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3 transition-colors hover:border-brand">
+    <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3 shadow-sm transition-all hover:border-brand/40 hover:shadow-md">
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <span
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold tabular-nums ${tone}`}

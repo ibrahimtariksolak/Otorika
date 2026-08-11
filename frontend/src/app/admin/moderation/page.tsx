@@ -48,7 +48,7 @@ export default function ModerationPage() {
     <main className="flex-1">
       <div className="mx-auto max-w-5xl px-6 py-10">
         <FadeIn>
-          <h1 className="text-2xl font-semibold tracking-tight">Moderasyon</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">Moderasyon</h1>
           <p className="mt-1.5 text-sm leading-relaxed text-foreground-muted">
             Kullanıcı bildirimlerini incele. Onayladığın bildirim, düzenlediğin
             haliyle kronik arıza veritabanına eklenir ve anında aramalarda çıkar.
@@ -83,9 +83,9 @@ export default function ModerationPage() {
               <div className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-brand" />
             </div>
           ) : reports.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border py-16 text-center">
+            <div className="rounded-2xl border border-dashed border-border-strong bg-surface/30 py-16 text-center">
               <Inbox size={22} className="mx-auto text-foreground-muted" />
-              <p className="mt-3 font-medium">
+              <p className="mt-3 font-display font-semibold">
                 {filter === "pending"
                   ? "Bekleyen bildirim yok"
                   : "Bu filtrede kayıt yok"}
@@ -208,7 +208,7 @@ function ReportCard({
   }
 
   return (
-    <div className="rounded-2xl border border-border bg-surface">
+    <div className="card overflow-hidden">
       <button
         type="button"
         onClick={onToggle}
@@ -318,7 +318,7 @@ function ReportCard({
                       confidence: e.target.value as "low" | "medium" | "high",
                     })
                   }
-                  className="rounded-lg border border-border bg-surface px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-brand"
+                  className="rounded-lg border border-border bg-surface-sunken px-3.5 py-2.5 text-sm shadow-[inset_0_1px_2px_rgba(0,0,0,0.3)] outline-none transition-all focus:border-brand focus:shadow-[inset_0_1px_2px_rgba(0,0,0,0.3),0_0_0_3px_rgba(0,227,160,0.15)]"
                 >
                   <option value="low">Düşük</option>
                   <option value="medium">Orta</option>

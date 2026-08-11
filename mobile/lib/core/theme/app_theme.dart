@@ -88,6 +88,68 @@ class AppRadius {
   static const badge = 8.0;
 }
 
+/// Golge/parlama olcegi -- web'deki globals.css'te ayni isimlerle
+/// (--elevation-sm/md/lg, --glow-brand/--glow-brand-lg) tanimli tokenlarin
+/// birebir karsiligi. Duz #000 golgesi koyu yuzeyde ya gorunmuyor ya da
+/// lekeli duruyordu; her kademe bir oncekinden daha yayilmis ve daha
+/// soluk (bkz. web tarafinin ayni gerekcesi).
+class AppShadows {
+  AppShadows._();
+
+  static List<BoxShadow> get sm => [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.4),
+          blurRadius: 2,
+          offset: const Offset(0, 1),
+        ),
+      ];
+
+  static List<BoxShadow> get md => [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.45),
+          blurRadius: 16,
+          offset: const Offset(0, 6),
+          spreadRadius: -4,
+        ),
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.35),
+          blurRadius: 6,
+          offset: const Offset(0, 2),
+          spreadRadius: -2,
+        ),
+      ];
+
+  static List<BoxShadow> get lg => [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.55),
+          blurRadius: 40,
+          offset: const Offset(0, 20),
+          spreadRadius: -12,
+        ),
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.4),
+          blurRadius: 16,
+          offset: const Offset(0, 8),
+          spreadRadius: -8,
+        ),
+      ];
+
+  /// Marka rengiyle parlama: birincil eylemler ve aktif durumlar icin.
+  static List<BoxShadow> get glow => [
+        BoxShadow(
+          color: AppColors.accent.withValues(alpha: 0.35),
+          blurRadius: 24,
+          offset: const Offset(0, 8),
+          spreadRadius: -6,
+        ),
+        BoxShadow(
+          color: AppColors.accent.withValues(alpha: 0.18),
+          blurRadius: 0,
+          spreadRadius: 0.5,
+        ),
+      ];
+}
+
 class AppTheme {
   AppTheme._();
 

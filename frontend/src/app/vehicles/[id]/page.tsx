@@ -130,7 +130,7 @@ function VehicleDetailContent() {
         </div>
 
         {passport && (
-          <FadeIn className="flex items-center gap-6 rounded-[22px] border border-border bg-surface p-6">
+          <FadeIn className="card flex items-center gap-6 p-6">
             <ScoreRing score={passport.score} />
             <div>
               <p className="overline">Sağlık puanı</p>
@@ -152,7 +152,7 @@ function VehicleDetailContent() {
         <FadeIn delay={0.08} className={passport ? "mt-6" : ""}>
           <Link
             href={`/vehicles/${vehicle.id}/diagnosis/new`}
-            className="group flex items-center justify-between rounded-2xl bg-brand text-on-brand px-6 py-5 hover:bg-brand-strong transition-colors"
+            className="group flex items-center justify-between rounded-2xl bg-gradient-to-br from-brand-strong to-brand text-on-brand px-6 py-5 shadow-glow transition-all hover:shadow-glow-lg"
           >
             <div className="flex items-center gap-3">
               <Stethoscope size={20} />
@@ -170,10 +170,10 @@ function VehicleDetailContent() {
         <FadeIn delay={0.12} className="mt-3">
           <Link
             href={`/vehicles/${vehicle.id}/maintenance`}
-            className="group flex items-center justify-between rounded-2xl border border-border bg-surface px-6 py-4 hover:border-brand transition-colors"
+            className="card group flex items-center justify-between px-6 py-4"
           >
             <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand/10 text-brand">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand/25 to-brand/5 text-brand ring-1 ring-brand/15">
                 <Wrench size={17} />
               </span>
               <div>
@@ -192,7 +192,7 @@ function VehicleDetailContent() {
 
         <div className="mt-10">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-medium">Teşhis geçmişi</h2>
+            <h2 className="font-display font-semibold">Teşhis geçmişi</h2>
             {diagnoses.length > 0 && (
               <button
                 type="button"
@@ -214,7 +214,7 @@ function VehicleDetailContent() {
                 <StaggerItem key={d.id}>
                   <Link
                     href={`/vehicles/${vehicle.id}/diagnosis/${d.id}`}
-                    className="block rounded-xl border border-border bg-surface p-4 hover:border-brand transition-colors"
+                    className="block rounded-xl border border-border bg-surface p-4 shadow-sm transition-all hover:border-brand/40 hover:shadow-md"
                   >
                     <div className="flex items-center justify-between gap-4">
                       <p className="text-sm line-clamp-1">{d.user_description}</p>

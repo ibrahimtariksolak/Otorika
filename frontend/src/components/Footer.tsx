@@ -2,7 +2,11 @@ import Link from "next/link";
 
 export function Footer() {
   return (
-    <footer className="border-t border-border mt-auto">
+    <footer className="relative mt-auto border-t border-border">
+      <div
+        className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand/40 to-transparent"
+        aria-hidden
+      />
       <div className="mx-auto max-w-6xl px-6 py-10">
         <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-foreground-muted">
           <p>© {new Date().getFullYear()} OtoIQ</p>

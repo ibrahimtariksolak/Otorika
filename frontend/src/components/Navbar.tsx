@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Car, Gauge, LogOut, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
@@ -21,13 +20,12 @@ const PUBLIC_LINKS = [
  */
 export function Navbar() {
   const { user, isAuthenticated, loading, logout } = useAuth();
-  const router = useRouter();
 
   return (
     <header className="border-b border-border bg-surface/80 backdrop-blur sticky top-0 z-40">
       <div className="mx-auto max-w-6xl px-6 h-16 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 font-semibold text-lg shrink-0">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-on-brand">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-strong to-brand-deep text-on-brand shadow-glow">
             <Gauge size={18} />
           </span>
           OtoIQ
@@ -77,8 +75,11 @@ export function Navbar() {
               )}
               <button
                 onClick={() => {
+                  // Sert yönlendirme: bkz. AppSidebar.tsx'teki aynı
+                  // gerekçe (istemci taraflı push, AuthGuard'lı
+                  // sayfalarda /login'e yönlendirmeyle yarışabiliyor).
                   logout();
-                  router.push("/");
+                  window.location.href = "/";
                 }}
                 className="inline-flex items-center gap-1.5 text-sm text-foreground-muted hover:text-foreground transition-colors"
               >
@@ -96,7 +97,7 @@ export function Navbar() {
               </Link>
               <Link
                 href="/register"
-                className="text-sm font-medium bg-brand text-on-brand px-4 py-2 rounded-lg hover:bg-brand-strong transition-colors"
+                className="text-sm font-bold bg-gradient-to-b from-brand-strong to-brand text-on-brand px-4 py-2 rounded-lg shadow-glow transition-all hover:shadow-glow-lg"
               >
                 Ücretsiz başla
               </Link>

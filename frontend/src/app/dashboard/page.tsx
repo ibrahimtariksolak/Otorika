@@ -29,7 +29,7 @@ export default function DashboardPage() {
       action={
         <Link
           href="/vehicles/new"
-          className="inline-flex h-[42px] items-center gap-2 rounded-xl bg-brand px-4 text-[13.5px] font-bold text-on-brand transition-colors hover:bg-brand-strong"
+          className="inline-flex h-[42px] items-center gap-2 rounded-xl bg-gradient-to-b from-brand-strong to-brand px-4 text-[13.5px] font-bold text-on-brand shadow-glow transition-all hover:shadow-glow-lg"
         >
           <Plus size={16} />
           Araç ekle
@@ -48,8 +48,8 @@ export default function DashboardPage() {
       )}
 
       {vehicles && vehicles.length === 0 && (
-        <FadeIn className="flex flex-col items-center rounded-[22px] border border-dashed border-border-strong py-20 text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand/12 text-brand">
+        <FadeIn className="flex flex-col items-center rounded-[22px] border border-dashed border-border-strong bg-surface/30 py-20 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-brand/25 to-brand/5 text-brand ring-1 ring-brand/15">
             <Car size={22} />
           </span>
           <h2 className="mt-4 font-display text-lg font-semibold">
@@ -61,7 +61,7 @@ export default function DashboardPage() {
           </p>
           <Link
             href="/vehicles/new"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-on-brand transition-colors hover:bg-brand-strong"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-brand-strong to-brand px-5 py-2.5 text-sm font-bold text-on-brand shadow-glow transition-all hover:shadow-glow-lg"
           >
             <Plus size={16} />
             Araç ekle
@@ -74,14 +74,14 @@ export default function DashboardPage() {
           {vehicles.map((v) => (
             <StaggerItem key={v.id}>
               <Link href={`/vehicles/${v.id}`} className="block">
-                <HoverLift className="rounded-[22px] border border-border bg-surface p-5 transition-colors hover:border-brand/30">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand/12 text-brand">
+                <HoverLift className="card p-5">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand/25 to-brand/5 text-brand ring-1 ring-brand/15">
                     <Car size={19} />
                   </span>
                   <h3 className="mt-4 font-display text-base font-semibold">
                     {v.brand} {v.model}
                   </h3>
-                  <p className="mt-1 text-[12.5px] text-foreground-dim">
+                  <p className="mt-1 text-[12.5px] text-foreground-dim tabular-nums">
                     {v.year} · {v.mileage_km.toLocaleString("tr-TR")} km
                     {v.engine_code ? ` · ${v.engine_code}` : ""}
                   </p>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Car,
@@ -36,7 +36,6 @@ const PLATFORM_LINKS = [
 export function AppSidebar() {
   const { user, token, logout } = useAuth();
   const pathname = usePathname();
-  const router = useRouter();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
 
   useEffect(() => {
@@ -52,9 +51,9 @@ export function AppSidebar() {
     .join("");
 
   return (
-    <aside className="hidden w-[248px] shrink-0 flex-col gap-7 border-r border-border bg-surface-edge px-4 py-6 lg:flex">
+    <aside className="hidden w-[248px] shrink-0 flex-col gap-7 border-r border-border bg-gradient-to-b from-surface-edge to-background px-4 py-6 lg:flex">
       <Link href="/" className="flex items-center gap-3 px-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-gradient-to-br from-brand to-info font-display text-[15px] font-bold text-on-brand">
+        <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-gradient-to-br from-brand-strong to-brand-deep font-display text-[15px] font-bold text-on-brand shadow-glow">
           O
         </span>
         <span className="font-display text-lg font-semibold">OtoIQ</span>
@@ -85,9 +84,9 @@ export function AppSidebar() {
               <Link
                 key={vehicle.id}
                 href={`/vehicles/${vehicle.id}`}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors ${
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition-all ${
                   active
-                    ? "border border-brand/25 bg-brand/10"
+                    ? "border border-brand/25 bg-brand/10 shadow-[inset_0_0_0_1px_rgba(0,227,160,0.06)]"
                     : "border border-transparent hover:bg-surface"
                 }`}
               >
@@ -133,7 +132,7 @@ export function AppSidebar() {
       )}
 
       <div className="flex items-center gap-3 border-t border-border px-2.5 pt-4">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-[12.5px] font-bold text-foreground-secondary">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-[12.5px] font-bold text-foreground-secondary ring-1 ring-border-strong ring-offset-2 ring-offset-surface-edge">
           {initials || "?"}
         </span>
         <span className="min-w-0 flex-1">
@@ -147,8 +146,16 @@ export function AppSidebar() {
         <button
           type="button"
           onClick={() => {
+            // router.push DEĞİL: bu sayfayı saran AuthGuard'ın effect'i
+            // token null olur olmaz "/login"e yönlendiriyor, ve bu istemci
+            // taraflı geçiş "/" navigasyonuyla YARIŞIYOR -- token değişimi
+            // her zaman daha hızlı olduğu için AuthGuard kazanıyordu, yani
+            // çıkış yapan kullanıcı ana sayfa yerine giriş ekranında
+            // buluyordu kendini. Sert yönlendirme (tam sayfa yeniden
+            // yükleme) bu yarışı tamamen ortadan kaldırıyor: eski React
+            // ağacı hiç ayakta kalmıyor.
             logout();
-            router.push("/");
+            window.location.href = "/";
           }}
           aria-label="Çıkış yap"
           className="rounded-md p-1.5 text-foreground-dim transition-colors hover:bg-danger/10 hover:text-danger"
@@ -174,12 +181,15 @@ function SidebarLink({
   return (
     <Link
       href={href}
-      className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-colors ${
+      className={`relative flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-all ${
         active
-          ? "border border-brand/25 bg-brand/10 font-semibold text-brand"
+          ? "border border-brand/25 bg-brand/10 font-semibold text-brand shadow-[inset_0_0_0_1px_rgba(0,227,160,0.06)]"
           : "border border-transparent font-medium text-foreground-muted hover:bg-surface hover:text-foreground"
       }`}
     >
+      {active && (
+        <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-brand shadow-glow" />
+      )}
       <span className="flex w-[18px] justify-center">
         <Icon size={16} />
       </span>

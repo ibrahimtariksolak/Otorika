@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
+import '../../core/theme/app_theme.dart';
+
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
@@ -34,10 +36,15 @@ class SplashScreen extends StatelessWidget {
                     width: 64,
                     height: 64,
                     decoration: BoxDecoration(
-                      color: brand.withValues(alpha: 0.12),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [AppColors.accentBright, AppColors.accentDeep],
+                      ),
                       borderRadius: BorderRadius.circular(18),
+                      boxShadow: AppShadows.glow,
                     ),
-                    child: Icon(Icons.bolt_rounded, color: brand, size: 32),
+                    child: const Icon(Icons.bolt_rounded, color: AppColors.onAccent, size: 32),
                   ).animate().fadeIn(duration: 400.ms).scale(begin: const Offset(0.85, 0.85)),
                 ],
               ),

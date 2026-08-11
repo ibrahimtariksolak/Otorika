@@ -114,7 +114,7 @@ function ReportIssueContent() {
     >
       <div className="max-w-2xl">
           <FadeIn>
-            <div className="flex gap-3 rounded-xl border border-border bg-surface p-4">
+            <div className="flex gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm">
               <ShieldQuestion size={18} className="mt-0.5 shrink-0 text-foreground-muted" />
               <p className="text-sm text-foreground-muted leading-relaxed">
                 Doğrulanmamış bildirimler arama sonuçlarında görünmez. Bu, veritabanının
@@ -211,7 +211,7 @@ function ReportIssueContent() {
           </FadeIn>
 
           <section className="mt-12">
-            <h2 className="font-medium">Bildirimlerim</h2>
+            <h2 className="font-display font-semibold">Bildirimlerim</h2>
             {reports.length === 0 ? (
               <p className="mt-3 text-sm text-foreground-muted">
                 Henüz bir bildirim göndermedin.
@@ -222,7 +222,7 @@ function ReportIssueContent() {
                   const status = statusOf(report);
                   return (
                     <StaggerItem key={report.id}>
-                      <div className="rounded-xl border border-border bg-surface p-4">
+                      <div className="rounded-xl border border-border bg-surface p-4 shadow-sm transition-shadow hover:shadow-md">
                         <div className="flex items-start justify-between gap-4">
                           <div className="min-w-0">
                             <p className="text-sm font-medium">
