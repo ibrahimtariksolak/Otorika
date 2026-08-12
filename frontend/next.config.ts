@@ -23,6 +23,17 @@ const apiOrigin = (() => {
  * 'unsafe-inline' (style-src) Tailwind ve Next.js'in ürettiği satır içi
  * stiller için zorunlu; kaldırılırsa sayfa stilsiz görünür.
  *
+ * 'unsafe-inline' (script-src) BİLİNÇLİ bir kalıcı ödünleşim, unutulmuş
+ * bir ayar değil: Next.js App Router kendi hydration/bootstrap
+ * script'lerini satır içi çalıştırır, bunu kaldırmak nonce-tabanlı CSP'ye
+ * geçiş gerektirir (middleware.ts eklemek, her istekte nonce üretip hem
+ * response header'ına hem Next'in script etiketlerine iletmek -- bkz.
+ * Next.js resmi "Strict CSP" dokümantasyonu). Bugün frontend'de HİÇBİR
+ * XSS enjeksiyon vektörü yok (dangerouslySetInnerHTML/innerHTML kullanımı
+ * sıfır, denetlendi) -- yani bu satırın savunacağı somut bir açık şu an
+ * yok. Gerçek bir enjeksiyon vektörü ortaya çıkarsa veya üçüncü taraf
+ * script eklenirse, nonce geçişi yeniden değerlendirilmeli.
+ *
  * 'unsafe-eval' YALNIZCA geliştirmede var -- Next.js'in hızlı yenileme
  * (fast refresh) mekanizması bunu gerektiriyor. Üretimde kapalı olması,
  * XSS savunmasının asıl değerli kısmı.

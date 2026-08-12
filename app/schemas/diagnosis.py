@@ -1,13 +1,20 @@
 import uuid
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.chronic_issue import ChronicIssueRead
 
 
 class DiagnosisCreate(BaseModel):
     vehicle_id: uuid.UUID
-    user_description: str
+    # min_length=10: frontend'deki textarea'nın kendi zorunlu minimumuyla
+    # aynı (bkz. vehicles/[id]/diagnosis/new/page.tsx) -- daha yüksek bir
+    # değer, istemcide geçerli sayılan bir açıklamayı backend'de 422'ye
+    # düşürürdü. max_length=5000: IssueReportCreate.description ile aynı
+    # tavan (bkz. app/schemas/issue_report.py) -- sınırsız serbest metin,
+    # hem LLM'e giden istemi büyütüyordu hem de rate limiter dışında bir
+    # maliyet/DoS yüzeyiydi.
+    user_description: str = Field(..., min_length=10, max_length=5000)
 
 
 class DiagnosisRead(BaseModel):

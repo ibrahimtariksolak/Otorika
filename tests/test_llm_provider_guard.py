@@ -30,6 +30,12 @@ from app.core.config import Settings
 
 _PROXY = "http://localhost:4000"
 
+# Üretimde ayrıca kontrol edilen JWT_SECRET/CORS_ORIGINS varsayılanlarının
+# (bkz. test_production_defaults_guard.py) bu dosyadaki testleri yanlış
+# sebepten patlatmaması için güvenli değerler -- burada test edilen şey
+# yalnızca LLM ucu koruması.
+_SAFE_PROD_OVERRIDES = {"jwt_secret": "gercek-bir-sir", "cors_origins": "https://example.com"}
+
 
 def _settings(**overrides) -> Settings:
     """
@@ -51,7 +57,7 @@ def test_production_refuses_untrusted_llm_endpoint(environment):
     korumanın atlanması, korumanın hiç olmamasından beterdir.
     """
     with pytest.raises(ValidationError) as exc:
-        _settings(environment=environment, anthropic_base_url=_PROXY)
+        _settings(environment=environment, anthropic_base_url=_PROXY, **_SAFE_PROD_OVERRIDES)
 
     message = str(exc.value)
     assert "ANTHROPIC_BASE_URL" in message
@@ -72,7 +78,9 @@ def test_development_is_not_blocked():
 
 def test_production_with_official_api_is_allowed():
     """base_url boşsa resmî API'ye gidiliyordur; kısıtlanacak bir şey yok."""
-    settings = _settings(environment="production", anthropic_api_key="sk-gercek")
+    settings = _settings(
+        environment="production", anthropic_api_key="sk-gercek", **_SAFE_PROD_OVERRIDES
+    )
     assert settings.is_production
     assert settings.anthropic_base_url == ""
 
@@ -89,6 +97,7 @@ def test_explicit_declaration_unblocks_production():
         environment="production",
         anthropic_base_url=_PROXY,
         llm_allow_untrusted_provider=True,
+        **_SAFE_PROD_OVERRIDES,
     )
     assert settings.anthropic_base_url == _PROXY
 
@@ -109,5 +118,7 @@ def test_whitespace_only_base_url_is_not_treated_as_configured():
     `.env` dosyalarında `ANTHROPIC_BASE_URL= ` gibi satırlar sık görülür;
     bunu gerçek bir adres sanıp üretimi durdurmak yanlış alarm olurdu.
     """
-    settings = _settings(environment="production", anthropic_base_url="   ")
+    settings = _settings(
+        environment="production", anthropic_base_url="   ", **_SAFE_PROD_OVERRIDES
+    )
     assert settings.is_production

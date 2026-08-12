@@ -49,7 +49,10 @@ def _create_vehicle(client, headers) -> str:
 def test_diagnosis_requires_auth(client):
     resp = client.post(
         "/api/v1/diagnosis",
-        json={"vehicle_id": "00000000-0000-0000-0000-000000000000", "user_description": "test"},
+        json={
+            "vehicle_id": "00000000-0000-0000-0000-000000000000",
+            "user_description": "test test test",
+        },
     )
     assert resp.status_code == 401
 
@@ -138,7 +141,7 @@ def test_diagnosis_for_other_users_vehicle_is_not_found(client, register_and_log
 
     resp = client.post(
         "/api/v1/diagnosis",
-        json={"vehicle_id": vehicle_id, "user_description": "test"},
+        json={"vehicle_id": vehicle_id, "user_description": "test test test"},
         headers=headers_b,
     )
     assert resp.status_code == 404

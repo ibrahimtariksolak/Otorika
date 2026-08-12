@@ -8,6 +8,24 @@ __pycache__/
 .env.bak*
 .env.local
 .env.*.bak
+
+# .mcp.json canli bir API anahtari tasir (21st.dev, x-api-key) ve hicbir
+# zaman commit edilmemeli. `.env` deseni bunu YAKALAMAZ -- `.mcp.json`
+# `git add -A` ile sessizce stage'lenirdi, tipki yukaridaki .env.bak*
+# durumunda oldugu gibi.
+.mcp.json
+
+# Genis desenler: mobil yayin imzalama ve Firebase yapilandirma dosyalari
+# henuz repoda yok ama mobil release surecinde (imzalama anahtari, Firebase
+# config) ortaya cikabilir. Onceden guard koymak, o an unutulmasindan
+# iyidir.
+*.key
+*.pem
+*.jks
+*.keystore
+google-services.json
+GoogleService-Info.plist
+
 .venv/
 venv/
 # LiteLLM proxy'si ayri bir sanal ortamda ve REPO DISINDA yasamali

@@ -34,6 +34,9 @@ from app.models.chronic_issue import ChronicIssue
 from app.models.diagnosis import DiagnosisRequest, DiagnosisStatus
 from app.models.vehicle import Vehicle
 from app.services.chronic_issue_service import find_similar_issues
+# seed/ normalde offline NHTSA hattı için ama redact_free_text jenerik ve
+# tekrar kullanılabilir -- bkz. seed/redact.py başlığındaki gerekçe.
+from seed.redact import redact_free_text
 
 settings = get_settings()
 
@@ -144,6 +147,15 @@ def _parse_fallback_text(text: str) -> dict | None:
 
 def run_diagnosis(db: Session, vehicle: Vehicle, user_description: str) -> DiagnosisRequest:
     """Ana giris noktasi: RAG + Claude cagrisi yapar, sonucu DB'ye kaydeder."""
+
+    # Kullanicinin serbest metni servis adi/telefon/plaka/e-posta icerebilir.
+    # Depolamadan (asagida), embedding'e (find_similar_issues) ve LLM
+    # promptuna (_build_context_block / asagidaki Claude cagrisi) gitmeden
+    # ONCE, TEK yerde maskeleniyor -- ayni gerekce icin bkz. seed/redact.py
+    # ve Settings._refuse_untrusted_llm_in_production. Baska hicbir yerde
+    # tekrar cagirmaya gerek yok, cunku bu fonksiyonun geri kalani hep bu
+    # yerel degiskeni kullaniyor.
+    user_description = redact_free_text(user_description)
 
     # Anlamsal arama yapilandirilmamissa bu liste BOS doner (bkz.
     # chronic_issue_service). Eskiden stub saglayici rastgele kayitlar

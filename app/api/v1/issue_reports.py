@@ -20,6 +20,12 @@ from app.db.session import get_db
 from app.models.chronic_issue import ChronicIssueReport
 from app.models.user import User
 from app.schemas.issue_report import IssueReportCreate, IssueReportRead
+# seed/ normalde offline NHTSA hattı için ama redact_free_text jenerik ve
+# tekrar kullanılabilir -- bkz. seed/redact.py başlığındaki gerekçe. Aynı
+# maskeleme burada da gerekli: description serbest metindir ve moderasyon
+# panelinde adminlere olduğu gibi gösteriliyordu (bkz. app/schemas/admin.py
+# ModerationQueueItem).
+from seed.redact import redact_free_text
 
 router = APIRouter(prefix="/issue-reports", tags=["issue-reports"])
 
@@ -40,7 +46,7 @@ def create_issue_report(
         year=payload.year,
         mileage_km=payload.mileage_km,
         title=(payload.title or "").strip() or None,
-        description=payload.description.strip(),
+        description=redact_free_text(payload.description.strip()),
         # Yeni bildirim her zaman moderasyon bekler.
         is_moderated=False,
         is_approved=False,
