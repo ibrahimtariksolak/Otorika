@@ -60,6 +60,11 @@ class VehicleReport {
   /// "motorda sorun yok" sanar -- oysa olculmemis.
   final List<String> inspectionUncovered;
 
+  /// Kullanilabilir muayene verisi var mi? `inspectionStats` bosken "veri
+  /// yok" ile "veri var, hicbir sistem ortalamanin ustunde degil"
+  /// durumlarini ayirir -- ikisi kullaniciya ayni sekilde soylenemez.
+  final bool inspectionDataAvailable;
+
   const VehicleReport({
     required this.brand,
     required this.model,
@@ -80,6 +85,7 @@ class VehicleReport {
     this.inspectionStats = const [],
     this.inspectionSources = const [],
     this.inspectionUncovered = const [],
+    this.inspectionDataAvailable = false,
   });
 
   factory VehicleReport.fromJson(Map<String, dynamic> json) {
@@ -114,6 +120,7 @@ class VehicleReport {
           .toList(),
       inspectionSources: strings('inspection_sources'),
       inspectionUncovered: strings('inspection_uncovered'),
+      inspectionDataAvailable: json['inspection_data_available'] as bool? ?? false,
     );
   }
 }

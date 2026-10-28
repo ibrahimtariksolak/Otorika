@@ -273,10 +273,10 @@ class _VehicleReportScreenState extends ConsumerState<VehicleReportScreen> {
                   ),
                 ),
               ],
-              if (report.inspectionStats.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                _InspectionStatsCard(report: report),
-              ],
+              // Muayene bolumu UC durumlu: veri yok / veri var sapma yok /
+              // sapma var. Eskiden ilk ikisi ayni (bolum hic gorunmuyordu).
+              const SizedBox(height: 14),
+              _InspectionStatsCard(report: report),
               const SizedBox(height: 18),
               _DataSourceNote(report: report),
               const SizedBox(height: 28),
@@ -749,13 +749,37 @@ class _InspectionStatsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
 
+    if (!report.inspectionDataAvailable) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: colors.surfaceMuted,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          'Bu model için zorunlu muayene istatistiği bulunmuyor. Bu, muayenede '
+          'sorun çıkmadığı anlamına gelmez — yalnızca elimizde ölçüm yok.',
+          style: TextStyle(fontSize: 12, height: 1.45, color: colors.foregroundMuted),
+        ),
+      );
+    }
+
     return _SectionCard(
       icon: Icons.verified_outlined,
       title: 'Zorunlu muayene istatistikleri',
-      subtitle: 'Ortalamanın üzerinde arıza görülen sistemler',
+      subtitle: 'Aynı yaştaki araçların ortalamasıyla karşılaştırıldı',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (report.inspectionStats.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Muayene verisinde hiçbir sistem, aynı yaştaki araçların '
+                'ortalamasının belirgin üstünde değil.',
+                style: TextStyle(fontSize: 13.5, height: 1.45),
+              ),
+            ),
           for (final stat in report.inspectionStats)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
