@@ -47,10 +47,10 @@ getirmez**.
 `--sample 10` ~15–20 dk sürer. Tam tarama saatler alır ve yarıda kesilirse
 hiçbir çıktı üretmez.
 
-> **Hat bir kez çalıştırıldı ve BOŞ çıktı verdi — sebebi bulundu ve
-> düzeltildi, yeniden çalıştırılması gerekiyor.** 3.067.557 muayene
-> yüklendi, sonra `0 red sebebi alındı` ve `0 istatistik kaydı üretildi`
-> yazıp başarıyla çıktı.
+> **Hat ilk çalıştırmada BOŞ çıktı verdi — sebebi bulundu, düzeltildi
+> (`a8c3e4d`), ikinci çalıştırma Antigravity terminalinde başlatıldı.**
+> İlk denemede 3.067.557 muayene yüklendi, sonra `0 red sebebi alındı` ve
+> `0 istatistik kaydı üretildi` yazıp sessizce başarıyla çıkmıştı.
 >
 > Kök neden: `test_item.rfr_id` ile `item_group.test_item_id` **ayrı
 > kimlik uzayları** (0–25.129'a karşı 10.001–40.683, kesişim **sıfır**).
@@ -65,6 +65,20 @@ hiçbir çıktı üretmez.
 > Sessiz başarısızlık artık yapısal olarak imkânsız: sıfır eşleşme
 > `SystemExit` veriyor. Boş bir `mot_stats.json`, "bu araçlarda sorun yok"
 > diye okunabilecek bir dosyadır.
+>
+> **2026-08-10, Antigravity oturumu:** ortam doğrulaması (Python 3.11.5,
+> FastAPI 0.139.0) ve şema kontrolü (damga 0009, eksiksiz) geçti, NHTSA
+> seed yüklendi (8.831 + 285 kayıt). `mot_ingest --sample 10` çalıştırıldı;
+> önceki gibi 0 kayıt üretmedi — filtre/köprü düzeltmesi devrede. `seed/
+> mot_stats.json` diskte kalıcı olarak üretildi (5,88 MB, 171.115 satır)
+> ama **yükleme adımı bu oturumda hiç çalıştırılmadı** — tablo boş kaldı.
+>
+> **Aynı gün, Claude Code oturumu:** `inspection_stats` tablosu `SELECT
+> COUNT(*)` ile 0 olarak doğrulandı, ardından `python -m seed.load_mot
+> --file seed/mot_stats.json --replace-year 2023` çalıştırıldı: **9.006
+> yeni kayıt, 0 güncelleme.** DB'de doğrulandı — 9.006 satır, 36 marka,
+> 750 model (`source_type='uk_mot' AND data_year=2023`). MOT hattı artık
+> uçtan uca çalışıyor ve rapora bağlı veri gerçekten dolu.
 
 ---
 

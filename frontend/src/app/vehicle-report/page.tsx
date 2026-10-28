@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/Button";
 import { VehiclePicker } from "@/components/VehiclePicker";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { NoDataNotice } from "@/components/NoDataNotice";
+import { Chip } from "@/components/ui/Chip";
 import { FadeIn } from "@/components/motion/FadeIn";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -376,25 +377,6 @@ function CoverageCard({ report }: { report: VehicleReport }) {
         )}
       </div>
     </FadeIn>
-  );
-}
-
-function Chip({
-  label,
-  tone = "neutral",
-}: {
-  label: string;
-  tone?: "neutral" | "brand" | "danger";
-}) {
-  const styles = {
-    neutral: "bg-surface-muted text-foreground-muted",
-    brand: "bg-brand/10 text-brand",
-    danger: "bg-danger/10 text-danger",
-  }[tone];
-  return (
-    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${styles}`}>
-      {label}
-    </span>
   );
 }
 

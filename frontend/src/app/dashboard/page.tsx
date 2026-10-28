@@ -7,18 +7,56 @@ import { AppShell } from "@/components/AppShell";
 import { RequireAuth } from "@/components/AuthRedirect";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
-import type { Vehicle } from "@/types";
+import type { Vehicle, VehicleReport } from "@/types";
 import { Stagger, StaggerItem, FadeIn } from "@/components/motion/FadeIn";
-import { HoverLift } from "@/components/motion/HoverLift";
+import { VehicleCard, type VehicleCardStatus } from "@/components/VehicleCard";
+
+type CardState = { status: VehicleCardStatus; report: VehicleReport | null };
 
 export default function DashboardPage() {
   const { token, user } = useAuth();
   const [vehicles, setVehicles] = useState<Vehicle[] | null>(null);
+  const [reports, setReports] = useState<Record<string, CardState>>({});
 
   useEffect(() => {
     if (!token) return;
     api.listVehicles(token).then(setVehicles);
   }, [token]);
+
+  useEffect(() => {
+    if (!vehicles || vehicles.length === 0) return;
+    // Kartlar için başlangıç durumu render tarafında `?? "pending"`
+    // varsayılanıyla zaten sağlanıyor; burada ayrıca setState çağırmak
+    // gereksiz bir kademeli render'a yol açardı.
+
+    // Token BİLEREK gönderilmiyor: bu çağrı garaj kartı için dahili bir
+    // özet isteği, kullanıcının "sorgulama geçmişi"ne (report-queries)
+    // yazılmamalı -- oradaki liste kullanıcının DEĞERLENDİRDİĞİ (henüz
+    // almadığı) araçlar için, zaten SAHİP OLDUĞU araçlar için değil.
+    Promise.allSettled(
+      vehicles.map((v) =>
+        api.vehicleReport({
+          brand: v.brand,
+          model: v.model,
+          engine_code: v.engine_code ?? undefined,
+          year: v.year,
+          mileage_km: v.mileage_km,
+        })
+      )
+    ).then((results) => {
+      setReports((prev) => {
+        const next = { ...prev };
+        results.forEach((result, i) => {
+          const id = vehicles[i].id;
+          next[id] =
+            result.status === "fulfilled"
+              ? { status: "ready", report: result.value }
+              : { status: "unavailable", report: null };
+        });
+        return next;
+      });
+    });
+  }, [vehicles]);
 
   const firstName = user?.full_name?.split(" ")[0] ?? "";
 
@@ -71,24 +109,19 @@ export default function DashboardPage() {
 
       {vehicles && vehicles.length > 0 && (
         <Stagger className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {vehicles.map((v) => (
-            <StaggerItem key={v.id}>
-              <Link href={`/vehicles/${v.id}`} className="block">
-                <HoverLift className="card p-5">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand/25 to-brand/5 text-brand ring-1 ring-brand/15">
-                    <Car size={19} />
-                  </span>
-                  <h3 className="mt-4 font-display text-base font-semibold">
-                    {v.brand} {v.model}
-                  </h3>
-                  <p className="mt-1 text-[12.5px] text-foreground-dim tabular-nums">
-                    {v.year} · {v.mileage_km.toLocaleString("tr-TR")} km
-                    {v.engine_code ? ` · ${v.engine_code}` : ""}
-                  </p>
-                </HoverLift>
-              </Link>
-            </StaggerItem>
-          ))}
+          {vehicles.map((v) => {
+            const state = reports[v.id] ?? { status: "pending" as const, report: null };
+            return (
+              <StaggerItem key={v.id}>
+                <VehicleCard
+                  vehicle={v}
+                  status={state.status}
+                  report={state.report}
+                  href={`/vehicles/${v.id}`}
+                />
+              </StaggerItem>
+            );
+          })}
         </Stagger>
       )}
     </AppShell>

@@ -39,6 +39,9 @@ litellm-venv/
 .pytest_cache/
 .DS_Store
 .idea/
+# Claude Code'un makineye ozgu izin listesi (yerel yollar, kisisel komut
+# onaylari). Ekip ayari degil, kisisel calisma ortami -- repoya girmez.
+.claude/
 otoiq.bundle
 otoiq-frontend.tar.gz
 

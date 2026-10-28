@@ -8,8 +8,9 @@ import { AppShell } from "@/components/AppShell";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useAuth } from "@/lib/auth-context";
 import { api } from "@/lib/api";
-import type { DiagnosisResult, HealthPassport, Vehicle } from "@/types";
+import type { DiagnosisResult, HealthPassport, Vehicle, VehicleReport } from "@/types";
 import { FadeIn, Stagger, StaggerItem } from "@/components/motion/FadeIn";
+import { VehicleCardBadges } from "@/components/VehicleCard";
 
 const urgencyLabel: Record<string, { text: string; className: string }> = {
   low: { text: "Düşük", className: "bg-success/10 text-success" },
@@ -70,6 +71,7 @@ function VehicleDetailContent() {
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
   const [passport, setPassport] = useState<HealthPassport | null>(null);
   const [diagnoses, setDiagnoses] = useState<DiagnosisResult[]>([]);
+  const [report, setReport] = useState<VehicleReport | null>(null);
   const [confirmClearDiagnoses, setConfirmClearDiagnoses] = useState(false);
   const [clearingDiagnoses, setClearingDiagnoses] = useState(false);
 
@@ -79,6 +81,23 @@ function VehicleDetailContent() {
     api.getHealthPassport(params.id, token).catch(() => null).then((p) => p && setPassport(p));
     api.listDiagnoses(params.id, token).then(setDiagnoses);
   }, [token, params.id]);
+
+  useEffect(() => {
+    if (!vehicle) return;
+    // Token BİLEREK gönderilmiyor -- bkz. dashboard/page.tsx'teki aynı
+    // gerekçe: bu, kullanıcının SAHİP OLDUĞU aracın dahili bir özeti,
+    // "sorgulama geçmişi"ne yazılmamalı.
+    api
+      .vehicleReport({
+        brand: vehicle.brand,
+        model: vehicle.model,
+        engine_code: vehicle.engine_code ?? undefined,
+        year: vehicle.year,
+        mileage_km: vehicle.mileage_km,
+      })
+      .then(setReport)
+      .catch(() => null);
+  }, [vehicle]);
 
   async function clearDiagnoses() {
     if (!token || !params.id) return;
@@ -146,6 +165,19 @@ function VehicleDetailContent() {
                 Teşhis geçmişinden hesaplanır
               </p>
             </div>
+          </FadeIn>
+        )}
+
+        {/* Ürünün bu modelde bildiği kronik arıza/muayene özeti -- sağlık
+            puanının aksine bu araca özgü DEĞİL, marka/model/motora ait.
+            `report` yüklendiyse kart HER ZAMAN gösterilir: kayıt sayısı
+            sıfır olsa bile VehicleCardBadges bunu "kayıt yok" diye açıkça
+            söyler -- sessizce gizlemek "veri yok" ile "sorun yok"u
+            ayırt edilemez kılardı. */}
+        {report && (
+          <FadeIn delay={passport ? 0.04 : 0} className={passport ? "card mt-4 p-5" : "card p-5"}>
+            <p className="overline">Bilinen kayıtlar</p>
+            <VehicleCardBadges report={report} />
           </FadeIn>
         )}
 

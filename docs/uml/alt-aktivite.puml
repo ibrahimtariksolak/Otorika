@@ -1,0 +1,36 @@
+@startuml alt-aktivite
+' OTOIQ - "Teshis uret" alt aktivite diyagrami (run_diagnosis)
+' Kaynak: app/services/diagnosis_service.py, app/core/config.py
+title Teşhis üret (alt aktivite)
+|Kronik Arıza DB|
+|OtoIQ API|
+|LLM Servisi|
+
+|OtoIQ API|
+start
+:Kişisel verileri maskele;
+|Kronik Arıza DB|
+:Benzer arızaları ara;
+note right: pgvector, en yakın 5 kayıt (top_k = 5)
+|OtoIQ API|
+if () then ([≥ eşik])
+  :Eşleşmeleri bağlama ekle;
+else ([else])
+  :Boş bağlam notu yaz;
+endif
+note right: eşik = 0,75 (chronic_issue_min_similarity)
+:Teşhis kaydı oluştur;
+:DiagnosisRequest\n&#91;PENDING&#93;]
+|LLM Servisi|
+:Yapılandırılmış teşhis üret;
+note right: tool_choice = submit_diagnosis
+|OtoIQ API|
+:Yanıtı ayrıştır ve doğrula;
+note right: tool_use bloğu ya da metinden JSON (fallback);\nLLM'e ulaşılamazsa sonuç yok
+if () then ([geçerli])
+  :COMPLETED olarak kaydet;
+else ([else])
+  :FAILED olarak kaydet;
+endif
+stop
+@enduml

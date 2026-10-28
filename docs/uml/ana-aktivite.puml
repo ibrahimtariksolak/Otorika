@@ -1,0 +1,39 @@
+@startuml ana-aktivite
+' OTOIQ - "AI teshisi iste" ana aktivite diyagrami
+' Kaynak: app/api/v1/diagnosis.py, app/core/rate_limit.py,
+'         frontend/src/app/vehicles/[id]/diagnosis/new/page.tsx
+title AI teşhisi iste (ana aktivite)
+|Kullanıcı|
+|Web Arayüzü|
+|OtoIQ API|
+
+|Kullanıcı|
+start
+:Belirtiyi tarif et;
+|Web Arayüzü|
+:Teşhis isteği gönder;
+fork
+  :Tarama göstergesini oynat;
+fork again
+  |OtoIQ API|
+  :Sınırı ve sahipliği kontrol et;
+  note right: saatte en fazla 10 istek\nvehicle.owner_id == kullanıcı
+  if () then ([geçerli])
+    :Teşhis üret ⋔;
+    note right: alt aktivite: alt-aktivite.puml
+  else ([başarısız])
+    :Hata yanıtı döndür (429 / 404);
+  endif
+end fork
+|Web Arayüzü|
+if () then ([201])
+  :Sonuç sayfasına yönlendir;
+  |Kullanıcı|
+  :Teşhisi incele;
+  stop
+else ([4xx])
+  |Web Arayüzü|
+  :Hata mesajını göster;
+  stop
+endif
+@enduml

@@ -81,6 +81,12 @@ görürsen itiraz et.
   `litellm_config.yaml` başında.
 - Yerel Python 3.11, CI ve üretim 3.12 (`ruff.toml` py312 hedefliyor).
 - `pytest` çıktısını olduğu gibi yapıştırma; `pytest -q 2>&1 | tail -30`.
+- Gemini ücretsiz katmanının günlük/dakikalık kotası doluyor (2026-08-28'de
+  teşhis bu yüzden durdu). Kısa vadede kota ~24 saatte sıfırlanıyor.
+  Kalıcı çözüm: `litellm_config.yaml`'a birden fazla ücretsiz hesabın
+  anahtarını ayrı deployment olarak ekleyip LiteLLM'in aralarında
+  otomatik geçiş yapmasını sağla — tek hesabın limitine bağımlı kalma.
+  Üretimde zaten resmi ücretli API'ye geçilecek (bkz. KVKK ilkesi).
 
 ## Nerede ne var
 
@@ -97,8 +103,11 @@ docs/DEVAM.md                oturum devri, açık işler, ölçümler
 
 ## Açık işler
 
-1. **MOT hattını yeniden çalıştır** — `rfr_id` köprüsü yeni düzeltildi,
-   `seed/mot_stats.json` hâlâ boş. Komut `docs/DEVAM.md` §1'de.
+1. **MOT hattı tamamlandı ve doğrulandı** — `rfr_id` köprüsü düzeltildi
+   (`a8c3e4d`), `seed/mot_stats.json` üretildi (5,88 MB, 171.115 satır),
+   `seed.load_mot --replace-year 2023` çalıştırıldı: 9.006 yeni kayıt,
+   `inspection_stats` tablosunda doğrulandı (36 marka, 750 model). Detay
+   `docs/DEVAM.md` §1'de.
 2. **Editoryal içerik** — kayıtların ~%97'si NHTSA, yani ABD pazarı. Clio,
    Egea, Octavia, Mégane gibi Türkiye'nin en çok sürdüğü araçlarda neredeyse
    hiç kayıt yok. Kalıcı çözüm bu.
@@ -107,3 +116,82 @@ docs/DEVAM.md                oturum devri, açık işler, ölçümler
 4. **Embedding sağlayıcısı** — `VOYAGE_API_KEY` boş olduğu için teşhis şu an
    kronik arıza veritabanına hiç dayanmıyor (`based_on_known_chronic_issue`
    dürüstçe `false` dönüyor).
+5. **Araç haberleri bölümü** — onaylı kapsam, planı aşağıda. Kullanıcı
+   üretimi içerik YOK; forum ile karıştırılmamalı (bkz. "Reddedilen"
+   bölümü).
+   - İki içerik türü, iki farklı otomasyon seviyesi:
+     - **Geri çağırma (recall) duyuruları**: neredeyse tam otomatik.
+       Kaynak kamu verisi (NHTSA recall API zaten kullanılıyor, Türkiye
+       tarafında Ticaret Bakanlığı/TSE duyuruları eklenecek) — MOT/NHTSA
+       hattıyla aynı güven seviyesi, `source_note` deseniyle atıflandır.
+       Bu, ürünün "bilinen arıza" misyonuyla doğrudan örtüşen kısım;
+       önce bu yapılmalı.
+       > **2026-08-28 not:** Eski bağımsız "geri çağırma" özelliği
+       > kaldırıldı — hem veri kapsamı boştu hem arayüz kullanışsızdı.
+       > Kök neden aynı %97-NHTSA sorunu: NHTSA recall API sadece ABD'de
+       > satılan araçları kapsıyor, Türkiye pazarındaki Clio/Egea/Octavia
+       > gibi modeller için sonuç gelmiyordu. **Recall'ı ayrı bir özellik
+       > olarak yeniden kurma** — bu haberler boru hattının bir parçası
+       > olarak, Türkiye kaynaklı veriyle ve yeni bir liste/kart UI'ıyla
+       > geri gelmeli.
+     - **Lansman/fiyat haberleri**: yarı otomatik. Üreticinin resmi basın
+       kitinden (press kit) rakam/donanım/görsel al — bunlar editoryal
+       kullanım için zaten izinli, telif sorunu yok. LLM bu yapılandırılmış
+       veriden kendi cümleleriyle Türkçe özet yazar (üreticinin pazarlama
+       metnini birebir kopyalamaz), yayın öncesi bir kişi onaylar. Basın
+       kiti yoksa AI ile üretilmiş jenerik/temsili görsel kullanılır
+       (markaya özgü tasarım detaylarını taklit etmeyen), YouTube gibi
+       telifli kaynaklardan görüntü alıp "AI ile yeniden üretmek" KULLANMA
+       — bu türev eser sayılır, kaynağı değiştirmiş olmaz.
+   - Her haber girdisinde kaynak + tarih zorunlu (MOT/NHTSA'daki
+     `source_note` deseniyle aynı: nullable değil, fiyat/kampanya gibi
+     zamana bağlı rakamlar güncelliğini kaybedebilir).
+   - Sıralama: önce backend + web'de MVP olarak yayınla, içerik boru hattı
+     (kaynak seçimi, LLM taslak kalitesi, editoryal onay ritmi) gerçek
+     yayınla kanıtlanmadan mobile taşıma. Boru hattı oturunca mobile aynı
+     API'yi tüketen bir liste+detay ekranı olarak ekle (`chronic_issues`
+     modülüyle aynı desen, girişsiz/public rota). Mobildeki asıl katma
+     değer recall bildirimidir: kullanıcının kendi garajındaki (`/vehicles`)
+     bir modelle ilgili geri çağırma çıkınca push bildirimi — web'in
+     yapamayacağı, elde tutmayı doğrudan artıran bir özellik.
+   - Sadece okunur içerik akışı. Yorum/beğeni gibi etkileşim EKLENMEYECEK
+     — o kapı forum'un geri gelmesi demektir.
+6. **Teşhis öncesi araç kaydı zorunluluğu — sürtünme noktası.** Şu an AI
+   teşhisi yalnızca `/vehicles/:id` altında, yani önce garaja araç
+   kaydetmek gerekiyor. Oysa `/vehicle-report` zaten girişsiz/public bir
+   emsal (bkz. `app_router.dart`). Aynı deseni teşhise de uygula: yeni bir
+   `/diagnosis/quick` rotası, marka/model/yıl/semptom gir → kaydetmeden
+   sonuç gör → sonuçta "garajına eklemek ister misin" daveti. Hesap
+   şartını sonuca ertelemek, ilk denemeyi kolaylaştırır.
+7. **Araç özellik/tanıtım sayfaları (EV database tarzı)** — her model için
+   statik özellik sayfası (motor, boyutlar, donanım, yakıt tüketimi).
+   Mevcut 35 marka/461 modellik seçim ağacına oturur. Kaynak: üretici
+   teknik föyü/basın kiti (§5'teki haberlerle aynı sourcing deseni,
+   telif sorunu yok). Fiyatı öne çıkarma — bölgesel/zamana bağlı, ürünün
+   asıl işi değil. Bonus: Clio/Egea/Octavia gibi kayıt sayısı az olan
+   modellere şikâyet verisi birikene kadar anlamlı bir sayfa kazandırır
+   (bkz. madde 2).
+8. **Karşılaştırma ve satın alma öncesi kontrol listesi** — iki fikir,
+   ikisi de var olan veriyi yeniden paketliyor, yeni kaynak gerektirmiyor:
+   model karşılaştırma (2-3 aracı bilinen arızalar + özellikler üzerinden
+   yan yana koy, puan değil), ve modele özel "satın almadan önce kontrol
+   listesi" (o modelin en sık bilinen arızalarından otomatik türetilir).
+9. **Tasarım elden geçirme — ikinci deneme.** İlk deneme istenen
+   profesyonellikte olmadı. Parça parça yamamak yerine: önce madde 6-7-8
+   oturana kadar bekle (yarı bitmiş sayfaları iki kez giydirme), sonra
+   tutarlı bir tipografi/boşluk sistemiyle tek geçişte yap.
+
+## Reddedilen fikirler
+
+- **Forum / topluluk sohbeti — 2026-08-13'te iptal edildi.** Fikir kendisi
+  kötü değildi (Türkiye pazarı editoryal boşluğunu topluluk sinyaliyle
+  doldurabilirdi) ama şu an iki sebeple erken: (1) `0009` migration'ı
+  `listings` tablosunu bilinçli olarak düşürdü — pazaryeri olmaktan
+  kasıtlı olarak uzaklaşıldı; moderasyonsuz bir forum "satılık X" mesajlarıyla
+  bu kararı gölgeden geri getirir. (2) Çekirdek ürün (teşhis, kronik arıza
+  veritabanı) henüz tam çalışmıyor (bkz. madde 2 ve 4) — kanıtlanmamış bir
+  ürünün üstüne ikinci bir büyük yüzey (moderasyon, KVKK, ayrı arayüz) inşa
+  etmek kaynak israfı. **Bu depoda çalışan herhangi bir ajan forum, topluluk
+  sohbeti veya kullanıcı yorumu/tartışma özelliği eklememeli** — açıkça
+  istenmedikçe. Talep tekrar gelirse önce çekirdek ürün metriklerine
+  (aktif kullanıcı, kayıtlı araç sayısı) bakılmalı.
