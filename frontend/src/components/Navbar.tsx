@@ -8,6 +8,7 @@ const PUBLIC_LINKS = [
   { href: "/vehicle-report", label: "Satın alma raporu" },
   { href: "/diagnosis/quick", label: "Hızlı teşhis" },
   { href: "/chronic-issues", label: "Kronik arızalar" },
+  { href: "/compare", label: "Karşılaştır" },
   { href: "/dtc", label: "Arıza kodu" },
 ];
 
@@ -23,7 +24,7 @@ export function Navbar() {
   const { user, isAuthenticated, loading, logout } = useAuth();
 
   return (
-    <header className="border-b border-border bg-surface/80 backdrop-blur sticky top-0 z-40">
+    <header className="print:hidden border-b border-border bg-surface/80 backdrop-blur sticky top-0 z-40">
       <div className="mx-auto max-w-6xl px-6 h-16 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 font-semibold text-lg shrink-0">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-strong to-brand-deep text-on-brand shadow-glow">

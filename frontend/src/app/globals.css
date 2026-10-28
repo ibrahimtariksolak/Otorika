@@ -211,3 +211,36 @@ body > * {
   scrollbar-color: var(--surface-sunken) transparent;
   scrollbar-width: thin;
 }
+
+/* Yazdırma: satın alma öncesi kontrol listesi kâğıda çıkarılıp ekspertize
+   götürülsün diye. Koyu tema kâğıtta hem okunaksız hem mürekkep israfı;
+   renk belirteçleri açık palete çevrilir, gezinme ve form gizlenir
+   (`print:hidden` ile işaretli öğeler). */
+@media print {
+  :root {
+    --background: #ffffff;
+    --surface: #ffffff;
+    --surface-raised: #f3f5f7;
+    --surface-sunken: #ffffff;
+    --surface-edge: #ffffff;
+    --foreground: #111111;
+    --foreground-secondary: #333333;
+    --foreground-muted: #444444;
+    --foreground-dim: #555555;
+    --foreground-faint: #666666;
+    --border: #d0d5da;
+    --border-strong: #c0c6cc;
+    --brand: #00795a;
+    --danger: #b42318;
+    --accent: #9a5b00;
+  }
+  body {
+    background: #ffffff !important;
+  }
+  .card {
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: 1px solid var(--border) !important;
+    break-inside: avoid;
+  }
+}

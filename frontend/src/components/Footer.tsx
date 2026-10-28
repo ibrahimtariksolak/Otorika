@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export function Footer() {
   return (
-    <footer className="relative mt-auto border-t border-border">
+    <footer className="print:hidden relative mt-auto border-t border-border">
       <div
         className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand/40 to-transparent"
         aria-hidden
@@ -28,6 +28,9 @@ export function Footer() {
               className="hover:text-foreground transition-colors"
             >
               Kronik arızalar
+            </Link>
+            <Link href="/compare" className="hover:text-foreground transition-colors">
+              Karşılaştır
             </Link>
             <Link href="/dtc" className="hover:text-foreground transition-colors">
               Arıza kodu

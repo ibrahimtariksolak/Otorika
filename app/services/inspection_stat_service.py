@@ -27,6 +27,7 @@ MOT_UNCOVERED_CATEGORIES). "Bu araçta motor sorunu görünmüyor" demek,
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass, field
 from datetime import date
 
 from sqlalchemy import select
@@ -97,6 +98,29 @@ def _age_from_year(year: int | None) -> int | None:
     return age if age >= 0 else None
 
 
+@dataclass
+class InspectionLookup:
+    """
+    Muayene sorgusunun sonucu -- yalnızca listelenecek satırlar değil.
+
+    `has_data` ayrı tutuluyor çünkü boş bir `stats` listesi iki farklı
+    şey anlamına gelebilir ve ikisi kullanıcıya AYNI ŞEKİLDE söylenemez:
+      * bu model için hiç (istatistiksel olarak kullanılabilir) muayene
+        verisi yok -> "veri yok"
+      * veri var, ama hiçbir sistem ortalamanın belirgin üstünde değil ->
+        bu bir BİLGİ, sessizlik değil
+    Eskiden ikisi de boş liste olarak dönüyor ve rapor hiçbir şey
+    göstermiyordu; "veri yok" ile "sorun görünmüyor" ayırt edilemiyordu.
+    """
+
+    stats: list[InspectionStat] = field(default_factory=list)
+    has_data: bool = False
+    # Atıf, gösterilen satırlardan değil KULLANILAN veriden türetilir:
+    # "hiçbir sistem ortalamanın üstünde değil" de bu veriye dayanan bir
+    # ifadedir ve OGL v3.0 onun için de atıf ister.
+    sources: list[str] = field(default_factory=list)
+
+
 def find_inspection_stats(
     db: Session,
     brand: str,
@@ -104,6 +128,17 @@ def find_inspection_stats(
     year: int | None = None,
     limit: int = MAX_CATEGORIES,
 ) -> list[InspectionStat]:
+    """Yayınlanabilir muayene istatistikleri (bkz. inspection_lookup)."""
+    return inspection_lookup(db, brand=brand, model=model, year=year, limit=limit).stats
+
+
+def inspection_lookup(
+    db: Session,
+    brand: str,
+    model: str,
+    year: int | None = None,
+    limit: int = MAX_CATEGORIES,
+) -> InspectionLookup:
     """
     Bir araç için yayınlanabilir muayene istatistiklerini döndürür.
 
@@ -137,9 +172,9 @@ def find_inspection_stats(
             "inspection_stats tablosu yok -- muayene istatistikleri atlandı. "
             "`alembic upgrade head` çalıştırın."
         )
-        return []
+        return InspectionLookup()
     if not rows:
-        return []
+        return InspectionLookup()
 
     age = _age_from_year(year)
     if age is not None:
@@ -167,9 +202,12 @@ def find_inspection_stats(
     # Ortalamanın altında ya da ortalamaya çok yakın kalanlar gösterilmez:
     # bunlar "sorun" değil. Kullanıcıya yalnızca dikkat etmesi gereken
     # sistemleri söylüyoruz.
+    sources = attribution_notes(rows)
     rows = [r for r in rows if r.relative_risk >= MIN_RELATIVE_RISK]
     rows.sort(key=lambda r: (-r.relative_risk, -r.test_count))
-    return rows[:limit]
+    # has_data, eşik ELEMESİNDEN ÖNCEKİ duruma bakar: "kullanılabilir veri
+    # vardı ama hiçbiri ortalamanın belirgin üstünde değildi" de bir bulgu.
+    return InspectionLookup(stats=rows[:limit], has_data=True, sources=sources)
 
 
 def attribution_notes(stats: list[InspectionStat]) -> list[str]:

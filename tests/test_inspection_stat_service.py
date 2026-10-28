@@ -241,6 +241,38 @@ def test_report_omits_license_text_when_no_data(db_session, brand):
     assert report.inspection_stats == []
     assert report.inspection_sources == []
     assert report.inspection_uncovered == []
+    assert report.inspection_data_available is False
+
+
+def test_data_without_signal_is_not_reported_as_no_data(db_session, brand):
+    """
+    Veri VAR ama hiçbir sistem ortalamanın belirgin üstünde değil.
+
+    Bu durumda `inspection_stats` yine boş -- ama "veri yok" DEĞİL. İkisini
+    ayırt etmeyen bir rapor ya ölçülmüş bir iyi haberi saklar ya da
+    olmayan veriyi "sorun görünmüyor" diye sunar.
+    """
+    from app.services.vehicle_report_service import build_report
+
+    _add_stat(db_session, brand=brand, failure_rate=0.09, baseline_rate=0.10)
+    report = build_report(db_session, brand=brand, model="Clio")
+
+    assert report.inspection_stats == []
+    assert report.inspection_data_available is True
+    # "Sorun görünmüyor" da veriye dayanan bir ifade: atıf ve kapsam
+    # uyarısı (motor/şanzıman ölçülmez) onunla birlikte gitmeli.
+    assert report.inspection_sources, "OGL atfı veri kullanıldığı için şart"
+    assert report.inspection_uncovered, "kapsam uyarısı olmadan 'sorun yok' motoru da kapsıyor sanılır"
+
+
+def test_thin_data_does_not_count_as_available(db_session, brand):
+    """30 testin altı yayınlanmadığı gibi "veri var" da sayılmaz."""
+    from app.services.vehicle_report_service import build_report
+
+    _add_stat(db_session, brand=brand, test_count=MIN_TEST_COUNT - 1)
+    report = build_report(db_session, brand=brand, model="Clio")
+
+    assert report.inspection_data_available is False
 
 
 # --------------------------------------------------------------------------

@@ -486,3 +486,33 @@ def test_search_matches_report_flow_on_engine(db_session):
     assert found == report.issue_count, (
         f"arama {found} kayıt gösteriyor, rapor {report.issue_count} diyor"
     )
+
+
+def test_category_summary_carries_most_verified_issues(db_session):
+    """
+    Kategori özeti, o sistemde NEYE bakılacağını da taşır.
+
+    Karşılaştırma ekranı araçları ham kayıt sayısıyla değil bu kayıtlarla
+    yan yana koyuyor -- sayı satış hacmini ölçer, güvenilirliği değil.
+    Sıra doğrulama sayısına göre olmalı ve kategori başına sınırlı kalmalı.
+    """
+    from app.services.issue_category import IssueCategory
+    from app.services.vehicle_report_service import TOP_ISSUES_PER_CATEGORY
+
+    brand = f"Marka{uuid.uuid4().hex[:6]}"
+    for i, count in enumerate([3, 40, 12, 7]):
+        _add_issue(
+            db_session,
+            brand=brand,
+            title=f"Motor arızası {i}",
+            symptom="Motordan tıkırtı geliyor",
+            probable_cause="Zincir gerdirici",
+            verification_count=count,
+        )
+
+    report = build_report(db_session, brand=brand, model="308")
+    engine = next(c for c in report.category_summaries if c.category is IssueCategory.ENGINE)
+
+    assert engine.issue_count == 4
+    assert [i.verification_count for i in engine.top_issues] == [40, 12, 7]
+    assert len(engine.top_issues) == TOP_ISSUES_PER_CATEGORY

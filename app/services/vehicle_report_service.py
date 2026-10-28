@@ -42,8 +42,7 @@ from sqlalchemy.orm import Session
 
 from app.models.chronic_issue import ChronicIssue
 from app.services.inspection_stat_service import (
-    attribution_notes,
-    find_inspection_stats,
+    inspection_lookup,
     uncovered_category_labels,
 )
 from app.services.issue_category import (
@@ -80,6 +79,15 @@ class CategorySummary:
     # Bu kategorideki kayıtlardan kaçı güvenlik açısından kritik bir
     # sistemde (fren, direksiyon/süspansiyon). Sayıdan daha bilgilendirici.
     safety_critical: bool = False
+    # Bu sistemde NEYE bakılacağı: en çok doğrulanmış birkaç kayıt.
+    # Karşılaştırma ekranı araçları sayıyla değil bununla yan yana koyar --
+    # iki aracın ham kayıt sayısını kıyaslamak, kaldırdığımız skorun gizli
+    # geri dönüşü olurdu (satış hacmini ölçer, güvenilirliği değil).
+    top_issues: list[ChronicIssue] = field(default_factory=list)
+
+
+#: Kategori başına örnek kayıt sayısı -- karşılaştırma sütunu okunur kalsın.
+TOP_ISSUES_PER_CATEGORY = 3
 
 
 @dataclass
@@ -133,6 +141,10 @@ class VehicleReport:
     # görünmüyor" izlenimi bırakırdı -- ölçülmemiş bir şeyi ölçülmüş gibi
     # sunmak.
     inspection_uncovered: list[str] = field(default_factory=list)
+    # Bu model için istatistiksel olarak kullanılabilir muayene verisi var
+    # mı? `inspection_stats` boşken "veri yok" ile "veri var, hiçbir sistem
+    # ortalamanın belirgin üstünde değil" durumlarını ayırır.
+    inspection_data_available: bool = False
 
 
 
@@ -168,19 +180,21 @@ def _build_category_summaries(issues: list[ChronicIssue]) -> list[CategorySummar
     bos satirlar yalnizca gurultu. Hangi sistemlerin tarandigi bilgisi
     rapor metninde veriliyor.
     """
-    counts: dict[IssueCategory, int] = {}
+    grouped: dict[IssueCategory, list[ChronicIssue]] = {}
     for issue in issues:
-        category = _category_of(issue)
-        counts[category] = counts.get(category, 0) + 1
+        grouped.setdefault(_category_of(issue), []).append(issue)
 
     summaries = [
         CategorySummary(
             category=category,
             label=CATEGORY_LABELS_TR[category],
-            issue_count=count,
+            issue_count=len(members),
             safety_critical=category in SAFETY_CRITICAL_CATEGORIES,
+            top_issues=sorted(
+                members, key=lambda i: (-(i.verification_count or 0), i.title)
+            )[:TOP_ISSUES_PER_CATEGORY],
         )
-        for category, count in counts.items()
+        for category, members in grouped.items()
     ]
     # Guvenlik kategorileri once, sonra kayit sayisina gore. Siralama
     # "en cok kayit en riskli" demek DEGIL -- yalnizca okuma sirasi.
@@ -371,7 +385,8 @@ def build_report(
     # Muayene istatistikleri. Kronik arıza kaydı olmayan araçlarda BU
     # tek veri kaynağı olabilir -- Türkiye pazarının en çok satan
     # markalarının çoğu ABD'de satılmadığı için NHTSA'da hiç kaydı yok.
-    inspection_stats = find_inspection_stats(db, brand=brand, model=model, year=year)
+    inspection = inspection_lookup(db, brand=brand, model=model, year=year)
+    inspection_stats = inspection.stats
 
     total_verifications = sum(issue.verification_count or 0 for issue in issues)
     if total_verifications >= 50 and len(issues) >= 5:
@@ -399,12 +414,16 @@ def build_report(
         total_verifications=total_verifications,
         data_confidence=data_confidence,
         inspection_stats=inspection_stats,
-        # Atıf YALNIZCA gösterilecek veri varsa taşınır: veri yokken lisans
-        # metni basmak, olmayan bir kaynağa atıf yapmak olurdu.
-        inspection_sources=attribution_notes(inspection_stats),
+        # Atıf YALNIZCA dayanılan veri varsa taşınır: veri yokken lisans
+        # metni basmak, olmayan bir kaynağa atıf yapmak olurdu. "Hiçbir
+        # sistem ortalamanın üstünde değil" de veriye dayanır, atıf ister.
+        inspection_sources=inspection.sources,
         # Kapsam uyarısı da aynı şekilde koşullu: muayene verisi hiç yoksa
-        # "motoru kapsamaz" demek anlamsız, çünkü zaten hiçbir şey yok.
+        # "motoru kapsamaz" demek anlamsız. Ama veri varken -- sapma olsun
+        # olmasın -- şart: aksi hâlde "sorun görünmüyor" motoru da kapsıyor
+        # sanılır.
         inspection_uncovered=(
-            uncovered_category_labels() if inspection_stats else []
+            uncovered_category_labels() if inspection.has_data else []
         ),
+        inspection_data_available=inspection.has_data,
     )

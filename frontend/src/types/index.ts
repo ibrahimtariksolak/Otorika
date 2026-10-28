@@ -58,6 +58,8 @@ export interface CategorySummary {
   issue_count: number;
   /** Fren / süspansiyon: kaza riski, sayıdan bağımsız olarak vurgulanır. */
   safety_critical: boolean;
+  /** Bu sistemde neye bakılacağı: en çok doğrulanmış birkaç kayıt. */
+  top_issues: ChronicIssue[];
 }
 
 export interface VehicleReport {
@@ -97,6 +99,12 @@ export interface VehicleReport {
   inspection_sources: string[];
   /** MOT'un ölçmediği kategoriler (motor, şanzıman). */
   inspection_uncovered: string[];
+  /**
+   * Kullanılabilir muayene verisi var mı? `inspection_stats` boşken
+   * "veri yok" ile "veri var, hiçbir sistem ortalamanın üstünde değil"
+   * durumlarını ayırır.
+   */
+  inspection_data_available: boolean;
 }
 
 export interface InspectionStat {

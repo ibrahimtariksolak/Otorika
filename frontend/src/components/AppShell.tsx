@@ -35,7 +35,7 @@ export function AppShellChrome({ children, title, subtitle, action }: AppShellPr
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileNavStrip />
 
-        <header className="sticky top-0 z-30 flex min-h-[76px] flex-wrap items-center gap-4 border-b border-border bg-background/85 px-6 py-4 shadow-sm backdrop-blur-md lg:px-8">
+        <header className="print:hidden sticky top-0 z-30 flex min-h-[76px] flex-wrap items-center gap-4 border-b border-border bg-background/85 px-6 py-4 shadow-sm backdrop-blur-md lg:px-8">
           {title && (
             <div className="min-w-0">
               <h1 className="font-display text-xl font-semibold">{title}</h1>

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   Car,
   ClipboardList,
+  Columns3,
   Gauge,
   LogOut,
   MessageSquarePlus,
@@ -24,6 +25,7 @@ const PLATFORM_LINKS = [
   { href: "/vehicle-report", label: "Satın Alma Raporu", icon: ClipboardList },
   { href: "/diagnosis/quick", label: "Hızlı Teşhis", icon: Stethoscope },
   { href: "/chronic-issues", label: "Kronik Arızalar", icon: Search },
+  { href: "/compare", label: "Karşılaştır", icon: Columns3 },
   { href: "/dtc", label: "Arıza Kodu", icon: ScanLine },
   { href: "/report-issue", label: "Arıza Bildir", icon: MessageSquarePlus },
 ];
@@ -53,7 +55,7 @@ export function AppSidebar() {
     .join("");
 
   return (
-    <aside className="hidden w-[248px] shrink-0 flex-col gap-7 border-r border-border bg-gradient-to-b from-surface-edge to-background px-4 py-6 lg:flex">
+    <aside className="hidden print:hidden w-[248px] shrink-0 flex-col gap-7 border-r border-border bg-gradient-to-b from-surface-edge to-background px-4 py-6 lg:flex">
       <Link href="/" className="flex items-center gap-3 px-2">
         <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-gradient-to-br from-brand-strong to-brand-deep font-display text-[15px] font-bold text-on-brand shadow-glow">
           O
@@ -208,7 +210,7 @@ function SidebarLink({
 export function MobileNavStrip() {
   const pathname = usePathname();
   return (
-    <div className="flex gap-2 overflow-x-auto border-b border-border bg-surface-edge px-4 py-2.5 lg:hidden">
+    <div className="flex gap-2 overflow-x-auto border-b border-border bg-surface-edge px-4 py-2.5 lg:hidden print:hidden">
       {PLATFORM_LINKS.map((link) => {
         const active =
           pathname === link.href ||

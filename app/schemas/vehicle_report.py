@@ -26,6 +26,8 @@ class CategorySummaryRead(BaseModel):
     # Fren ve direksiyon/süspansiyon: bu kategorilerdeki kayıt, sayıdan
     # bağımsız olarak ayrıca vurgulanır -- yolda kalma değil kaza riski.
     safety_critical: bool
+    # Bu sistemde neye bakılacağı: en çok doğrulanmış birkaç kayıt.
+    top_issues: list[ChronicIssueRead] = []
 
 
 class InspectionStatRead(BaseModel):
@@ -102,3 +104,7 @@ class VehicleReportRead(BaseModel):
     # MOT'un ölçmediği kategoriler (motor, şanzıman). Söylenmezse kullanıcı
     # "motorda sorun yok" sanar -- oysa ölçülmemiş.
     inspection_uncovered: list[str] = []
+    # Muayene verisi hiç yok mu, yoksa var ama hiçbir sistem ortalamanın
+    # belirgin üstünde değil mi? İkisi de boş `inspection_stats` üretir;
+    # arayüz onları farklı söylemek zorunda ("veri yok" ≠ "sorun yok").
+    inspection_data_available: bool = False

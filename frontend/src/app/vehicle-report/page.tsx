@@ -1,17 +1,21 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   CheckSquare,
   ClipboardList,
+  Columns3,
   Gauge,
   HelpCircle,
   Info,
+  Printer,
   ShieldCheck,
   Stamp,
   Trash2,
 } from "lucide-react";
+import Link from "next/link";
 import { PublicPageShell } from "@/components/PublicPageShell";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -30,11 +34,43 @@ const DATA_CONFIDENCE_TEXT: Record<string, string> = {
   low: "Bu rapor az sayıda kayda dayanıyor; kesin sonuç olarak okuma.",
 };
 
-const emptyForm = { brand: "", model: "", engine_code: "", year: "", mileage_km: "" };
+type ReportForm = {
+  brand: string;
+  model: string;
+  engine_code: string;
+  year: string;
+  mileage_km: string;
+};
+
+/**
+ * `/vehicle-report?brand=...&model=...` -- karşılaştırma ekranındaki
+ * "ayrıntılı rapor" bağlantısı aracı tekrar seçtirmeden raporu açar.
+ */
+function formFromParams(params: URLSearchParams): ReportForm {
+  return {
+    brand: params.get("brand") ?? "",
+    model: params.get("model") ?? "",
+    engine_code: params.get("engine_code") ?? "",
+    year: params.get("year") ?? "",
+    mileage_km: params.get("mileage_km") ?? "",
+  };
+}
 
 export default function VehicleReportPage() {
+  // useSearchParams statik sayfada Suspense sınırı ister.
+  return (
+    <Suspense>
+      <VehicleReportContent />
+    </Suspense>
+  );
+}
+
+function VehicleReportContent() {
   const { token } = useAuth();
-  const [form, setForm] = useState(emptyForm);
+  const searchParams = useSearchParams();
+  const [form, setForm] = useState(() =>
+    formFromParams(new URLSearchParams(searchParams.toString()))
+  );
   const [report, setReport] = useState<VehicleReport | null>(null);
   const [history, setHistory] = useState<ReportQuery[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +83,29 @@ export default function VehicleReportPage() {
     api.listReportQueries(token).then(setHistory).catch(() => null);
   }, [token]);
 
-  async function runReport(values: typeof emptyForm) {
+  // Bağlantıyla gelindiyse raporu kendiliğinden aç. Token BİLEREK
+  // gönderilmiyor: bu, kullanıcının formdan başlattığı bir sorgu değil,
+  // bir bağlantının açılışı -- sorgulama geçmişine yazılmamalı.
+  useEffect(() => {
+    const initial = formFromParams(new URLSearchParams(searchParams.toString()));
+    if (!initial.brand || !initial.model) return;
+    let cancelled = false;
+    api
+      .vehicleReport({
+        brand: initial.brand,
+        model: initial.model,
+        engine_code: initial.engine_code || undefined,
+        year: initial.year ? Number(initial.year) : undefined,
+        mileage_km: initial.mileage_km ? Number(initial.mileage_km) : undefined,
+      })
+      .then((result) => !cancelled && setReport(result))
+      .catch(() => !cancelled && setError("Rapor oluşturulamadı."));
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams]);
+
+  async function runReport(values: ReportForm) {
     if (!values.brand.trim() || !values.model.trim()) {
       setError("Marka ve model gerekli.");
       return;
@@ -143,7 +201,7 @@ export default function VehicleReportPage() {
           </FadeIn>
 
           <FadeIn delay={0.08}>
-            <form onSubmit={onSubmit} className="card mt-8 p-6">
+            <form onSubmit={onSubmit} className="card mt-8 p-6 print:hidden">
               <VehiclePicker
                 value={{
                   brand: form.brand,
@@ -177,6 +235,29 @@ export default function VehicleReportPage() {
 
           {report && (
             <div className="mt-10 flex flex-col gap-4">
+              {/* Kontrol listesi ve satıcı soruları ekspertize/galeriye
+                  götürülmek üzere kâğıda çıkarılabilsin; yazdırmada
+                  gezinme, form ve geçmiş gizlenir (bkz. globals.css). */}
+              <div className="flex flex-wrap items-center justify-end gap-3 print:hidden">
+                <Link
+                  href={`/compare?${new URLSearchParams(
+                    Object.entries({
+                      brand: report.brand,
+                      model: report.model,
+                      engine_code: report.engine_code ?? "",
+                      year: report.year?.toString() ?? "",
+                    }).filter(([, v]) => v)
+                  ).toString()}`}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:text-brand-strong"
+                >
+                  <Columns3 size={15} />
+                  Başka bir araçla karşılaştır
+                </Link>
+                <Button variant="secondary" onClick={() => window.print()}>
+                  <Printer size={15} />
+                  Yazdır / PDF olarak kaydet
+                </Button>
+              </div>
               <CoverageCard report={report} />
 
               {report.category_summaries.length > 0 && (
@@ -226,10 +307,14 @@ export default function VehicleReportPage() {
                               {issue.estimated_cost_max_try.toLocaleString("tr-TR")} TL
                             </span>
                           )}
-                        <span className="inline-flex items-center gap-1">
-                          <ShieldCheck size={12} />
-                          {issue.verification_count} doğrulama
-                        </span>
+                        {/* Editoryal kayıtların sayacı 0'dan başlar; "0
+                            doğrulama" kaydı değersiz gösterirdi. */}
+                        {issue.verification_count > 0 && (
+                          <span className="inline-flex items-center gap-1">
+                            <ShieldCheck size={12} />
+                            {issue.verification_count} doğrulama
+                          </span>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -263,7 +348,7 @@ export default function VehicleReportPage() {
           )}
 
           {history.length > 0 && (
-            <section className="mt-12">
+            <section className="mt-12 print:hidden">
               <div className="flex items-baseline justify-between gap-3">
                 <h2 className="font-medium">Sorgulama geçmişi</h2>
                 <div className="flex items-baseline gap-3">
@@ -451,7 +536,33 @@ function BulletList({
  * arızası" tek başına anlamsızdır -- ortalama %12 ise kötü, %25 ise iyidir.
  */
 function InspectionStatsSection({ report }: { report: VehicleReport }) {
-  if (report.inspection_stats.length === 0) return null;
+  // ÜÇ DURUM, üçü de farklı söylenir. Eskiden son ikisi aynıydı (bölüm hiç
+  // görünmüyordu): "veri yok" ile "veri var, sapma yok" ayırt edilemiyordu.
+  if (!report.inspection_data_available) {
+    return (
+      <p className="flex items-start gap-2 rounded-xl bg-surface-muted p-4 text-xs leading-relaxed text-foreground-muted">
+        <Stamp size={14} className="mt-0.5 shrink-0" />
+        Bu model için zorunlu muayene istatistiği bulunmuyor. Bu, muayenede
+        sorun çıkmadığı anlamına gelmez — yalnızca elimizde ölçüm yok.
+      </p>
+    );
+  }
+
+  if (report.inspection_stats.length === 0) {
+    return (
+      <SectionCard
+        icon={Stamp}
+        title="Zorunlu muayene istatistikleri"
+        subtitle="Aynı yaştaki araçların ortalamasıyla karşılaştırıldı"
+      >
+        <p className="text-sm leading-relaxed">
+          Muayene verisinde hiçbir sistem, aynı yaştaki araçların ortalamasının
+          belirgin üstünde değil.
+        </p>
+        <InspectionCaveats report={report} />
+      </SectionCard>
+    );
+  }
 
   return (
     <SectionCard
@@ -489,12 +600,23 @@ function InspectionStatsSection({ report }: { report: VehicleReport }) {
         ))}
       </ul>
 
-      {/*
-        Kapsam uyarısı. Bu olmadan kullanıcı, listede motor satırı
-        görmeyince "motorda sorun yok" sanar -- oysa muayene motorun
-        içine hiç bakmaz. Ölçülmemiş bir şeyi ölçülmüş gibi göstermek,
-        bu projede tekrar tekrar düzelttiğimiz hata.
-      */}
+      <InspectionCaveats report={report} />
+    </SectionCard>
+  );
+}
+
+/**
+ * Muayene verisine dayanan HER ifadenin yanında giden iki not.
+ *
+ * Kapsam uyarısı: bu olmadan kullanıcı, listede motor satırı görmeyince
+ * "motorda sorun yok" sanar -- oysa muayene motorun içine hiç bakmaz.
+ * "Hiçbir sistem ortalamanın üstünde değil" cümlesi için de geçerli.
+ *
+ * Atıf: OGL v3.0 veriye dayanan her kullanım için atıf ister.
+ */
+function InspectionCaveats({ report }: { report: VehicleReport }) {
+  return (
+    <>
       {report.inspection_uncovered.length > 0 && (
         <p className="mt-4 rounded-lg bg-surface-muted p-3 text-xs leading-relaxed text-foreground-muted">
           Bu veri yol güvenliği muayenesinden gelir ve{" "}
@@ -505,14 +627,12 @@ function InspectionStatsSection({ report }: { report: VehicleReport }) {
           gelmez — ölçülmemiştir.
         </p>
       )}
-
-      {/* OGL v3.0 atfı zorunlu. */}
       {report.inspection_sources.map((source) => (
         <p key={source} className="mt-2 text-[11px] leading-relaxed text-foreground-dim">
           {source}
         </p>
       ))}
-    </SectionCard>
+    </>
   );
 }
 
