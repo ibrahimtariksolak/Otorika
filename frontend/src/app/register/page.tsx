@@ -7,6 +7,7 @@ import { Gauge } from "lucide-react";
 import { GuestOnly } from "@/components/AuthRedirect";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/api";
+import { nextFromLocation, withNext } from "@/lib/next-path";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { FadeIn } from "@/components/motion/FadeIn";
@@ -32,7 +33,7 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       await register(email, fullName, password);
-      router.push("/dashboard");
+      router.push(nextFromLocation());
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Bir şeyler ters gitti.");
     } finally {
@@ -96,7 +97,18 @@ export default function RegisterPage() {
 
         <p className="mt-6 text-sm text-foreground-muted text-center">
           Zaten hesabın var mı?{" "}
-          <Link href="/login" className="text-brand font-medium hover:underline">
+          {/* `?next=` taşınır: davetten gelip zaten hesabı olan kullanıcı
+              girişten sonra da gitmek istediği yere dönmeli. Adres
+              render'da değil tıklamada okunur (sunucu render'ı ile
+              uyuşmazlık olmasın diye). */}
+          <Link
+            href="/login"
+            onClick={(e) => {
+              e.preventDefault();
+              router.push(withNext("/login", nextFromLocation()));
+            }}
+            className="text-brand font-medium hover:underline"
+          >
             Giriş yap
           </Link>
         </p>

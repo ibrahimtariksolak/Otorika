@@ -4,15 +4,64 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user
-from app.core.rate_limit import enforce_diagnosis_rate_limit
+from app.core.rate_limit import (
+    enforce_diagnosis_rate_limit,
+    enforce_quick_diagnosis_rate_limit,
+)
 from app.db.session import get_db
 from app.models.user import User
 from app.models.diagnosis import DiagnosisRequest
 from app.models.vehicle import Vehicle
-from app.schemas.diagnosis import DiagnosisCreate, DiagnosisRead
-from app.services.diagnosis_service import run_diagnosis
+from app.schemas.chronic_issue import ChronicIssueRead
+from app.schemas.diagnosis import (
+    DiagnosisCreate,
+    DiagnosisRead,
+    QuickDiagnosisCreate,
+    QuickDiagnosisRead,
+)
+from app.services.diagnosis_service import generate_diagnosis, run_diagnosis
 
 router = APIRouter(prefix="/diagnosis", tags=["diagnosis"])
+
+
+@router.post(
+    "/quick",
+    response_model=QuickDiagnosisRead,
+    dependencies=[Depends(enforce_quick_diagnosis_rate_limit)],
+)
+def quick_diagnosis(
+    payload: QuickDiagnosisCreate,
+    db: Session = Depends(get_db),
+) -> QuickDiagnosisRead:
+    """
+    Garaja arac eklemeden, giris yapmadan teshis.
+
+    Teshisi denemek icin once hesap acip arac kaydetmek ilk denemenin
+    onundeki en buyuk surtunmeydi; satin alma oncesi rapor zaten bu
+    deseni (herkese acik, kayit yok) kullaniyordu.
+
+    HICBIR SEY KAYDEDILMEZ -- kullanicinin metni de. Bu hem KVKK
+    acisindan en temiz yol (saklanmayan veri sizamaz), hem de
+    `PUBLIC_WRITE_ROUTES` istisnasinin gerekcesi: uc POST ama durum
+    degistirmiyor. Maliyet korumasi iki katmanli hiz sinirinda
+    (bkz. enforce_quick_diagnosis_rate_limit).
+    """
+    outcome = generate_diagnosis(db, payload, payload.user_description)
+    return QuickDiagnosisRead(
+        status=outcome.status.value,
+        llm_diagnosis=outcome.field("diagnosis_summary"),
+        probable_causes=outcome.field("probable_causes"),
+        confidence=outcome.field("confidence"),
+        based_on_known_chronic_issue=outcome.field("based_on_known_chronic_issue"),
+        estimated_cost_min_try=outcome.field("estimated_cost_min_try"),
+        estimated_cost_max_try=outcome.field("estimated_cost_max_try"),
+        urgency_level=outcome.field("urgency_level"),
+        matched_chronic_issue=(
+            ChronicIssueRead.model_validate(outcome.matched_issue)
+            if outcome.matched_issue
+            else None
+        ),
+    )
 
 
 @router.post("", response_model=DiagnosisRead, status_code=201)

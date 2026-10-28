@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 
 const PUBLIC_LINKS = [
   { href: "/vehicle-report", label: "Satın alma raporu" },
+  { href: "/diagnosis/quick", label: "Hızlı teşhis" },
   { href: "/chronic-issues", label: "Kronik arızalar" },
   { href: "/dtc", label: "Arıza kodu" },
 ];

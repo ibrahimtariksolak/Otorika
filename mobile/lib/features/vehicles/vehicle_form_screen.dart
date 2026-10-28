@@ -6,6 +6,7 @@ import '../../core/api/api_exception.dart';
 import '../../core/models/vehicle.dart';
 import '../../core/providers/api_provider.dart';
 import '../../core/providers/auth_provider.dart';
+import '../../core/providers/vehicle_draft_provider.dart';
 import '../../core/providers/vehicle_provider.dart';
 import '../../shared/widgets/app_button.dart';
 import '../../shared/widgets/inline_error.dart';
@@ -57,6 +58,24 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
     if (widget.isEdit) {
       _loadingVehicle = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadVehicle());
+      return;
+    }
+    // Hizli teshisten gelen taslak varsa formu onunla doldur ve taslagi
+    // TUKET: birakilirsa kullanici sonradan baska bir arac eklerken eski
+    // degerleri gorurdu. Provider'i build sirasinda degistirmek Riverpod'da
+    // hata verdigi icin temizleme bir sonraki kareye birakiliyor.
+    final draft = ref.read(vehicleDraftProvider);
+    if (draft != null) {
+      _selection = VehicleSelection(
+        brand: draft.brand,
+        model: draft.model,
+        engineCode: draft.engineCode ?? '',
+        year: draft.year ?? DateTime.now().year,
+      );
+      if (draft.mileageKm != null) _mileageController.text = draft.mileageKm.toString();
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => ref.read(vehicleDraftProvider.notifier).state = null,
+      );
     }
   }
 

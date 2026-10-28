@@ -7,6 +7,7 @@ import { Gauge } from "lucide-react";
 import { GuestOnly } from "@/components/AuthRedirect";
 import { useAuth } from "@/lib/auth-context";
 import { ApiError } from "@/lib/api";
+import { nextFromLocation, withNext } from "@/lib/next-path";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { FadeIn } from "@/components/motion/FadeIn";
@@ -25,7 +26,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login(email, password);
-      router.push("/dashboard");
+      router.push(nextFromLocation());
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Bir şeyler ters gitti.");
     } finally {
@@ -79,7 +80,14 @@ export default function LoginPage() {
 
         <p className="mt-6 text-sm text-foreground-muted text-center">
           Hesabın yok mu?{" "}
-          <Link href="/register" className="text-brand font-medium hover:underline">
+          <Link
+            href="/register"
+            onClick={(e) => {
+              e.preventDefault();
+              router.push(withNext("/register", nextFromLocation()));
+            }}
+            className="text-brand font-medium hover:underline"
+          >
             Kayıt ol
           </Link>
         </p>

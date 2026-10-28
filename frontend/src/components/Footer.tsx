@@ -18,6 +18,12 @@ export function Footer() {
               Satın alma raporu
             </Link>
             <Link
+              href="/diagnosis/quick"
+              className="hover:text-foreground transition-colors"
+            >
+              Hızlı teşhis
+            </Link>
+            <Link
               href="/chronic-issues"
               className="hover:text-foreground transition-colors"
             >

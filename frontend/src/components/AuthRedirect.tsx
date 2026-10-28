@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { nextFromLocation, withNext } from "@/lib/next-path";
 
 /**
  * Oturum durumuna göre yönlendirme yapan iki küçük bileşen.
@@ -43,7 +44,10 @@ export function GuestOnly() {
   useEffect(() => {
     // `replace`, `push` DEĞİL: geri tuşu kullanıcıyı yönlendirilen
     // sayfaya geri fırlatıp sonsuz döngü hissi yaratmamalı.
-    if (token) router.replace("/dashboard");
+    // `?next=` varsa oraya: kayıt olduktan hemen sonra GuestOnly devreye
+    // girip kullanıcıyı gitmek istediği yerden (ör. ön-doldurulmuş araç
+    // ekleme formu) koparıp panele atmamalı.
+    if (token) router.replace(nextFromLocation());
   }, [token, router]);
 
   return null;
@@ -60,7 +64,9 @@ export function RequireAuth() {
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading && !token) router.replace("/login");
+    if (!loading && !token) {
+      router.replace(withNext("/login", window.location.pathname + window.location.search));
+    }
   }, [loading, token, router]);
 
   return null;

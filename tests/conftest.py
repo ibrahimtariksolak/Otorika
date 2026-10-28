@@ -39,6 +39,8 @@ TEST_DATABASE_URL = os.environ.get(
 # `app.dependency_overrides` gibi FastAPI'ye özgü attribute'lar kaybolur.
 from app.core.rate_limit import (  # noqa: E402
     login_rate_limiter,
+    quick_diagnosis_global_limiter,
+    quick_diagnosis_ip_limiter,
     register_rate_limiter,
 )
 from app.db.base import Base  # noqa: E402
@@ -111,11 +113,17 @@ def _reset_auth_rate_limiters():
     Sıfırlama testler arasında yapılır; limit davranışının kendisi
     test_auth.py içinde ayrıca test edilir.
     """
-    login_rate_limiter.reset()
-    register_rate_limiter.reset()
+    limiters = (
+        login_rate_limiter,
+        register_rate_limiter,
+        quick_diagnosis_ip_limiter,
+        quick_diagnosis_global_limiter,
+    )
+    for limiter in limiters:
+        limiter.reset()
     yield
-    login_rate_limiter.reset()
-    register_rate_limiter.reset()
+    for limiter in limiters:
+        limiter.reset()
 
 
 @pytest.fixture()

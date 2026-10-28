@@ -140,6 +140,38 @@ def enforce_register_rate_limit(request: Request) -> None:
     _enforce_ip_limit(request, register_rate_limiter, "kayıt")
 
 
+# --------------------------------------------------------------------------
+# Hizli (kayitsiz) teshis -- anonim LLM cagrisi, iki katmanli sinir
+# --------------------------------------------------------------------------
+#
+# Bu uc giris istemedigi icin kullanici basina sayac tutulamaz. IP basina
+# sinir tek basina YETMEZ: X-Forwarded-For istemci tarafindan uydurulabilir
+# (bkz. _client_ip), yani kararli bir saldirgan her istekte farkli bir IP
+# yazip siniri atlatir. Her cagri para harcadigi icin maliyetin bir UST
+# SINIRI olmali -- o da IP'den bagimsiz toplam saatlik tavan.
+#
+#   IP basina : 3/saat  -> merak edip deneyen gercek kullaniciya yeter;
+#               daha fazlasini isteyene "garajina ekle" daveti zaten var
+#   toplam    : 120/saat -> en kotu durumda bile saatlik maliyet sinirli
+quick_diagnosis_ip_limiter = InMemoryRateLimiter(max_requests=3, window_seconds=3600)
+quick_diagnosis_global_limiter = InMemoryRateLimiter(max_requests=120, window_seconds=3600)
+
+
+def enforce_quick_diagnosis_rate_limit(request: Request) -> None:
+    # Once IP: kendi sinirina takilan istemci toplam butceden yemesin.
+    _enforce_ip_limit(request, quick_diagnosis_ip_limiter, "hızlı teşhis")
+    allowed, retry_after = quick_diagnosis_global_limiter.check("global")
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                "Hızlı teşhis şu an yoğun. Lütfen biraz sonra tekrar deneyin "
+                "ya da aracını garajına ekleyerek teşhis iste."
+            ),
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 def enforce_issue_report_rate_limit(current_user: User = Depends(get_current_user)) -> User:
     """Kullanıcı arıza bildirimi (crowdsource) uç noktası için rate limit."""
     allowed, retry_after = issue_report_rate_limiter.check(str(current_user.id))

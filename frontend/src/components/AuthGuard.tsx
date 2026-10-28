@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
+import { withNext } from "@/lib/next-path";
 
 export function AuthGuard({ children }: { children: ReactNode }) {
   const { token, loading } = useAuth();
@@ -10,7 +11,10 @@ export function AuthGuard({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!loading && !token) {
-      router.replace("/login");
+      // Girişten sonra kullanıcı gitmek istediği sayfaya dönsün; eskiden
+      // her korumalı bağlantı sessizce panele çıkıyordu.
+      const here = window.location.pathname + window.location.search;
+      router.replace(withNext("/login", here));
     }
   }, [loading, token, router]);
 

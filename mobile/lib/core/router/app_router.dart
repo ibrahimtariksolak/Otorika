@@ -7,6 +7,7 @@ import '../../features/auth/register_screen.dart';
 import '../../features/chronic_issues/chronic_issues_screen.dart';
 import '../../features/diagnosis/diagnosis_form_screen.dart';
 import '../../features/diagnosis/diagnosis_result_screen.dart';
+import '../../features/diagnosis/quick_diagnosis_screen.dart';
 import '../../features/dtc/dtc_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/maintenance/maintenance_screen.dart';
@@ -18,6 +19,7 @@ import '../../features/vehicles/vehicle_form_screen.dart';
 import '../../features/vehicles/vehicles_list_screen.dart';
 import '../providers/auth_provider.dart';
 import '../providers/onboarding_provider.dart';
+import '../providers/vehicle_draft_provider.dart';
 
 /// Riverpod'un AuthState degisikliklerini GoRouter'in Listenable
 /// beklentisine kopruleyen kucuk bir adapter. redirect() her navigasyonda
@@ -89,7 +91,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (isProtected && !auth.isAuthenticated) return '/login';
 
       final isAuthOnlyRoute = loc == '/login' || loc == '/register';
-      if (auth.isAuthenticated && isAuthOnlyRoute) return '/vehicles';
+      if (auth.isAuthenticated && isAuthOnlyRoute) {
+        // Hizli teshisten "garajina ekle" ile gelen kullanici giris/kayit
+        // biter bitmez arac formuna gitmeli -- garaj listesine dusup aracini
+        // bastan secmek zorunda kalmamali (bkz. vehicle_draft_provider).
+        return ref.read(vehicleDraftProvider) != null ? '/vehicles/new' : '/vehicles';
+      }
 
       return null;
     },
@@ -112,6 +119,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/vehicle-report',
         builder: (context, state) => const VehicleReportScreen(),
+      ),
+      // Girissiz teshis: /vehicle-report ile ayni desen (isProtected yalnizca
+      // /vehicles altini kapsar). Sonuc kaydedilmez.
+      GoRoute(
+        path: '/diagnosis/quick',
+        builder: (context, state) => const QuickDiagnosisScreen(),
       ),
       GoRoute(path: '/dtc', builder: (context, state) => const DtcScreen()),
       GoRoute(path: '/vehicles', builder: (context, state) => const VehiclesListScreen()),

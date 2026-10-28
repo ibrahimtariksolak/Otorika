@@ -13,6 +13,7 @@ import {
   ScanLine,
   Search,
   ShieldCheck,
+  Stethoscope,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -21,6 +22,7 @@ import type { Vehicle } from "@/types";
 const PLATFORM_LINKS = [
   { href: "/dashboard", label: "Ana Sayfa", icon: Gauge },
   { href: "/vehicle-report", label: "Satın Alma Raporu", icon: ClipboardList },
+  { href: "/diagnosis/quick", label: "Hızlı Teşhis", icon: Stethoscope },
   { href: "/chronic-issues", label: "Kronik Arızalar", icon: Search },
   { href: "/dtc", label: "Arıza Kodu", icon: ScanLine },
   { href: "/report-issue", label: "Arıza Bildir", icon: MessageSquarePlus },

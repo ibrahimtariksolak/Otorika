@@ -8,6 +8,7 @@ import '../models/diagnosis_result.dart';
 import '../models/dtc.dart';
 import '../models/health_passport.dart';
 import '../models/maintenance.dart';
+import '../models/quick_diagnosis.dart';
 import '../models/user.dart';
 import '../models/vehicle.dart';
 import '../models/vehicle_report.dart';
@@ -177,6 +178,34 @@ class ApiClient {
         options: _authOptions(token),
       );
       return DiagnosisResult.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  /// Garaja arac eklemeden, girissiz teshis. Token BILEREK gonderilmiyor:
+  /// sonuc hicbir hesaba baglanmaz ve sunucuda saklanmaz.
+  Future<QuickDiagnosisResult> quickDiagnosis({
+    required String brand,
+    required String model,
+    String? engineCode,
+    int? year,
+    int? mileageKm,
+    required String userDescription,
+  }) async {
+    try {
+      final res = await _dio.post(
+        '/diagnosis/quick',
+        data: {
+          'brand': brand,
+          'model': model,
+          if (engineCode != null && engineCode.isNotEmpty) 'engine_code': engineCode,
+          if (year != null) 'year': year,
+          if (mileageKm != null) 'mileage_km': mileageKm,
+          'user_description': userDescription,
+        },
+      );
+      return QuickDiagnosisResult.fromJson(res.data as Map<String, dynamic>);
     } on DioException catch (e) {
       throw _mapError(e);
     }

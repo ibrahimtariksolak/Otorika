@@ -238,6 +238,26 @@ export interface DiagnosisResult {
   status: "pending" | "completed" | "failed";
 }
 
+/**
+ * Teşhis sonucunun ekranda gösterilen kısmı. Kayıtlı teşhis (DiagnosisResult)
+ * ve kaydedilmeyen hızlı teşhis aynı görünümü paylaşır.
+ */
+export type DiagnosisView = Pick<
+  DiagnosisResult,
+  | "status"
+  | "llm_diagnosis"
+  | "probable_causes"
+  | "confidence"
+  | "based_on_known_chronic_issue"
+  | "estimated_cost_min_try"
+  | "estimated_cost_max_try"
+  | "urgency_level"
+  | "matched_chronic_issue"
+>;
+
+/** Garaja eklenmeden alınan teşhis. `id` yok: hiçbir şey saklanmaz. */
+export type QuickDiagnosisResult = DiagnosisView;
+
 export interface HealthPassport {
   id: string;
   vehicle_id: string;

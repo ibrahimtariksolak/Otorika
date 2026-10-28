@@ -95,6 +95,13 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                   _HomeTile(
+                    icon: Icons.auto_awesome_rounded,
+                    title: 'Hızlı teşhis',
+                    subtitle: 'Belirtiyi anlat, ön teşhis al — hesap ve garaj gerekmez',
+                    onTap: () => context.push('/diagnosis/quick'),
+                  ),
+                  const SizedBox(height: 12),
+                  _HomeTile(
                     icon: Icons.directions_car_filled_rounded,
                     title: 'Araçlarım',
                     subtitle: isAuthenticated

@@ -115,6 +115,9 @@ def test_app_starts_and_registers_expected_routes():
 PUBLIC_WRITE_ROUTES = {
     ("/api/v1/auth/register", "POST"),  # hesap acmak icin oturum gerekemez
     ("/api/v1/auth/login", "POST"),     # oturumu bu uc uretiyor
+    # POST ama DURUM DEGISTIRMIYOR: teshis uretip kaydetmeden dondurur.
+    # Maliyet korumasi IP + toplam saatlik sinirda (rate_limit.py).
+    ("/api/v1/diagnosis/quick", "POST"),
 }
 
 

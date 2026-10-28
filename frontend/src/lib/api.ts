@@ -11,6 +11,7 @@ import type {
   MaintenanceSummary,
   MaintenanceTypeKey,
   ModerationQueueItem,
+  QuickDiagnosisResult,
   ReportQuery,
   TopQueriedVehicle,
   User,
@@ -149,6 +150,23 @@ export const api = {
       method: "POST",
       body: JSON.stringify(data),
       token,
+    }),
+
+  /**
+   * Garaja araç eklemeden, girişsiz teşhis. Token BİLEREK alınmıyor:
+   * sonuç hiçbir hesaba bağlanmıyor ve kaydedilmiyor.
+   */
+  quickDiagnosis: (data: {
+    brand: string;
+    model: string;
+    engine_code?: string;
+    year?: number;
+    mileage_km?: number;
+    user_description: string;
+  }) =>
+    request<QuickDiagnosisResult>("/diagnosis/quick", {
+      method: "POST",
+      body: JSON.stringify(data),
     }),
 
   getDiagnosis: (id: string, token: string) =>

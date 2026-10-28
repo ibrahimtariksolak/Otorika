@@ -29,8 +29,10 @@ const modules = [
     icon: Stethoscope,
     title: "AI destekli arıza teşhisi",
     description:
-      "Arızanı anlat; olası nedenler, aciliyet seviyesi ve tahmini maliyet aralığı için bir ön değerlendirme al. Sonuç, o araca ait kronik arıza kayıtlarıyla birlikte sunulur.",
-    href: "/register",
+      "Arızanı anlat; olası nedenler, aciliyet seviyesi ve tahmini maliyet aralığı için bir ön değerlendirme al. Hesap gerekmez; sonuç o araca ait kronik arıza kayıtlarıyla birlikte sunulur.",
+    // Eskiden /register'a gidiyordu: kullanıcı teşhisi görmeden önce
+    // hesap açmak zorundaydı. Hızlı teşhis girişsiz çalışıyor.
+    href: "/diagnosis/quick",
   },
   {
     icon: Database,

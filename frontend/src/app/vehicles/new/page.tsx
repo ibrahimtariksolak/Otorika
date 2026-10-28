@@ -1,15 +1,35 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { VehicleForm, type VehicleFormValues } from "@/components/VehicleForm";
 import { FadeIn } from "@/components/motion/FadeIn";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
+/**
+ * URL'den ön-doldurma: hızlı teşhis sonucundaki "garajına ekle" daveti
+ * aracı tekrar seçtirmemek için marka/model/motor/yıl/km'yi buraya taşır.
+ * Kullanıcının az önce girdiği bilgiyi ikinci kez istemek, davetin
+ * kendisini anlamsız kılardı.
+ */
+function initialFromQuery(params: URLSearchParams): Partial<VehicleFormValues> {
+  const initial: Partial<VehicleFormValues> = {};
+  for (const key of ["brand", "model", "engine_code"] as const) {
+    const value = params.get(key);
+    if (value) initial[key] = value;
+  }
+  for (const key of ["year", "mileage_km"] as const) {
+    const value = Number(params.get(key));
+    if (Number.isFinite(value) && value > 0) initial[key] = value;
+  }
+  return initial;
+}
+
 function NewVehicleContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { token } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -47,6 +67,7 @@ function NewVehicleContent() {
       <div className="max-w-lg">
         <FadeIn>
           <VehicleForm
+            initial={initialFromQuery(new URLSearchParams(searchParams.toString()))}
             submitLabel="Aracı ekle"
             loading={loading}
             error={error}
@@ -59,5 +80,9 @@ function NewVehicleContent() {
 }
 
 export default function NewVehiclePage() {
-  return <NewVehicleContent />;
+  return (
+    <Suspense>
+      <NewVehicleContent />
+    </Suspense>
+  );
 }

@@ -25,6 +25,8 @@ zaman dogru vermeyebilir; bu yuzden asagida bir metin-tabanli JSON fallback
 """
 import json
 import re
+from dataclasses import dataclass
+from typing import Protocol
 
 import anthropic
 from sqlalchemy.orm import Session
@@ -145,16 +147,67 @@ def _parse_fallback_text(text: str) -> dict | None:
         return None
 
 
-def run_diagnosis(db: Session, vehicle: Vehicle, user_description: str) -> DiagnosisRequest:
-    """Ana giris noktasi: RAG + Claude cagrisi yapar, sonucu DB'ye kaydeder."""
+class VehicleLike(Protocol):
+    """
+    Teshisin ihtiyac duydugu arac bilgisi.
 
+    Kayitli bir `Vehicle` da, garaja hic eklenmemis hizli teshis girdisi
+    de bu sekli tasir -- cekirdek ikisini ayirt etmek zorunda kalmaz.
+    """
+
+    brand: str
+    model: str
+    engine_code: str | None
+    year: int | None
+    mileage_km: int | None
+
+
+@dataclass
+class DiagnosisOutcome:
+    """
+    LLM teshisinin DB'den bagimsiz sonucu.
+
+    `raw` basarili durumda LLM'in yapilandirilmis ciktisi, basarisiz
+    durumda {"error": ...} ya da modelin dondurdugu bozuk nesnedir --
+    `llm_raw_response` kolonunun tasidigi seyin aynisi.
+    """
+
+    status: DiagnosisStatus
+    # Maskelenmis metin: kaydedilecekse BU kaydedilir, ham metin degil.
+    user_description: str
+    matched_issue: ChronicIssue | None
+    raw: dict | None
+
+    @property
+    def completed(self) -> bool:
+        return self.status is DiagnosisStatus.COMPLETED
+
+    def field(self, key: str):
+        return self.raw.get(key) if (self.completed and self.raw) else None
+
+
+def _vehicle_line(vehicle: VehicleLike) -> str:
+    year = vehicle.year or "yil belirtilmemis"
+    km = f"{vehicle.mileage_km} km" if vehicle.mileage_km is not None else "km belirtilmemis"
+    engine = vehicle.engine_code or "motor kodu belirtilmemis"
+    return f"Arac: {vehicle.brand} {vehicle.model} {year} ({engine}), {km}."
+
+
+def generate_diagnosis(
+    db: Session, vehicle: VehicleLike, user_description: str
+) -> DiagnosisOutcome:
+    """
+    RAG + LLM teshisi uretir; veritabanina HICBIR SEY yazmaz.
+
+    Kayitli arac akisi (`run_diagnosis`) sonucu kaydeder; hizli teshis
+    akisi kaydetmeden dondurur. Ikisinin ayni cekirdegi kullanmasi, hizli
+    teshisin "daha az ozenli" ikinci bir kopya olmasini engeller --
+    maskeleme, RAG esigi ve bozuk cikti kontrolu tek yerde.
+    """
     # Kullanicinin serbest metni servis adi/telefon/plaka/e-posta icerebilir.
-    # Depolamadan (asagida), embedding'e (find_similar_issues) ve LLM
-    # promptuna (_build_context_block / asagidaki Claude cagrisi) gitmeden
-    # ONCE, TEK yerde maskeleniyor -- ayni gerekce icin bkz. seed/redact.py
-    # ve Settings._refuse_untrusted_llm_in_production. Baska hicbir yerde
-    # tekrar cagirmaya gerek yok, cunku bu fonksiyonun geri kalani hep bu
-    # yerel degiskeni kullaniyor.
+    # Depolamadan, embedding'e (find_similar_issues) ve LLM promptuna
+    # gitmeden ONCE, TEK yerde maskeleniyor -- ayni gerekce icin bkz.
+    # seed/redact.py ve Settings._refuse_untrusted_llm_in_production.
     user_description = redact_free_text(user_description)
 
     # Anlamsal arama yapilandirilmamissa bu liste BOS doner (bkz.
@@ -174,15 +227,15 @@ def run_diagnosis(db: Session, vehicle: Vehicle, user_description: str) -> Diagn
         (issue, sim) for issue, sim in matches if sim >= settings.chronic_issue_min_similarity
     ]
     context_block = _build_context_block(strong_matches)
+    matched_issue = strong_matches[0][0] if strong_matches else None
 
-    diagnosis_request = DiagnosisRequest(
-        vehicle_id=vehicle.id,
-        user_description=user_description,
-        matched_chronic_issue_id=strong_matches[0][0].id if strong_matches else None,
-        status=DiagnosisStatus.PENDING,
-    )
-    db.add(diagnosis_request)
-    db.flush()
+    def _outcome(status: DiagnosisStatus, raw: dict | None) -> DiagnosisOutcome:
+        return DiagnosisOutcome(
+            status=status,
+            user_description=user_description,
+            matched_issue=matched_issue,
+            raw=raw,
+        )
 
     client_kwargs = {
         "api_key": settings.anthropic_api_key or "sk-local-not-checked",
@@ -212,9 +265,7 @@ def run_diagnosis(db: Session, vehicle: Vehicle, user_description: str) -> Diagn
                 {
                     "role": "user",
                     "content": (
-                        f"Arac: {vehicle.brand} {vehicle.model} {vehicle.year} "
-                        f"({vehicle.engine_code or 'motor kodu belirtilmemis'}), "
-                        f"{vehicle.mileage_km} km.\n\n"
+                        f"{_vehicle_line(vehicle)}\n\n"
                         f"{context_block}\n\n"
                         f"Kullanicinin ariza tarifi: {user_description}"
                     ),
@@ -224,22 +275,15 @@ def run_diagnosis(db: Session, vehicle: Vehicle, user_description: str) -> Diagn
     except (anthropic.APIConnectionError, anthropic.APITimeoutError) as exc:
         # LLM sunucusuna (Anthropic API ya da yerel LiteLLM/Ollama) hic
         # ulasilamadi -- kullaniciya 500 + stack trace donmek yerine teshisi
-        # FAILED olarak isaretleyip nedenini kaydediyoruz.
-        diagnosis_request.status = DiagnosisStatus.FAILED
-        diagnosis_request.llm_raw_response = {"error": f"llm_connection_error: {exc}"}
-        db.add(diagnosis_request)
-        db.flush()
-        return diagnosis_request
+        # FAILED olarak isaretleyip nedenini tasiyoruz.
+        return _outcome(DiagnosisStatus.FAILED, {"error": f"llm_connection_error: {exc}"})
     except anthropic.APIStatusError as exc:
         # Sunucuya ulasildi ama hata donduren bir HTTP durum kodu geldi
         # (ör. 401 gecersiz API anahtari, 429 rate limit, 5xx sunucu hatasi).
-        diagnosis_request.status = DiagnosisStatus.FAILED
-        diagnosis_request.llm_raw_response = {
-            "error": f"llm_status_error: {exc.status_code} {exc.message}"
-        }
-        db.add(diagnosis_request)
-        db.flush()
-        return diagnosis_request
+        return _outcome(
+            DiagnosisStatus.FAILED,
+            {"error": f"llm_status_error: {exc.status_code} {exc.message}"},
+        )
 
     tool_use_block = next(
         (block for block in response.content if block.type == "tool_use"), None
@@ -260,19 +304,26 @@ def run_diagnosis(db: Session, vehicle: Vehicle, user_description: str) -> Diagn
     # bos alanlarla gecmek yerine FAILED olarak isaretliyoruz ki sorun
     # gorunur olsun.
     if result is None or "diagnosis_summary" not in result:
-        diagnosis_request.status = DiagnosisStatus.FAILED
-        diagnosis_request.llm_raw_response = result
-        db.add(diagnosis_request)
-        db.flush()
-        return diagnosis_request
+        return _outcome(DiagnosisStatus.FAILED, result)
 
-    diagnosis_request.llm_diagnosis = result.get("diagnosis_summary")
-    diagnosis_request.llm_raw_response = result
-    diagnosis_request.estimated_cost_min_try = result.get("estimated_cost_min_try")
-    diagnosis_request.estimated_cost_max_try = result.get("estimated_cost_max_try")
-    diagnosis_request.urgency_level = result.get("urgency_level")
-    diagnosis_request.status = DiagnosisStatus.COMPLETED
+    return _outcome(DiagnosisStatus.COMPLETED, result)
 
+
+def run_diagnosis(db: Session, vehicle: Vehicle, user_description: str) -> DiagnosisRequest:
+    """Kayitli arac icin teshis uretir ve sonucu DB'ye kaydeder."""
+    outcome = generate_diagnosis(db, vehicle, user_description)
+
+    diagnosis_request = DiagnosisRequest(
+        vehicle_id=vehicle.id,
+        user_description=outcome.user_description,
+        matched_chronic_issue_id=outcome.matched_issue.id if outcome.matched_issue else None,
+        status=outcome.status,
+        llm_raw_response=outcome.raw,
+        llm_diagnosis=outcome.field("diagnosis_summary"),
+        estimated_cost_min_try=outcome.field("estimated_cost_min_try"),
+        estimated_cost_max_try=outcome.field("estimated_cost_max_try"),
+        urgency_level=outcome.field("urgency_level"),
+    )
     db.add(diagnosis_request)
     db.flush()
     return diagnosis_request

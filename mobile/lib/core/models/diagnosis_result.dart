@@ -1,18 +1,27 @@
 import 'chronic_issue.dart';
+import 'diagnosis_view.dart';
 
-class DiagnosisResult {
+class DiagnosisResult implements DiagnosisView {
   final String id;
   final String vehicleId;
   final String userDescription;
   final String? matchedChronicIssueId;
+  @override
   final ChronicIssue? matchedChronicIssue;
+  @override
   final String? llmDiagnosis;
+  @override
   final List<String>? probableCauses;
+  @override
   final String? confidence;
   final bool? basedOnKnownChronicIssue;
+  @override
   final double? estimatedCostMinTry;
+  @override
   final double? estimatedCostMaxTry;
+  @override
   final String? urgencyLevel;
+  @override
   final String status;
 
   const DiagnosisResult({
