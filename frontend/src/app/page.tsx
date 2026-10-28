@@ -2,6 +2,7 @@ import Link from "next/link";
 import { DatabaseStatsBadge } from "@/components/DatabaseStatsBadge";
 import { ShaderBackground } from "@/components/ShaderBackground";
 import { SpotlightCta } from "@/components/ui/SpotlightCta";
+import { LatestNews } from "@/components/news/LatestNews";
 import {
   Stethoscope,
   Database,
@@ -180,6 +181,8 @@ export default function Home() {
         </section>
 
         {/* How it works */}
+        <LatestNews />
+
         <section id="how" className="mx-auto max-w-6xl px-6 py-20">
           <FadeIn onScroll>
             <h2 className="font-display text-2xl md:text-3xl font-semibold tracking-tight">

@@ -121,6 +121,42 @@ export interface InspectionStat {
   data_year: number;
 }
 
+/** Editoryal araç haberi. Kaynak adı ve kaynak tarihi her zaman dolu. */
+export type NewsKind = "recall" | "launch" | "price";
+
+export interface NewsItem {
+  id: string;
+  kind: NewsKind;
+  title: string;
+  summary: string;
+  body: string | null;
+  brand: string | null;
+  model: string | null;
+  source_name: string;
+  source_url: string | null;
+  /** Kaynağın bilgiyi yayımladığı tarih (ISO), bizim yayın tarihimiz değil. */
+  source_date: string;
+  published_at: string | null;
+}
+
+export interface NewsItemAdmin extends NewsItem {
+  status: "draft" | "published";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NewsItemWrite {
+  kind: NewsKind;
+  title: string;
+  summary: string;
+  body?: string | null;
+  brand?: string | null;
+  model?: string | null;
+  source_name: string;
+  source_url?: string | null;
+  source_date: string;
+}
+
 export interface ReportQuery {
   id: string;
   brand: string;

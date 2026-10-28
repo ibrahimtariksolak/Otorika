@@ -11,6 +11,10 @@ import type {
   MaintenanceSummary,
   MaintenanceTypeKey,
   ModerationQueueItem,
+  NewsItem,
+  NewsItemAdmin,
+  NewsItemWrite,
+  NewsKind,
   QuickDiagnosisResult,
   ReportQuery,
   TopQueriedVehicle,
@@ -384,6 +388,34 @@ export const api = {
       body: JSON.stringify({ moderator_note: moderatorNote }),
       token,
     }),
+
+  // --- Araç haberleri ---
+
+  listNews: (params: { kind?: NewsKind; brand?: string; model?: string; limit?: number } = {}) =>
+    request<NewsItem[]>(`/news?${toQuery(params)}`),
+
+  getNews: (id: string) => request<NewsItem>(`/news/${id}`),
+
+  adminListNews: (token: string) => request<NewsItemAdmin[]>("/admin/news", { token }),
+
+  adminCreateNews: (data: NewsItemWrite, token: string) =>
+    request<NewsItemAdmin>("/admin/news", { method: "POST", body: JSON.stringify(data), token }),
+
+  adminUpdateNews: (id: string, data: NewsItemWrite, token: string) =>
+    request<NewsItemAdmin>(`/admin/news/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+      token,
+    }),
+
+  adminPublishNews: (id: string, token: string) =>
+    request<NewsItemAdmin>(`/admin/news/${id}/publish`, { method: "POST", token }),
+
+  adminUnpublishNews: (id: string, token: string) =>
+    request<NewsItemAdmin>(`/admin/news/${id}/unpublish`, { method: "POST", token }),
+
+  adminDeleteNews: (id: string, token: string) =>
+    request<void>(`/admin/news/${id}`, { method: "DELETE", token }),
 
   adminStats: (token: string) => request<AdminStats>("/admin/stats", { token }),
 

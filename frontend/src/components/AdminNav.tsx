@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ExternalLink, LayoutDashboard, LogOut, Inbox, ShieldCheck } from "lucide-react";
+import { ExternalLink, LayoutDashboard, LogOut, Inbox, Newspaper, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
 const LINKS = [
   { href: "/admin", label: "Genel bakış", icon: LayoutDashboard },
   { href: "/admin/moderation", label: "Moderasyon", icon: Inbox },
+  { href: "/admin/news", label: "Haberler", icon: Newspaper },
 ];
 
 /**

@@ -27,6 +27,7 @@ from app.api.v1 import (
     issue_confirmations,
     issue_reports,
     maintenance,
+    news,
     vehicle_report,
     vehicles,
 )
@@ -63,6 +64,7 @@ app.include_router(admin.router, prefix=settings.api_v1_prefix)
 app.include_router(vehicle_report.router, prefix=settings.api_v1_prefix)
 app.include_router(maintenance.router, prefix=settings.api_v1_prefix)
 app.include_router(health_passport.router, prefix=settings.api_v1_prefix)
+app.include_router(news.router, prefix=settings.api_v1_prefix)
 
 
 @app.exception_handler(Exception)
