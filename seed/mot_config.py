@@ -1,5 +1,5 @@
 """
-UK MOT verisini OtoIQ kategorilerine ceviren eslemeler.
+UK MOT verisini Otorika kategorilerine ceviren eslemeler.
 
 VERININ NE OLCTUGU -- once bunu netlestirmek gerekiyor:
 
@@ -33,14 +33,14 @@ from __future__ import annotations
 from app.services.issue_category import IssueCategory
 from seed.tr_market import mot_brand_map
 
-# UK MOT marka adi -> OtoIQ marka adi. Tek dogruluk kaynagi tr_market.
+# UK MOT marka adi -> Otorika marka adi. Tek dogruluk kaynagi tr_market.
 BRAND_MAP: dict[str, str] = mot_brand_map()
 
 
-# MOT ust bolum adi -> OtoIQ kategorisi.
+# MOT ust bolum adi -> Otorika kategorisi.
 #
 # Esleme kararlarinin gerekcesi:
-#   Steering -> SUSPENSION : OtoIQ'nun SUSPENSION kategorisi direksiyonu da
+#   Steering -> SUSPENSION : Otorika'nun SUSPENSION kategorisi direksiyonu da
 #       kapsiyor (bkz. vehicle_report_service._SAFETY_WEIGHT yorumu).
 #   Road Wheels -> SUSPENSION : jant catlagi/deformasyonu yuruyen aksam
 #       sorunudur, kaporta degil.
@@ -75,7 +75,7 @@ EXCLUDED_SECTIONS: frozenset[str] = frozenset(
     }
 )
 
-# MOT'un HIC olcmedigi OtoIQ kategorileri. Arayuz bu kategorilerde
+# MOT'un HIC olcmedigi Otorika kategorileri. Arayuz bu kategorilerde
 # "muayene verisi yok" demeli -- 0 ariza orani gostermemeli, cunku 0 oran
 # "hic ariza yok" anlamina gelir ve bu bir yalan olurdu.
 #

@@ -36,7 +36,7 @@ export function AdminNav() {
               <ShieldCheck size={17} />
             </span>
             <span className="font-display font-semibold">
-              OtoIQ
+              Otorika
               <span className="ml-1.5 rounded bg-brand/12 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-brand align-middle">
                 YÖNETİCİ
               </span>

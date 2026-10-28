@@ -1,9 +1,9 @@
-# OtoIQ
+# Otorika
 
 Araç arıza teşhisi (RAG destekli) ve kronik arıza istihbaratını tek veri
 modelinde birleştiren platform. Backend (FastAPI), web arayüzü (Next.js) ve
 mobil uygulama (Flutter) aynı API'yi paylaşır. Tam ürün konsepti için proje
-kökündeki `otoiq-proje-spesifikasyonu.md` dosyasına bakın.
+kökündeki `otorika-proje-spesifikasyonu.md` dosyasına bakın.
 
 > Spesifikasyondaki **Modül B (ikinci el değerleme)** koddan kaldırıldı
 > (alembic 0009). Uçları kimlik doğrulaması istemiyordu, fiyat tahmini
@@ -742,7 +742,7 @@ Testler gerçek bir Postgres+pgvector veritabanına karşı çalışır (bkz.
 
 ```bash
 docker compose up -d db
-docker compose exec db psql -U otoiq -c "CREATE DATABASE otoiq_test;"
+docker compose exec db psql -U otorika -c "CREATE DATABASE otorika_test;"
 pip install -r requirements.txt
 pytest -v
 ```
@@ -770,16 +770,16 @@ yapılmalı; buradaki adımlar bir rehber niteliğindedir.
 
 1. [railway.app](https://railway.app)'te hesap oluşturun (GitHub ile giriş
    yapılabilir).
-2. **New Project → Deploy from GitHub repo** ile `otoiq` reponuzu seçin.
+2. **New Project → Deploy from GitHub repo** ile `otorika` reponuzu seçin.
    Railway kök dizindeki `Dockerfile`'ı otomatik algılar (`railway.toml` ile
    build/healthcheck ayarları da hazır).
 3. Postgres için Railway'in **managed Postgres eklentisi pgvector
    içermez** — bunun yerine docker-compose'daki gibi ayrı bir servis olarak
    `pgvector/pgvector:pg16` Docker image'ını ekleyin: **New → Docker Image**
-   → `pgvector/pgvector:pg16`, ortam değişkenleri `POSTGRES_USER=otoiq`,
-   `POSTGRES_PASSWORD=<güçlü bir şifre>`, `POSTGRES_DB=otoiq`.
+   → `pgvector/pgvector:pg16`, ortam değişkenleri `POSTGRES_USER=otorika`,
+   `POSTGRES_PASSWORD=<güçlü bir şifre>`, `POSTGRES_DB=otorika`.
 4. API servisinin ortam değişkenlerini girin:
-   - `DATABASE_URL` → `postgresql+psycopg://otoiq:<şifre>@<db-servis-adı>.railway.internal:5432/otoiq`
+   - `DATABASE_URL` → `postgresql+psycopg://otorika:<şifre>@<db-servis-adı>.railway.internal:5432/otorika`
      (Railway'in private network adresi; db servisinin Railway panelinde
      gösterilen adını kullanın)
    - `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`
@@ -787,7 +787,7 @@ yapılmalı; buradaki adımlar bir rehber niteliğindedir.
      varsayılan `CHANGE_ME_IN_PRODUCTION` üretimde güvensizdir
    - `ENVIRONMENT=production`
    - `CORS_ORIGINS` → aşağıda Vercel adımından sonra frontend URL'iniz
-     belli olunca bunu girin (ör. `https://otoiq.vercel.app`)
+     belli olunca bunu girin (ör. `https://otorika.vercel.app`)
 5. İlk deploy sonrası migration ve seed yükleme gerekir — Railway CLI ile:
    ```bash
    railway run alembic upgrade head
@@ -805,7 +805,7 @@ yapılmalı; buradaki adımlar bir rehber niteliğindedir.
    aksi halde Vercel kökte `package.json` bulamaz).
 3. **Environment Variables**'a ekleyin:
    `NEXT_PUBLIC_API_URL = https://<railway-backend-url>/api/v1`
-4. Deploy edin. Vercel size bir URL verecek (ör. `https://otoiq.vercel.app`).
+4. Deploy edin. Vercel size bir URL verecek (ör. `https://otorika.vercel.app`).
 5. Bu URL'i Railway'deki `CORS_ORIGINS` değişkenine geri yazıp backend'i
    yeniden deploy edin (adım 4'ün son maddesi) — aksi halde frontend,
    backend'e CORS hatasıyla erişemez.

@@ -9,7 +9,7 @@ export function Footer() {
       />
       <div className="mx-auto max-w-6xl px-6 py-10">
         <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-foreground-muted">
-          <p>© {new Date().getFullYear()} OtoIQ</p>
+          <p>© {new Date().getFullYear()} Otorika</p>
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
             <Link
               href="/vehicle-report"
@@ -38,7 +38,7 @@ export function Footer() {
           hem de yanlış teşhis sorumluluğuna karşı temel bir önlem.
         */}
         <p className="mt-6 border-t border-border pt-5 text-xs leading-relaxed text-foreground-muted">
-          OtoIQ&apos;da sunulan bilgiler ön bilgilendirme amaçlıdır ve yetkili
+          Otorika&apos;da sunulan bilgiler ön bilgilendirme amaçlıdır ve yetkili
           serviste yapılacak fiziksel muayenenin yerini tutmaz. Kronik arıza
           kayıtları kamuya açık kaynaklardan ve kullanıcı bildirimlerinden
           derlenmiştir; belirli bir aracın kesin durumunu göstermez.

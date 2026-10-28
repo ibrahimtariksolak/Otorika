@@ -159,12 +159,12 @@ def ingest(
     brands: set[str] | None,
     min_complaints: int,
 ) -> list[dict[str, Any]]:
-    # (otoiq_brand, otoiq_model, engine, component) -> toplanan veriler
+    # (otorika_brand, otorika_model, engine, component) -> toplanan veriler
     groups: dict[tuple[str, str, str | None, str], dict[str, Any]] = defaultdict(
         lambda: {"complaints": [], "years": set(), "crash": 0, "fire": 0, "injuries": 0}
     )
 
-    with httpx.Client(headers={"User-Agent": "OtoIQ/0.1 (research)"}) as client:
+    with httpx.Client(headers={"User-Agent": "Otorika/0.1 (research)"}) as client:
         for year in range(year_from, year_to + 1):
             makes = fetch_makes(client, year)
             targets = [m for m in makes if m.strip().upper() in BRAND_MAP]
@@ -173,7 +173,7 @@ def ingest(
 
             print(f"[{year}] {len(targets)} marka işlenecek")
             for make in targets:
-                otoiq_brand = BRAND_MAP[make.strip().upper()]
+                otorika_brand = BRAND_MAP[make.strip().upper()]
                 models = fetch_models(client, year, make)
                 print(f"  {make}: {len(models)} model")
 
@@ -183,13 +183,13 @@ def ingest(
                         continue
 
                     base_model, engine = _split_model_and_engine(nhtsa_model, complaints)
-                    otoiq_model = normalize_model(otoiq_brand, base_model)
+                    otorika_model = normalize_model(otorika_brand, base_model)
 
                     for complaint in complaints:
                         for component in _components_of(complaint):
                             if component in SKIP_COMPONENTS:
                                 continue
-                            bucket = groups[(otoiq_brand, otoiq_model, engine, component)]
+                            bucket = groups[(otorika_brand, otorika_model, engine, component)]
                             summary = (complaint.get("summary") or "").strip()
                             if summary:
                                 bucket["complaints"].append(summary)
@@ -236,7 +236,7 @@ def ingest(
 def main() -> None:
     parser = argparse.ArgumentParser(description="NHTSA şikayet verisini çeker ve gruplar.")
     parser.add_argument("--years", default="2012-2024", help="ör. 2018-2022")
-    parser.add_argument("--brands", default="", help="virgülle ayrılmış OtoIQ marka adları")
+    parser.add_argument("--brands", default="", help="virgülle ayrılmış Otorika marka adları")
     parser.add_argument("--min-complaints", type=int, default=3)
     parser.add_argument("--out", default=str(OUTPUT_FILE))
     args = parser.parse_args()

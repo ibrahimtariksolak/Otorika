@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
-const _onboardingStorageKey = 'otoiq_onboarding_seen';
+const _onboardingStorageKey = 'otorika_onboarding_seen';
 
 /// Tanitimin gosterilip gosterilmeyecegi.
 ///

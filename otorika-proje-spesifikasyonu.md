@@ -1,12 +1,12 @@
-# OtoIQ — Akıllı Araç Sağlığı ve Değer Platformu
+# Otorika — Akıllı Araç Sağlığı ve Değer Platformu
 
 ## 1. Vizyon
 
-Araç sahibi olmanın iki büyük belirsizliği var: "Arabamda ne var, ne kadar tutar, kime güveneyim?" ve "Bu araç gerçekten bu fiyata değer mi, beni kandırıyorlar mı?". OtoIQ bu iki soruyu tek bir üründe, tek bir veri modeliyle (araç geçmişi + sağlık skoru) çözer. Bu birleşim projeyi sıradan bir "CRUD app"ten çıkarıp gerçek bir ürün vizyonuna taşır — portfolyoda öne çıkan kısım da bu sentez.
+Araç sahibi olmanın iki büyük belirsizliği var: "Arabamda ne var, ne kadar tutar, kime güveneyim?" ve "Bu araç gerçekten bu fiyata değer mi, beni kandırıyorlar mı?". Otorika bu iki soruyu tek bir üründe, tek bir veri modeliyle (araç geçmişi + sağlık skoru) çözer. Bu birleşim projeyi sıradan bir "CRUD app"ten çıkarıp gerçek bir ürün vizyonuna taşır — portfolyoda öne çıkan kısım da bu sentez.
 
 **Tek cümlelik pitch:** "Aracınızın sağlık pasaportunu tutan, arızalarını AI ile teşhis edip size en uygun servisi bulan, marka/model bazlı bilinen kronik arızaları gösteren ve ikinci el alım-satımda gerçek değerini ve risklerini ortaya koyan akıllı platform."
 
-**Referans alınan modeller:** kronikarizalar.com (topluluk katkılı, moderasyonlu kronik arıza veritabanı: marka/model bazlı belirti, çözüm, maliyet bilgisi) ve andcetin.com (uzman editöryel derin analiz: "1.2 PureTech'in ölüm kalım savaşı", "DSG DQ200 sorunları", "Volvo XC90 kronik sorunları" gibi motor/şanzıman bazlı teknik incelemeler). OtoIQ bu iki yaklaşımı (topluluk + uzman) birleştirip AI teşhis ve değerleme motoruna doğrudan bağlayarak, statik bir içerik sitesinden öteye taşır.
+**Referans alınan modeller:** kronikarizalar.com (topluluk katkılı, moderasyonlu kronik arıza veritabanı: marka/model bazlı belirti, çözüm, maliyet bilgisi) ve andcetin.com (uzman editöryel derin analiz: "1.2 PureTech'in ölüm kalım savaşı", "DSG DQ200 sorunları", "Volvo XC90 kronik sorunları" gibi motor/şanzıman bazlı teknik incelemeler). Otorika bu iki yaklaşımı (topluluk + uzman) birleştirip AI teşhis ve değerleme motoruna doğrudan bağlayarak, statik bir içerik sitesinden öteye taşır.
 
 ## 2. Hedef Kullanıcı
 
@@ -25,7 +25,7 @@ Araç sahibi olmanın iki büyük belirsizliği var: "Arabamda ne var, ne kadar 
 ### Modül B — Araç Değerleme & Dolandırıcılık Tespiti
 - İlan verilerinden (plaka/şasi no ile) piyasa fiyatı tahmini (ML regresyon modeli).
 - Kilometre tutarsızlığı, hasar kaydı, aşırı/düşük fiyat anomali tespiti.
-- Aracın OtoIQ'daki geçmiş bakım/arıza kayıtları varsa (Modül A'dan), değerleme buna göre ayarlanır — **bu bağlantı projenin asıl farkı.**
+- Aracın Otorika'daki geçmiş bakım/arıza kayıtları varsa (Modül A'dan), değerleme buna göre ayarlanır — **bu bağlantı projenin asıl farkı.**
 
 ### Modül C — Araç Sağlık Pasaportu (bağlayıcı katman)
 - Her araç için tekil kayıt: bakım geçmişi, arıza teşhisleri, servis faturaları, hasar/km verisi.
@@ -143,4 +143,4 @@ Bu dört adımlık demo, projenin bütün hikayesini 2-3 dakikada, en çarpıcı
 - KVKK uyumu: aydınlatma metni, açık rıza akışları, gerekiyorsa VERBİS kaydı, veri saklama/imha politikası.
 - Topluluk katkılı kronik arıza gönderimleri için moderasyon + kullanım şartları (iftira/yanlış bilgi sorumluluğunu kullanıcıya yükleyen sözleşme metni).
 - Claude API'nin ticari kullanım şartlarına (Anthropic kullanım politikaları) uyum kontrolü.
-- Marka adı (ör. "OtoIQ") için tescilli marka çakışması kontrolü (Türk Patent ve Marka Kurumu sorgusu).
+- Marka adı (ör. "Otorika") için tescilli marka çakışması kontrolü (Türk Patent ve Marka Kurumu sorgusu).

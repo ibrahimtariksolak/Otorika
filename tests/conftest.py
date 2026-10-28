@@ -4,11 +4,11 @@ Ortak pytest fixture'ları.
 Testler gerçek bir Postgres+pgvector veritabanına karşı çalışır (UUID,
 JSONB ve Vector kolon tipleri SQLite'ta desteklenmediği için sahte/in-memory
 bir DB kullanılamaz). Varsayılan olarak docker-compose'daki db servisinin
-host'a açık portu (5433) ve ayrı bir "otoiq_test" veritabanı kullanılır.
+host'a açık portu (5433) ve ayrı bir "otorika_test" veritabanı kullanılır.
 
 Çalıştırmadan önce (bir kere):
     docker compose up -d db
-    docker compose exec db psql -U otoiq -c "CREATE DATABASE otoiq_test;"
+    docker compose exec db psql -U otorika -c "CREATE DATABASE otorika_test;"
 
 Farklı bir bağlantı kullanmak için TEST_DATABASE_URL ortam değişkenini
 ayarlayabilirsiniz.
@@ -22,11 +22,11 @@ from sqlalchemy import MetaData, create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 os.environ.setdefault(
-    "DATABASE_URL", "postgresql+psycopg://otoiq:otoiq@localhost:5433/otoiq_test"
+    "DATABASE_URL", "postgresql+psycopg://otorika:otorika@localhost:5433/otorika_test"
 )
 
 TEST_DATABASE_URL = os.environ.get(
-    "TEST_DATABASE_URL", "postgresql+psycopg://otoiq:otoiq@localhost:5433/otoiq_test"
+    "TEST_DATABASE_URL", "postgresql+psycopg://otorika:otorika@localhost:5433/otorika_test"
 )
 
 # app.* modülleri import edilmeden önce ortam değişkeni set edilmiş olmalı

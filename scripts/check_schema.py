@@ -113,7 +113,7 @@ def main() -> None:
         "0008 bunu kaldırabilecek şekilde yazıldı (var olanı yeniden\n"
         "eklemeye çalışmazlar), dolayısıyla MEVCUT VERİ KAYBOLMAZ.\n"
         "\nÖnce yedek alın:\n"
-        "    docker compose exec db pg_dump -U otoiq otoiq > yedek.sql\n"
+        "    docker compose exec db pg_dump -U otorika otorika > yedek.sql\n"
         "\nSonra:\n"
         f"    alembic stamp {predecessor}\n"
         "    alembic upgrade head\n"

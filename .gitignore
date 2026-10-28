@@ -42,8 +42,8 @@ litellm-venv/
 # Claude Code'un makineye ozgu izin listesi (yerel yollar, kisisel komut
 # onaylari). Ekip ayari degil, kisisel calisma ortami -- repoya girmez.
 .claude/
-otoiq.bundle
-otoiq-frontend.tar.gz
+otorika.bundle
+otorika-frontend.tar.gz
 
 # NHTSA ham yanit cache'i -- seed/nhtsa_ingest.py olusturur. Yuzlerce MB
 # olabilir ve her zaman API'den yeniden uretilebilir, bu yuzden repoya

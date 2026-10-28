@@ -51,6 +51,6 @@ docker-compose.*.yml
 
 # Dokumantasyon (imaj boyutuna katki saglamaz ama context'i temiz tutar)
 README.md
-otoiq-proje-spesifikasyonu.md
+otorika-proje-spesifikasyonu.md
 requests.http
 http-client.env.json

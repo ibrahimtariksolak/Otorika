@@ -1,11 +1,11 @@
 @startuml ana-aktivite
-' OTOIQ - "AI teshisi iste" ana aktivite diyagrami
+' OTORIKA - "AI teshisi iste" ana aktivite diyagrami
 ' Kaynak: app/api/v1/diagnosis.py, app/core/rate_limit.py,
 '         frontend/src/app/vehicles/[id]/diagnosis/new/page.tsx
 title AI teşhisi iste (ana aktivite)
 |Kullanıcı|
 |Web Arayüzü|
-|OtoIQ API|
+|Otorika API|
 
 |Kullanıcı|
 start
@@ -15,7 +15,7 @@ start
 fork
   :Tarama göstergesini oynat;
 fork again
-  |OtoIQ API|
+  |Otorika API|
   :Sınırı ve sahipliği kontrol et;
   note right: saatte en fazla 10 istek\nvehicle.owner_id == kullanıcı
   if () then ([geçerli])

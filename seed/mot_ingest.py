@@ -78,7 +78,7 @@ MIN_TESTS_FOR_BASELINE = 500  # bir yas grubunun baseline'i icin en az test
 #
 # 1, 2 : motosiklet ve motosiklet+sepet
 # 3    : uc tekerlekli hafif arac (<=450 kg)
-# 4    : BINEK ARAC ve <=3.000 kg hafif ticari  <-- OtoIQ'nun ilgilendigi sinif
+# 4    : BINEK ARAC ve <=3.000 kg hafif ticari  <-- Otorika'nun ilgilendigi sinif
 # 5    : 13+ koltuklu ozel otobus
 # 7    : 3.000-3.500 kg yuk araci
 #
@@ -305,7 +305,7 @@ def _year_of(value: str | None) -> int | None:
 
 
 # --------------------------------------------------------------------------
-# Bilesen agaci: rfr/test_item -> ust bolum -> OtoIQ kategorisi
+# Bilesen agaci: rfr/test_item -> ust bolum -> Otorika kategorisi
 # --------------------------------------------------------------------------
 
 

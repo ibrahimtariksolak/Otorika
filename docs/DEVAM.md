@@ -1,4 +1,4 @@
-# OtoIQ — devam notu
+# Otorika — devam notu
 
 > Bu dosya uzun bir çalışma oturumunun devrini sağlamak için yazıldı.
 > Yeni sohbete başlarken bunu okutun.
@@ -8,7 +8,7 @@
 
 ## 1. Hemen yapılacaklar (sırayla)
 
-Her yeni PowerShell'de önce: `cd D:\OTOIQ` ve `.\.venv\Scripts\activate`
+Her yeni PowerShell'de önce: `cd D:\OTORIKA` ve `.\.venv\Scripts\activate`
 
 `main` = `origin/main`, push bekleyen bir şey yok. `yedek.sql` alınmış
 durumda (repo kökünde, artık `.gitignore`'da).
@@ -35,7 +35,7 @@ python -m seed.load_mot --file seed/mot_stats.json --replace-year 2023
 dakikalık iş, geri dönüşü olmayan adım:
 
 ```powershell
-docker compose exec db psql -U otoiq -d otoiq -c `
+docker compose exec db psql -U otorika -d otorika -c `
   "SELECT (SELECT COUNT(*) FROM listings) AS listings,
           (SELECT COUNT(*) FROM valuation_reports) AS reports;"
 ```
@@ -108,7 +108,7 @@ D:\litellm-venv\Scripts\python.exe -m pip install "litellm[proxy]" "fastapi==0.1
 # Her calistirmada
 $env:GEMINI_API_KEY = "..."                     # aistudio.google.com
 D:\litellm-venv\Scripts\litellm.exe `
-    --config D:\OTOIQ\litellm_config.yaml --port 4000
+    --config D:\OTORIKA\litellm_config.yaml --port 4000
 
 # .env: ANTHROPIC_BASE_URL=http://localhost:4000
 #       ANTHROPIC_MODEL=gemini-flash
@@ -126,7 +126,7 @@ açtırmıyor.
 **Sanal ortam repo dışında olmalı.** litellm `load_dotenv()` çağırıyor ve
 `python-dotenv`'in `find_dotenv`'i varsayılan olarak *çalışılan klasörden
 değil, çağıran modülün dosya konumundan* yukarı yürüyor. Ortam repo
-içindeyse yol `site-packages → Lib → .venv-litellm → D:\OTOIQ` diye ilerleyip
+içindeyse yol `site-packages → Lib → .venv-litellm → D:\OTORIKA` diye ilerleyip
 bizim `.env`'imizi buluyor ve uygulamanın `DATABASE_URL`'i proxy'ye sızıyor:
 `DATABASE_URL uses unsupported scheme 'postgresql+psycopg'`. Bu yüzden
 `cd $env:TEMP` gibi çözümler **işe yaramaz** — arama CWD'ye bakmıyor. Yan

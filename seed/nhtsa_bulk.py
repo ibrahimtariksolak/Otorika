@@ -150,10 +150,10 @@ def build_groups(
             continue
 
         make = row[F_MAKE].strip().upper()
-        otoiq_brand = BRAND_MAP.get(make)
-        if otoiq_brand is None:
+        otorika_brand = BRAND_MAP.get(make)
+        if otorika_brand is None:
             continue  # Türkiye'de satılmayan marka
-        if brands and otoiq_brand not in brands:
+        if brands and otorika_brand not in brands:
             continue
 
         year = _int(row[F_YEAR])
@@ -164,12 +164,12 @@ def build_groups(
         if not component or component in SKIP_COMPONENTS:
             continue
 
-        base_model, engine = split_model_and_engine(otoiq_brand, row[F_MODEL])
+        base_model, engine = split_model_and_engine(otorika_brand, row[F_MODEL])
         if not base_model:
             continue
-        otoiq_model = normalize_model(otoiq_brand, base_model)
+        otorika_model = normalize_model(otorika_brand, base_model)
 
-        bucket = groups[(otoiq_brand, otoiq_model, engine, component)]
+        bucket = groups[(otorika_brand, otorika_model, engine, component)]
         summary = row[F_DESCRIPTION].strip()
         if summary:
             bucket["complaints"].append(summary)
@@ -270,7 +270,7 @@ def download_bulk() -> Path:
     print(f"İndiriliyor: {BULK_URL}")
     with httpx.stream(
         "GET", BULK_URL, timeout=300.0, follow_redirects=True,
-        headers={"User-Agent": "OtoIQ/0.1 (research)"},
+        headers={"User-Agent": "Otorika/0.1 (research)"},
     ) as response:
         response.raise_for_status()
         total = int(response.headers.get("content-length") or 0)
@@ -294,7 +294,7 @@ def main() -> None:
     source.add_argument("--download", action="store_true", help="ZIP'i NHTSA'dan indir")
     source.add_argument("--file", help="elde indirilmiş FLAT_CMPL.zip ya da .txt yolu")
     parser.add_argument("--years", default="2012-2024", help="ör. 2018-2022")
-    parser.add_argument("--brands", default="", help="virgülle ayrılmış OtoIQ marka adları")
+    parser.add_argument("--brands", default="", help="virgülle ayrılmış Otorika marka adları")
     parser.add_argument("--min-complaints", type=int, default=3)
     parser.add_argument("--out", default=str(OUTPUT_FILE))
     args = parser.parse_args()

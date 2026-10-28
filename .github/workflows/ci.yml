@@ -14,20 +14,20 @@ jobs:
       postgres:
         image: pgvector/pgvector:pg16
         env:
-          POSTGRES_USER: otoiq
-          POSTGRES_PASSWORD: otoiq
-          POSTGRES_DB: otoiq_test
+          POSTGRES_USER: otorika
+          POSTGRES_PASSWORD: otorika
+          POSTGRES_DB: otorika_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U otoiq"
+          --health-cmd "pg_isready -U otorika"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
 
     env:
-      TEST_DATABASE_URL: postgresql+psycopg://otoiq:otoiq@localhost:5432/otoiq_test
-      DATABASE_URL: postgresql+psycopg://otoiq:otoiq@localhost:5432/otoiq_test
+      TEST_DATABASE_URL: postgresql+psycopg://otorika:otorika@localhost:5432/otorika_test
+      DATABASE_URL: postgresql+psycopg://otorika:otorika@localhost:5432/otorika_test
       JWT_SECRET: ci-test-secret
 
     steps:

@@ -118,7 +118,7 @@ export default function Home() {
             </FadeIn>
             <FadeIn delay={0.16}>
               <p className="mt-5 max-w-xl text-base text-foreground-muted leading-relaxed md:text-lg">
-                OtoIQ; ikinci el alırken aracın bilinen kronik arızalarını, arıza
+                Otorika; ikinci el alırken aracın bilinen kronik arızalarını, arıza
                 kodlarının ne anlama geldiğini ve bakım geçmişini tek yerde
                 toplar. Her kaydın kaynağı ve kaç bildirime dayandığı görünür.
               </p>

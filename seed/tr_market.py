@@ -161,12 +161,12 @@ BRANDS_BY_NAME: dict[str, BrandCoverage] = {b.name: b for b in TR_BRANDS}
 
 
 def nhtsa_brand_map() -> dict[str, str]:
-    """NHTSA marka adı -> OtoIQ marka adı (yalnızca ABD'de satılanlar)."""
+    """NHTSA marka adı -> Otorika marka adı (yalnızca ABD'de satılanlar)."""
     return {b.nhtsa: b.name for b in TR_BRANDS if b.nhtsa}
 
 
 def mot_brand_map() -> dict[str, str]:
-    """UK MOT marka adı -> OtoIQ marka adı (yalnızca İngiltere'de satılanlar)."""
+    """UK MOT marka adı -> Otorika marka adı (yalnızca İngiltere'de satılanlar)."""
     return {b.mot: b.name for b in TR_BRANDS if b.mot}
 
 

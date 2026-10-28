@@ -1,4 +1,4 @@
-### OtoIQ API - PyCharm HTTP Client istekleri
+### Otorika API - PyCharm HTTP Client istekleri
 ### Kullanım: sağ üstten "dev" environment'ı seç (http-client.env.json),
 ### her isteğin solundaki ▶ ikonuna tıkla. İstekler sırayla çalıştırılmalı
 ### (login -> token'ı, vehicle create -> vehicle_id'yi otomatik saklar).
@@ -12,7 +12,7 @@ POST {{host}}/api/v1/auth/register
 Content-Type: application/json
 
 {
-  "email": "test@otoiq.dev",
+  "email": "test@otorika.dev",
   "full_name": "Test Kullanıcı",
   "password": "sifre1234"
 }
@@ -28,7 +28,7 @@ POST {{host}}/api/v1/auth/login
 Content-Type: application/json
 
 {
-  "email": "test@otoiq.dev",
+  "email": "test@otorika.dev",
   "password": "sifre1234"
 }
 

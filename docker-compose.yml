@@ -1,20 +1,24 @@
+# Proje adi sabit: verilmezse Docker onu klasor adindan turetir ve
+# konteyner/volume adlari klasorun adina bagli kalir.
+name: otorika
+
 services:
   db:
     image: pgvector/pgvector:pg16
     restart: unless-stopped
     environment:
-      POSTGRES_USER: otoiq
-      POSTGRES_PASSWORD: otoiq
-      POSTGRES_DB: otoiq
+      POSTGRES_USER: otorika
+      POSTGRES_PASSWORD: otorika
+      POSTGRES_DB: otorika
     ports:
       # Host makinede 5432 baska bir Postgres tarafindan kullanildigi icin
       # host tarafinda 5433'e tasindi. Container ici iletisim (api -> db)
       # bundan etkilenmez, hala db:5432 uzerinden konusur.
       - "5433:5432"
     volumes:
-      - otoiq_pgdata:/var/lib/postgresql/data
+      - otorika_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U otoiq"]
+      test: ["CMD-SHELL", "pg_isready -U otorika"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -25,7 +29,7 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql+psycopg://otoiq:otoiq@db:5432/otoiq
+      DATABASE_URL: postgresql+psycopg://otorika:otorika@db:5432/otorika
     ports:
       - "8000:8000"
     depends_on:
@@ -36,4 +40,5 @@ services:
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
 volumes:
-  otoiq_pgdata:
+  otorika_pgdata:
+    name: otorika_pgdata

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// OtoIQ mobil tasarim dili.
+/// Otorika mobil tasarim dili.
 ///
-/// Kaynak: "OtoIQ Mobil" tasarim dosyasi (390x844 dp, Material 3).
+/// Kaynak: "Otorika Mobil" tasarim dosyasi (390x844 dp, Material 3).
 /// Tek KOYU tema uzerine kurulu -- acik tema bilincli olarak yok. Tasarimin
 /// acik tema karsiligi olmadigi icin turetilmis bir acik tema, tasarimla
 /// birebir olmayan bir yorum olurdu; iki farkli dilin bakimi yerine tek

@@ -1,5 +1,5 @@
-name: otoiq_mobile
-description: "OtoIQ — AI destekli araç arıza teşhisi ve kronik arıza veritabanı (mobil uygulama)."
+name: otorika_mobile
+description: "Otorika — AI destekli araç arıza teşhisi ve kronik arıza veritabanı (mobil uygulama)."
 publish_to: "none"
 version: 0.1.0+1
 

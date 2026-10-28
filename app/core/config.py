@@ -12,12 +12,12 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     # Genel
-    app_name: str = "OtoIQ API"
+    app_name: str = "Otorika API"
     environment: str = "development"
     api_v1_prefix: str = "/api/v1"
 
     # CORS: virgülle ayrılmış izinli origin listesi (ör.
-    # "https://otoiq.vercel.app,https://www.otoiq.com"). Geliştirmede
+    # "https://otorika.vercel.app,https://www.otorika.com"). Geliştirmede
     # varsayılan "*" ile her origin'e izin verilir; üretimde (deployment)
     # bu değeri gerçek frontend domain'inize ayarlamanız gerekir -- aksi
     # halde (önceki davranışta olduğu gibi) origin listesi boş kalıp
@@ -31,7 +31,7 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     # Veritabani
-    database_url: str = "postgresql+psycopg://otoiq:otoiq@localhost:5432/otoiq"
+    database_url: str = "postgresql+psycopg://otorika:otorika@localhost:5432/otorika"
 
     # Claude API (teshis modulu icin)
     # anthropic_base_url bos ise gercek Anthropic API'ye gidilir. Yerel/ucretsiz
@@ -168,7 +168,7 @@ class Settings(BaseSettings):
                 "CORS_ORIGINS hala '*' -- allow_credentials=True ile birlikte "
                 "herhangi bir origin'in kimlik dogrulanmis istek atmasina izin "
                 "verir. Gercek frontend domain'inizi girin, ör. "
-                "CORS_ORIGINS=https://otoiq.vercel.app"
+                "CORS_ORIGINS=https://otorika.vercel.app"
             )
         if problems:
             raise ValueError(

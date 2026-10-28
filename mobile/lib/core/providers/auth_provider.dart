@@ -5,7 +5,7 @@ import '../api/api_exception.dart';
 import '../models/user.dart';
 import 'api_provider.dart';
 
-const _tokenStorageKey = 'otoiq_token';
+const _tokenStorageKey = 'otorika_token';
 
 enum AuthStatus { initial, loading, authenticated, unauthenticated }
 

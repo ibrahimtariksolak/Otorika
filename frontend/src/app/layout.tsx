@@ -21,7 +21,7 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "OtoIQ — Araç sağlığı ve kronik arıza platformu",
+  title: "Otorika — Araç sağlığı ve kronik arıza platformu",
   description:
     "İkinci el alırken aracın bilinen kronik arızalarını, arıza kodlarının anlamını ve bakım geçmişini tek yerde gör.",
 };

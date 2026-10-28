@@ -10,7 +10,7 @@ import {
 import { api, ApiError } from "@/lib/api";
 import type { User } from "@/types";
 
-const TOKEN_KEY = "otoiq_token";
+const TOKEN_KEY = "otorika_token";
 
 interface AuthContextValue {
   user: User | null;

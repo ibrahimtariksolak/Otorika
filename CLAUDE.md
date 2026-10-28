@@ -1,10 +1,12 @@
-# OtoIQ — proje kılavuzu
+# Otorika — proje kılavuzu
 
 İkinci el araç alacak kişiye, o araçta **bilinen kronik arızaları** ve
 resmî muayene istatistiklerini gösteren platform. Türkçe ürün, Türkiye pazarı.
 
-> **İsim değişikliği gündemde:** "Otorika". Karar verilmedi; TÜRKPATENT'te
-> otomotiv sınıfında Otokar yakınlığı ve alan adı kontrolü bekliyor.
+> **Ürün adı: Otorika** (2026-10-28'de karar verildi). Tüm platformlarda bu
+> ad kullanılır; eski adın kodda, arayüzde ya da paket kimliklerinde izi
+> bırakılmaz. Tescil için TÜRKPATENT'te otomotiv sınıfında Otokar
+> yakınlığı ve alan adı kontrolü hâlâ yapılmalı.
 
 ## Yığın ve komutlar
 
@@ -16,7 +18,7 @@ resmî muayene istatistiklerini gösteren platform. Türkçe ürün, Türkiye pa
 | Test | pytest (Postgres gerekir), 48'i MOT hattına ait |
 
 ```powershell
-cd D:\OTOIQ; .\.venv\Scripts\activate
+cd D:\OTORIKA; .\.venv\Scripts\activate
 
 pytest -q                      # DB gerekir: docker compose up -d db
 ruff check .

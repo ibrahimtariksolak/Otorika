@@ -1,5 +1,5 @@
 """
-OtoIQ API — giriş noktası.
+Otorika API — giriş noktası.
 
 Modüler monolith: her modül (vehicles, diagnosis, chronic_issues,
 health_passport) kendi router'ını app/api/v1 altında tanımlar, burada toplanır.
@@ -32,7 +32,7 @@ from app.api.v1 import (
 )
 from app.core.config import get_settings
 
-logger = logging.getLogger("otoiq")
+logger = logging.getLogger("otorika")
 settings = get_settings()
 
 app = FastAPI(
@@ -45,7 +45,7 @@ app.add_middleware(
     CORSMiddleware,
     # CORS_ORIGINS ortam değişkeniyle kontrol edilir (bkz. app/core/config.py).
     # Varsayılan "*" -- üretime alırken bunu gerçek frontend domain'inize
-    # (ör. "https://otoiq.vercel.app") ayarlamanız önerilir.
+    # (ör. "https://otorika.vercel.app") ayarlamanız önerilir.
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],

@@ -1,5 +1,5 @@
 # LiteLLM proxy konfigurasyonu — Ollama'da calisan yerel modeli (ör. DeepSeek-R1)
-# Anthropic /v1/messages formatinda dis dunyaya acar. Boylece OtoIQ backend'i
+# Anthropic /v1/messages formatinda dis dunyaya acar. Boylece Otorika backend'i
 # hicbir kod degisikligi olmadan bu proxy'ye konusur.
 #
 # Calistirmak icin (iki tuzak var, ikisi de vakit kaybettirdi):
@@ -17,7 +17,7 @@
 #         ilerliyor:
 #
 #           .venv-litellm\Lib\site-packages\litellm\proxy\  ->  ...
-#           ->  .venv-litellm  ->  D:\OTOIQ  ->  .env BULUNDU
+#           ->  .venv-litellm  ->  D:\OTORIKA  ->  .env BULUNDU
 #
 #         Sonuc, uygulamanin DATABASE_URL'inin proxy'ye sizmasi:
 #
@@ -39,7 +39,7 @@
 #   Calistirma:
 #     $env:GEMINI_API_KEY = "..."
 #     D:\litellm-venv\Scripts\litellm.exe `
-#         --config D:\OTOIQ\litellm_config.yaml --port 4000
+#         --config D:\OTORIKA\litellm_config.yaml --port 4000
 #
 # Sonra .env icinde:
 #   ANTHROPIC_BASE_URL=http://localhost:4000

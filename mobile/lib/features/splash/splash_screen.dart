@@ -51,7 +51,7 @@ class SplashScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'OtoIQ',
+              'Otorika',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
             ).animate().fadeIn(delay: 150.ms, duration: 400.ms),
             const SizedBox(height: 28),

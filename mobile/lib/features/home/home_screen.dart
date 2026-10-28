@@ -40,7 +40,7 @@ class HomeScreen extends ConsumerWidget {
               child: const Icon(Icons.bolt_rounded, color: AppColors.onAccent, size: 16),
             ),
             const SizedBox(width: 10),
-            const Text('OtoIQ'),
+            const Text('Otorika'),
           ],
         ),
         actions: [

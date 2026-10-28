@@ -4,7 +4,7 @@ import { AdminGuard } from "@/components/AdminGuard";
 import { AdminNav } from "@/components/AdminNav";
 
 export const metadata: Metadata = {
-  title: "Yönetici paneli — OtoIQ",
+  title: "Yönetici paneli — Otorika",
   // Yönetici sayfaları arama motorlarında görünmemeli.
   robots: { index: false, follow: false },
 };

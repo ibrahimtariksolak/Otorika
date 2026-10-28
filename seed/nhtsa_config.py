@@ -1,5 +1,5 @@
 """
-NHTSA verisini OtoIQ'nun Türkiye pazarı sözlüğüne çeviren eşleme tabloları.
+NHTSA verisini Otorika'nun Türkiye pazarı sözlüğüne çeviren eşleme tabloları.
 
 Neden gerekli: NHTSA (ABD Karayolu Trafik Güvenliği İdaresi) verisi ABD
 pazarına aittir. Aynı araç Türkiye'de çoğu zaman farklı bir isimle satılır
@@ -7,7 +7,7 @@ pazarına aittir. Aynı araç Türkiye'de çoğu zaman farklı bir isimle satıl
 hiç satılmaz (Dacia, Opel, Peugeot, Citroen, Skoda, Seat, Tofaş...).
 
 Bu dosya üç şeyi tanımlar:
-1. BRAND_MAP      : NHTSA'nın büyük harfli marka adı -> OtoIQ marka adı
+1. BRAND_MAP      : NHTSA'nın büyük harfli marka adı -> Otorika marka adı
 2. MODEL_ALIASES  : (marka, ABD model adı) -> Türkiye model adı
 3. COMPONENT_TR   : NHTSA bileşen kodu -> Türkçe karşılık (LLM'siz fallback)
 
@@ -18,7 +18,7 @@ import re
 
 from seed.tr_market import nhtsa_brand_map
 
-# NHTSA'daki marka adı (upper-case) -> OtoIQ'daki marka adı.
+# NHTSA'daki marka adı (upper-case) -> Otorika'daki marka adı.
 #
 # Liste artık burada elle tutulmuyor: Türkiye pazarı marka kaydı tek yerde
 # (seed/tr_market.py) ve hangi markanın hangi kaynaktan doldurulabileceği
@@ -26,7 +26,7 @@ from seed.tr_market import nhtsa_brand_map
 # süzülür -- Renault/Peugeot/Opel gibi ABD'de satılmayanlar otomatik düşer.
 BRAND_MAP: dict[str, str] = nhtsa_brand_map()
 
-# ABD'de farklı isimle satılan modeller. Anahtar: (OtoIQ marka, ABD model adı)
+# ABD'de farklı isimle satılan modeller. Anahtar: (Otorika marka, ABD model adı)
 # -- büyük/küçük harf duyarsız karşılaştırılır (bkz. normalize_model).
 MODEL_ALIASES: dict[tuple[str, str], str] = {
     ("Ford", "ESCAPE"): "Kuga",

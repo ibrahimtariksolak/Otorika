@@ -28,7 +28,7 @@ export function Navbar() {
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-strong to-brand-deep text-on-brand shadow-glow">
             <Gauge size={18} />
           </span>
-          OtoIQ
+          Otorika
         </Link>
 
         <nav className="hidden md:flex items-center gap-7 text-sm text-foreground-muted">

@@ -56,7 +56,7 @@ export function AppSidebar() {
         <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-gradient-to-br from-brand-strong to-brand-deep font-display text-[15px] font-bold text-on-brand shadow-glow">
           O
         </span>
-        <span className="font-display text-lg font-semibold">OtoIQ</span>
+        <span className="font-display text-lg font-semibold">Otorika</span>
       </Link>
 
       <nav className="flex flex-col gap-1.5">

@@ -1,6 +1,6 @@
-# OtoIQ Mobile
+# Otorika Mobile
 
-Flutter ile yazılmış OtoIQ mobil istemcisi. Web arayüzüyle (`../frontend`) aynı
+Flutter ile yazılmış Otorika mobil istemcisi. Web arayüzüyle (`../frontend`) aynı
 backend'i (`/api/v1`) kullanır; tasarım dili (renkler, marka/model autocomplete
 verisi) web ile bilinçli olarak aynı tutuldu.
 
@@ -51,11 +51,11 @@ dart run flutter_launcher_icons
 
 ## Store yayın hazırlığı (bilgi amaçlı)
 
-- **Android `applicationId`:** `com.otoiq.mobile` olarak ayarlandı (Flutter'ın
+- **Android `applicationId`:** `com.otorika.mobile` olarak ayarlandı (Flutter'ın
   varsayılan `com.example.*` değeri Play Store'a yüklenemez). Gerçek bir
   yayın öncesi bunu kendi domain'inize göre güncellemek isteyebilirsiniz
   (`android/app/build.gradle.kts`).
-- **iOS `PRODUCT_BUNDLE_IDENTIFIER`:** aynı şekilde `com.otoiq.mobile` (bkz.
+- **iOS `PRODUCT_BUNDLE_IDENTIFIER`:** aynı şekilde `com.otorika.mobile` (bkz.
   `ios/Runner.xcodeproj/project.pbxproj`).
 - **Release imzalama:** Android release build'i hâlâ debug key ile imzalanıyor
   (`android/app/build.gradle.kts` içindeki `TODO`) — gerçek Play Store yayını
