@@ -98,6 +98,8 @@ app/services/
   diagnosis_service.py       RAG + tool-calling teşhis
   chronic_issue_service.py   pgvector arama; anahtar yoksa BOŞ döner
   inspection_stat_service.py MOT istatistiklerini rapora hazırlar
+app/api/v1/news.py           haberler: herkese açık okuma + yönetici akışı
+scripts/coverage_gaps.py     editoryal içerik için öncelikli iş listesi
 seed/mot_ingest.py           DVSA → mot_stats.json  (en karmaşık dosya)
 seed/manual_records.py       editoryal kayıt giriş formatı
 docs/DEVAM.md                oturum devri, açık işler, ölçümler
@@ -105,83 +107,67 @@ docs/DEVAM.md                oturum devri, açık işler, ölçümler
 
 ## Açık işler
 
-1. **MOT hattı tamamlandı ve doğrulandı** — `rfr_id` köprüsü düzeltildi
-   (`a8c3e4d`), `seed/mot_stats.json` üretildi (5,88 MB, 171.115 satır),
-   `seed.load_mot --replace-year 2023` çalıştırıldı: 9.006 yeni kayıt,
-   `inspection_stats` tablosunda doğrulandı (36 marka, 750 model). Detay
-   `docs/DEVAM.md` §1'de.
-2. **Editoryal içerik** — kayıtların ~%97'si NHTSA, yani ABD pazarı. Clio,
-   Egea, Octavia, Mégane gibi Türkiye'nin en çok sürdüğü araçlarda neredeyse
-   hiç kayıt yok. Kalıcı çözüm bu.
-3. **Tasarım elden geçirme** — ekranlar ürünün ne bildiğini göstermiyor;
-   araç kartı isim/yıl/km yazıyor, arıza sayısını değil.
-4. **Embedding sağlayıcısı** — `VOYAGE_API_KEY` boş olduğu için teşhis şu an
-   kronik arıza veritabanına hiç dayanmıyor (`based_on_known_chronic_issue`
-   dürüstçe `false` dönüyor).
-5. **Araç haberleri bölümü** — onaylı kapsam, planı aşağıda. Kullanıcı
-   üretimi içerik YOK; forum ile karıştırılmamalı (bkz. "Reddedilen"
-   bölümü).
-   - İki içerik türü, iki farklı otomasyon seviyesi:
-     - **Geri çağırma (recall) duyuruları**: neredeyse tam otomatik.
-       Kaynak kamu verisi (NHTSA recall API zaten kullanılıyor, Türkiye
-       tarafında Ticaret Bakanlığı/TSE duyuruları eklenecek) — MOT/NHTSA
-       hattıyla aynı güven seviyesi, `source_note` deseniyle atıflandır.
-       Bu, ürünün "bilinen arıza" misyonuyla doğrudan örtüşen kısım;
-       önce bu yapılmalı.
-       > **2026-08-28 not:** Eski bağımsız "geri çağırma" özelliği
-       > kaldırıldı — hem veri kapsamı boştu hem arayüz kullanışsızdı.
-       > Kök neden aynı %97-NHTSA sorunu: NHTSA recall API sadece ABD'de
-       > satılan araçları kapsıyor, Türkiye pazarındaki Clio/Egea/Octavia
-       > gibi modeller için sonuç gelmiyordu. **Recall'ı ayrı bir özellik
-       > olarak yeniden kurma** — bu haberler boru hattının bir parçası
-       > olarak, Türkiye kaynaklı veriyle ve yeni bir liste/kart UI'ıyla
-       > geri gelmeli.
-     - **Lansman/fiyat haberleri**: yarı otomatik. Üreticinin resmi basın
-       kitinden (press kit) rakam/donanım/görsel al — bunlar editoryal
-       kullanım için zaten izinli, telif sorunu yok. LLM bu yapılandırılmış
-       veriden kendi cümleleriyle Türkçe özet yazar (üreticinin pazarlama
-       metnini birebir kopyalamaz), yayın öncesi bir kişi onaylar. Basın
-       kiti yoksa AI ile üretilmiş jenerik/temsili görsel kullanılır
-       (markaya özgü tasarım detaylarını taklit etmeyen), YouTube gibi
-       telifli kaynaklardan görüntü alıp "AI ile yeniden üretmek" KULLANMA
-       — bu türev eser sayılır, kaynağı değiştirmiş olmaz.
-   - Her haber girdisinde kaynak + tarih zorunlu (MOT/NHTSA'daki
-     `source_note` deseniyle aynı: nullable değil, fiyat/kampanya gibi
-     zamana bağlı rakamlar güncelliğini kaybedebilir).
-   - Sıralama: önce backend + web'de MVP olarak yayınla, içerik boru hattı
-     (kaynak seçimi, LLM taslak kalitesi, editoryal onay ritmi) gerçek
-     yayınla kanıtlanmadan mobile taşıma. Boru hattı oturunca mobile aynı
-     API'yi tüketen bir liste+detay ekranı olarak ekle (`chronic_issues`
-     modülüyle aynı desen, girişsiz/public rota). Mobildeki asıl katma
-     değer recall bildirimidir: kullanıcının kendi garajındaki (`/vehicles`)
-     bir modelle ilgili geri çağırma çıkınca push bildirimi — web'in
-     yapamayacağı, elde tutmayı doğrudan artıran bir özellik.
-   - Sadece okunur içerik akışı. Yorum/beğeni gibi etkileşim EKLENMEYECEK
-     — o kapı forum'un geri gelmesi demektir.
-6. **Teşhis öncesi araç kaydı zorunluluğu — sürtünme noktası.** Şu an AI
-   teşhisi yalnızca `/vehicles/:id` altında, yani önce garaja araç
-   kaydetmek gerekiyor. Oysa `/vehicle-report` zaten girişsiz/public bir
-   emsal (bkz. `app_router.dart`). Aynı deseni teşhise de uygula: yeni bir
-   `/diagnosis/quick` rotası, marka/model/yıl/semptom gir → kaydetmeden
-   sonuç gör → sonuçta "garajına eklemek ister misin" daveti. Hesap
-   şartını sonuca ertelemek, ilk denemeyi kolaylaştırır.
-7. **Araç özellik/tanıtım sayfaları (EV database tarzı)** — her model için
-   statik özellik sayfası (motor, boyutlar, donanım, yakıt tüketimi).
-   Mevcut 35 marka/461 modellik seçim ağacına oturur. Kaynak: üretici
-   teknik föyü/basın kiti (§5'teki haberlerle aynı sourcing deseni,
-   telif sorunu yok). Fiyatı öne çıkarma — bölgesel/zamana bağlı, ürünün
-   asıl işi değil. Bonus: Clio/Egea/Octavia gibi kayıt sayısı az olan
-   modellere şikâyet verisi birikene kadar anlamlı bir sayfa kazandırır
-   (bkz. madde 2).
-8. **Karşılaştırma ve satın alma öncesi kontrol listesi** — iki fikir,
-   ikisi de var olan veriyi yeniden paketliyor, yeni kaynak gerektirmiyor:
-   model karşılaştırma (2-3 aracı bilinen arızalar + özellikler üzerinden
-   yan yana koy, puan değil), ve modele özel "satın almadan önce kontrol
-   listesi" (o modelin en sık bilinen arızalarından otomatik türetilir).
+Durum 2026-10-28. Tamamlananlar kısa tutuldu; ayrıntı commit mesajlarında.
+
+1. **MOT hattı — tamam.** 9.006 kayıt (36 marka, 750 model). Detay
+   `docs/DEVAM.md` §1.
+   - **Açık hata (ölçüldü):** muayene verisinde model adları donanım eki
+     taşıyor — "Fiesta St-Line", "Corsa Elite", "208 Allure", "Clio
+     Iconic", "Golf R-Line" (34 model, 9.006 satırın 96'sı). Rapor model
+     adını birebir eşleştirdiği için "Fiesta" soran bu veriyi görmüyor.
+     Düzeltme `seed/mot_config.normalize_model`'da, ama KÖR bir ek
+     temizliği yapma: "Prius Plus" gerçek bir model adı. Sonra hattı
+     yeniden koştur ve `load_mot --replace-year 2023`.
+2. **Editoryal içerik — araç hazır, içerik bekliyor.** Kayıtların ~%97'si
+   NHTSA (ABD). `python -m scripts.coverage_gaps` hacim segmenti ve
+   İngiltere yollarındaki yaygınlığa göre öncelikli iş listesi verir:
+   1.010 modelin 549'unda yalnızca muayene verisi var, sıfır kayıt
+   (listenin başı: Peugeot 207/206, Opel Zafira/Vectra, Hyundai i10/i30,
+   Toyota Auris). Kayıtlar `seed/manual_records.py` formatında, her biri
+   en az iki bağımsız kaynakla elle girilir — LLM'e ürettirilmez.
+   - **Yan bulgu:** seçim ağacında 222 model muhtemelen ABD'ye özgü
+     (F-150, E-450, Econoline): ağaç NHTSA kayıtlarından türediği için
+     marka seçicide de görünüyorlar. Ağaçtan ayıklanmalı.
+3. **Araç kartı — tamam (web).** Kart arıza sayısını, güvenlik-kritik
+   uyarısını, en riskli MOT kategorisini gösteriyor. Mobil karşılığı yok.
+4. **Embedding sağlayıcısı — askıda (kullanıcı kararı).** `VOYAGE_API_KEY`
+   boş; teşhis kronik arıza veritabanına dayanmıyor
+   (`based_on_known_chronic_issue` dürüstçe `false`).
+5. **Araç haberleri — altyapı tamam, içerik bekliyor.** `news_items`
+   (0010): recall/lansman/fiyat, taslak → yönetici onayı → yayın, kaynak
+   adı + tarihi zorunlu. Web: `/news`, `/news/[id]`, `/admin/news`.
+   - **Neden editoryal:** NHTSA recall yalnızca ABD pazarı (eski bağımsız
+     recall özelliği bu yüzden kaldırıldı — yeniden kurma). Türkiye'de
+     toplu çekilebilecek resmi kaynak YOK (ölçüldü 2026-10-28): GÜBİS'te
+     "Otomotiv" kategorisi var ama araç kaydı yok; Sanayi Bakanlığı'nın
+     gönüllü geri çağırma servisi e-Devlet girişli, şase numarasıyla
+     kişisel sorgu. Recall, üreticinin TR duyurusu kaynak gösterilerek
+     elle girilir.
+   - Üst menüye bilinçli olarak EKLENMEDİ: içerik birikene kadar yalnızca
+     ana sayfadaki "Son haberler" şeridi (haber yoksa görünmez).
+   - Yapılmadı: lansman/fiyat için LLM taslak yardımı (basın kitinden
+     kendi cümleleriyle özet, yine onaylı); mobil liste + garajdaki
+     modelde recall çıkınca push bildirimi.
+   - Yorum/beğeni EKLENMEYECEK — o kapı forumun geri gelmesi demek.
+6. **Hızlı teşhis — tamam (web + mobil).** `POST /diagnosis/quick`, hiçbir
+   şey kaydetmez; IP başına + toplam saatlik sınır. Sonuçta "garajına
+   ekle" daveti aracı kayıt akışı boyunca taşır (web `?next=`, mobil
+   `vehicleDraftProvider`).
+7. **Araç özellik/tanıtım sayfaları — başlanmadı.** Her model için özellik
+   sayfası (motor, boyutlar, donanım, tüketim); kaynak üretici teknik
+   föyü/basın kiti, haberlerle aynı editoryal desen. Fiyatı öne çıkarma.
+   İçerik elle girileceği için önce sayfanın veri yokken de anlamlı olması
+   gerek: rapor özeti + muayene + o modelin haberleri, özellikler
+   girildikçe dolar.
+8. **Karşılaştırma ve kontrol listesi — tamam.** `/compare` (2–3 araç):
+   puan/kazanan yok, ham kayıt sayısı yan yana konmaz ("Corolla 47, Clio
+   4" satış hacmi farkıdır); sistem başına en çok doğrulanmış kayıtlar ve
+   baseline'lı muayene oranları. Rapor yazdırılabilir ve artık "muayene
+   verisi yok" ile "veri var, sapma yok"u ayırıyor (web + mobil).
 9. **Tasarım elden geçirme — ikinci deneme.** İlk deneme istenen
-   profesyonellikte olmadı. Parça parça yamamak yerine: önce madde 6-7-8
-   oturana kadar bekle (yarı bitmiş sayfaları iki kez giydirme), sonra
-   tutarlı bir tipografi/boşluk sistemiyle tek geçişte yap.
+   profesyonellikte olmadı. Madde 6 ve 8 bitti; 7 başlamadan önce mi
+   sonra mı yapılacağına karar ver (yarı bitmiş sayfaları iki kez
+   giydirme), sonra tutarlı bir tipografi/boşluk sistemiyle tek geçişte.
 
 ## Reddedilen fikirler
 
