@@ -58,7 +58,7 @@ def _process(label: str, rows, field: str, apply: bool) -> None:
         for name, count in sorted(total_matches.items(), key=lambda kv: -kv[1]):
             print(f"  - {name}: {count} eşleşme")
     if not apply and touched:
-        print(f"  (kuru çalışma -- yazmak için --apply verin)")
+        print("  (kuru çalışma -- yazmak için --apply verin)")
 
 
 def main() -> None:
