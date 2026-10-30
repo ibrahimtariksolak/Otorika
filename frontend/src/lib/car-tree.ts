@@ -653,13 +653,6 @@ export const CAR_TREE: CarTree = {
         ]
       }
     },
-    "Cheverolet": {
-      "years": [
-        2014,
-        2017
-      ],
-      "engines": {}
-    },
     "City": {
       "years": [
         2015,
@@ -1222,20 +1215,6 @@ export const CAR_TREE: CarTree = {
       ],
       "engines": {}
     },
-    "E-350": {
-      "years": [
-        2012,
-        2024
-      ],
-      "engines": {}
-    },
-    "E-450": {
-      "years": [
-        2012,
-        2024
-      ],
-      "engines": {}
-    },
     "Econoline": {
       "years": [
         2016,
@@ -1282,62 +1261,6 @@ export const CAR_TREE: CarTree = {
       "years": [
         2012,
         2024
-      ],
-      "engines": {}
-    },
-    "F-350": {
-      "years": [
-        2012,
-        2024
-      ],
-      "engines": {}
-    },
-    "F-450": {
-      "years": [
-        2012,
-        2024
-      ],
-      "engines": {}
-    },
-    "F-53": {
-      "years": [
-        2012,
-        2024
-      ],
-      "engines": {}
-    },
-    "F-550": {
-      "years": [
-        2012,
-        2024
-      ],
-      "engines": {}
-    },
-    "F-59": {
-      "years": [
-        2014,
-        2022
-      ],
-      "engines": {}
-    },
-    "F-650": {
-      "years": [
-        2015,
-        2023
-      ],
-      "engines": {}
-    },
-    "F-750": {
-      "years": [
-        2017,
-        2021
-      ],
-      "engines": {}
-    },
-    "F53": {
-      "years": [
-        2018,
-        2021
       ],
       "engines": {}
     },
@@ -1420,13 +1343,6 @@ export const CAR_TREE: CarTree = {
       ],
       "engines": {}
     },
-    "Police": {
-      "years": [
-        2012,
-        2016
-      ],
-      "engines": {}
-    },
     "Ranger": {
       "years": [
         2014,
@@ -1438,13 +1354,6 @@ export const CAR_TREE: CarTree = {
           2024
         ]
       }
-    },
-    "Redundant": {
-      "years": [
-        2013,
-        2015
-      ],
-      "engines": {}
     },
     "Taurus": {
       "years": [
@@ -1462,52 +1371,10 @@ export const CAR_TREE: CarTree = {
     }
   },
   "Honda": {
-    "ADV160": {
-      "years": [
-        2024,
-        2024
-      ],
-      "engines": {}
-    },
     "Accord": {
       "years": [
         2012,
         2024
-      ],
-      "engines": {}
-    },
-    "CB300F": {
-      "years": [
-        2015,
-        2016
-      ],
-      "engines": {}
-    },
-    "CBR250R": {
-      "years": [
-        2012,
-        2013
-      ],
-      "engines": {}
-    },
-    "CBR300R": {
-      "years": [
-        2015,
-        2017
-      ],
-      "engines": {}
-    },
-    "CBR600RR": {
-      "years": [
-        2012,
-        2019
-      ],
-      "engines": {}
-    },
-    "CMX1100": {
-      "years": [
-        2021,
-        2023
       ],
       "engines": {}
     },
@@ -1527,62 +1394,6 @@ export const CAR_TREE: CarTree = {
       "years": [
         2012,
         2016
-      ],
-      "engines": {}
-    },
-    "CRF1000": {
-      "years": [
-        2019,
-        2019
-      ],
-      "engines": {}
-    },
-    "CRF1000A": {
-      "years": [
-        2018,
-        2018
-      ],
-      "engines": {}
-    },
-    "CRF1000D": {
-      "years": [
-        2017,
-        2018
-      ],
-      "engines": {}
-    },
-    "CRF1100": {
-      "years": [
-        2020,
-        2022
-      ],
-      "engines": {}
-    },
-    "CRF1100A": {
-      "years": [
-        2020,
-        2020
-      ],
-      "engines": {}
-    },
-    "CRF1100D4": {
-      "years": [
-        2020,
-        2020
-      ],
-      "engines": {}
-    },
-    "CRF250L": {
-      "years": [
-        2014,
-        2014
-      ],
-      "engines": {}
-    },
-    "CTX700": {
-      "years": [
-        2014,
-        2015
       ],
       "engines": {}
     },
@@ -1612,27 +1423,6 @@ export const CAR_TREE: CarTree = {
       ],
       "engines": {}
     },
-    "GL1800": {
-      "years": [
-        2012,
-        2024
-      ],
-      "engines": {}
-    },
-    "GL1800A": {
-      "years": [
-        2013,
-        2013
-      ],
-      "engines": {}
-    },
-    "GROM125": {
-      "years": [
-        2014,
-        2023
-      ],
-      "engines": {}
-    },
     "HR-V": {
       "years": [
         2016,
@@ -1658,13 +1448,6 @@ export const CAR_TREE: CarTree = {
           2019
         ]
       }
-    },
-    "NC700X": {
-      "years": [
-        2013,
-        2014
-      ],
-      "engines": {}
     },
     "Odyssey": {
       "years": [
@@ -2862,13 +2645,6 @@ export const CAR_TREE: CarTree = {
       ],
       "engines": {}
     },
-    "NV3500": {
-      "years": [
-        2017,
-        2017
-      ],
-      "engines": {}
-    },
     "Navara": {
       "years": [
         2012,
@@ -2919,13 +2695,6 @@ export const CAR_TREE: CarTree = {
       "years": [
         2012,
         2017
-      ],
-      "engines": {}
-    },
-    "Redundant": {
-      "years": [
-        2013,
-        2023
       ],
       "engines": {}
     },
@@ -3622,27 +3391,6 @@ export const CAR_TREE: CarTree = {
     }
   },
   "Suzuki": {
-    "DL1000": {
-      "years": [
-        2012,
-        2014
-      ],
-      "engines": {}
-    },
-    "DL650": {
-      "years": [
-        2012,
-        2013
-      ],
-      "engines": {}
-    },
-    "GSX-R1000": {
-      "years": [
-        2017,
-        2021
-      ],
-      "engines": {}
-    },
     "Grand": {
       "years": [
         2012,
@@ -3687,13 +3435,6 @@ export const CAR_TREE: CarTree = {
           2023
         ]
       }
-    },
-    "V-Strom": {
-      "years": [
-        2020,
-        2023
-      ],
-      "engines": {}
     },
     "Vitara": {
       "years": [
@@ -3936,13 +3677,6 @@ export const CAR_TREE: CarTree = {
       "years": [
         2012,
         2024
-      ],
-      "engines": {}
-    },
-    "Redundant": {
-      "years": [
-        2021,
-        2022
       ],
       "engines": {}
     },
@@ -4275,20 +4009,6 @@ export const CAR_TREE: CarTree = {
       "years": [
         2017,
         2024
-      ],
-      "engines": {}
-    },
-    "VN": {
-      "years": [
-        2013,
-        2020
-      ],
-      "engines": {}
-    },
-    "VNL": {
-      "years": [
-        2012,
-        2023
       ],
       "engines": {}
     },

@@ -44,7 +44,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-from seed.nhtsa_config import is_canonicalized_brand
+from seed.nhtsa_config import is_canonicalized_brand, is_passenger_car
 
 SEED_DIR = Path(__file__).parent
 EDITORIAL_FILE = SEED_DIR / "chronic_issues_seed.json"
@@ -198,6 +198,8 @@ def build_tree() -> dict[str, dict[str, dict[str, Any]]]:
         # Yil araligi olmayan kayit agaca giremez: arayuz "2013-?" gibi
         # anlamsiz bir aralik gosterirdi.
         if not (brand and model and year_from and year_to):
+            continue
+        if not is_passenger_car(brand, model):
             continue
         key = canonical[(brand.lower(), model.lower())]
         model_years[key] = _merge_range(model_years.get(key), year_from, year_to)

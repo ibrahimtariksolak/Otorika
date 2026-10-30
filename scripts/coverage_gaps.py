@@ -79,16 +79,20 @@ class ModelCoverage:
             return "TR kaydi var"
         if self.nhtsa_records == 0:
             return "yalnizca muayene" if self.has_inspection else "hic veri yok"
-        # Yalnizca ABD kaydi var. Ingiltere muayene verisinde de yoksa,
-        # buyuk ihtimalle Avrupa'da (ve Turkiye'de) satilmayan bir ABD
-        # modeli: F-150, E-450, Econoline. Bunlar secim agacina NHTSA
-        # kayitlari uzerinden girdi; editoryal emek harcanacak yer degil.
-        if not self.has_inspection:
+        # Yalnizca ABD kaydi var ve Ingiltere muayenesinde gorulmuyor. Bu
+        # bir ONCELIK sinyali, kesin hukum DEGIL: Highlander gibi gercekten
+        # ABD'ye ozgu olanlarin yani sira yeni modeller (3 yasindan kucuk
+        # arac muayeneye girmez) ve Sonata, Accent gibi Turkiye'de satilmis
+        # araclar da buraya duser. Bu yuzden kod bu etiketle hicbir seyi
+        # SILMEZ; yalnizca is listesinin sonuna birakir. Muayene eslemesi
+        # olmayan marka (Chevrolet) icin sinyal hic yok.
+        coverage = BRANDS_BY_NAME.get(self.brand)
+        if not self.has_inspection and coverage is not None and coverage.mot:
             return US_ONLY
         return "yalnizca ABD verisi"
 
 
-US_ONLY = "muhtemelen ABD'ye ozgu"
+US_ONLY = "muayenede gorulmuyor"
 
 _GAP_ORDER = {
     "hic veri yok": 0,

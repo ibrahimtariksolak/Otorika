@@ -107,27 +107,23 @@ docs/DEVAM.md                oturum devri, açık işler, ölçümler
 
 ## Açık işler
 
-Durum 2026-10-28. Tamamlananlar kısa tutuldu; ayrıntı commit mesajlarında.
+Durum 2026-10-30. Tamamlananlar kısa tutuldu; ayrıntı commit mesajlarında.
 
-1. **MOT hattı — tamam.** 9.006 kayıt (36 marka, 750 model). Detay
-   `docs/DEVAM.md` §1.
-   - **Açık hata (ölçüldü):** muayene verisinde model adları donanım eki
-     taşıyor — "Fiesta St-Line", "Corsa Elite", "208 Allure", "Clio
-     Iconic", "Golf R-Line" (34 model, 9.006 satırın 96'sı). Rapor model
-     adını birebir eşleştirdiği için "Fiesta" soran bu veriyi görmüyor.
-     Düzeltme `seed/mot_config.normalize_model`'da, ama KÖR bir ek
-     temizliği yapma: "Prius Plus" gerçek bir model adı. Sonra hattı
-     yeniden koştur ve `load_mot --replace-year 2023`.
+1. **MOT hattı — tamam.** 8.314 kayıt (36 marka, 516 model, `--sample 10`).
+   Model adları seçim ağacıyla aynı: ilk kelime modeldir, gerçekten çok
+   kelimeli adlar `mot_config.MULTIWORD_MODELS`'te açıkça listelenir; BMW ve
+   Mercedes NHTSA ile aynı `canonical_model`'dan geçer. Yeni yıl yüklerken
+   çok kelimeli adları yeniden gözden geçir. Detay `docs/DEVAM.md` §1.
 2. **Editoryal içerik — araç hazır, içerik bekliyor.** Kayıtların ~%97'si
    NHTSA (ABD). `python -m scripts.coverage_gaps` hacim segmenti ve
    İngiltere yollarındaki yaygınlığa göre öncelikli iş listesi verir:
-   1.010 modelin 549'unda yalnızca muayene verisi var, sıfır kayıt
-   (listenin başı: Peugeot 207/206, Opel Zafira/Vectra, Hyundai i10/i30,
-   Toyota Auris). Kayıtlar `seed/manual_records.py` formatında, her biri
+   ölçüm çıktısı model sayılarını verir; listenin başı Ford Transit Custom,
+   Peugeot 207, Opel Zafira, Hyundai i10 gibi sıfır kayıtlı yaygın araçlar. Kayıtlar `seed/manual_records.py` formatında, her biri
    en az iki bağımsız kaynakla elle girilir — LLM'e ürettirilmez.
-   - **Yan bulgu:** seçim ağacında 222 model muhtemelen ABD'ye özgü
-     (F-150, E-450, Econoline): ağaç NHTSA kayıtlarından türediği için
-     marka seçicide de görünüyorlar. Ağaçtan ayıklanmalı.
+   - Seçim ağacından yalnızca kesin otomobil olmayanlar çıkarıldı
+     (`nhtsa_config.NOT_PASSENGER_CARS`). "Muayenede yok = ABD'ye özgü"
+     kuralını otomatik uygulama: Sonata, Accent, Audi S4, BMW iX gibi
+     Türkiye'de satılmış araçları da yakalıyor (3 yaş altı muayeneye girmez).
 3. **Araç kartı — tamam (web).** Kart arıza sayısını, güvenlik-kritik
    uyarısını, en riskli MOT kategorisini gösteriyor. Mobil karşılığı yok.
 4. **Embedding sağlayıcısı — askıda (kullanıcı kararı).** `VOYAGE_API_KEY`

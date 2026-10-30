@@ -31,6 +31,7 @@ arayuz "bu kategoride muayene verisi yok" diyebilmelidir.
 from __future__ import annotations
 
 from app.services.issue_category import IssueCategory
+from seed.nhtsa_config import canonical_model, is_canonicalized_brand
 from seed.tr_market import mot_brand_map
 
 # UK MOT marka adi -> Otorika marka adi. Tek dogruluk kaynagi tr_market.
@@ -102,69 +103,100 @@ MODEL_ALIASES: dict[tuple[str, str], str] = {
     ("Citroen", "DS3"): "DS3",
     ("Citroen", "DS4"): "DS4",
     ("Citroen", "DS5"): "DS5",
+    # Ayni aracin kisaltilmis ya da farkli yazimlari. Birlesmezlerse her biri
+    # ayri model sayilir ve istatistik parcalanir.
+    ("Citroen", "C4 GRAND"): "Grand C4",
+    ("Citroen", "C4 GR"): "Grand C4",
+    ("Fiat", "500 L"): "500L",
+    ("Fiat", "500 X"): "500X",
+    ("Fiat", "GRAND PUNTO"): "Punto",
+    ("Fiat", "GRANDE PUNTO"): "Punto",
+    ("Ford", "FOCUS C-MAX"): "C-Max",
+    ("Jeep", "G-CHEROKEE"): "Grand Cherokee",
+    ("Land Rover", "R ROVER"): "Range Rover",
+    ("Land Rover", "R ROVER EVOQUE"): "Range Rover Evoque",
+    ("Land Rover", "R ROVER SPORT"): "Range Rover Sport",
+    ("Mini", "JOHN COOPER"): "JCW",
+    ("Nissan", "350 Z"): "350Z",
+    ("Nissan", "370 Z"): "370Z",
+    ("Opel", "G-LAND X"): "Grandland X",
+    ("Renault", "G SCENIC"): "Grand Scenic",
+    ("Renault", "MEGANE SCENIC"): "Scenic",
+    ("Volkswagen", "MOVE UP"): "Up",
+    ("Volkswagen", "TIGUAN ASPACE"): "Tiguan Allspace",
 }
 
 # MOT model alani serbest metin ve cok gurultulu: "GOLF GT TDI 140",
-# "ASTRA SRI CDTI 16V". Ilk kelime modeldir, kalani donanim/motor.
-# Bu kelimeler model adinin parcasi DEGIL, donanim etiketidir.
-TRIM_NOISE_WORDS: frozenset[str] = frozenset(
-    {
-        "SRI", "SE", "SXI", "GT", "GTI", "GTD", "TDI", "TSI", "HDI", "CDTI",
-        "DCI", "CRDI", "BLUEHDI", "TDCI", "ECOFLEX", "BLUEMOTION", "AUTO",
-        "MANUAL", "ESTATE", "HATCHBACK", "SALOON", "COUPE", "CONVERTIBLE",
-        "16V", "8V", "DESIGN", "ACTIVE", "ELEGANCE", "SPORT", "TITANIUM",
-        "ZETEC", "GHIA", "MATCH", "LIFE", "AMBIENTE", "COMFORT", "STYLE",
-    }
-)
-
-
-def _is_numeric_token(word: str) -> bool:
-    """
-    "1.6", "2,0", "140", "1600" gibi jetonlar motor hacmi/beygirdir.
-
-    Sadece `str.isdigit()` bakmak yetmez: en yaygin bicim olan "1.6"
-    isdigit() testinden gecmez ve model adina yapisir ("Corolla 1.6").
-    """
-    return word.replace(".", "").replace(",", "").isdigit()
+# "ASTRA SRI CDTI 16V". Eskiden donanim kelimeleri bir listeyle ayiklaniyor,
+# listede olmayan ikinci kelime model adina yapisiyordu. Olculen sonuc: 759
+# modelin 253'u iki kelimeliydi ve cogu donanimdi (Audi A3 S, Volvo Xc60
+# R-Design, Transporter T28; ayni donanim Kuga St-Line / St-Ln / Stln diye
+# ucu ayri model). Donanim adlari sinirsiz, bu yuzden liste hep eksik kalir.
+#
+# Kural ters cevrildi (seed/nhtsa_config.py MULTIWORD_MODELS ile ayni):
+# ILK KELIME modeldir, adi GERCEKTEN cok kelimeli olanlar asagida acikca
+# listelenir. "Prius Plus" gercek bir model, "Corolla Icon" degil -- bu
+# ayrimi bir kural yapamaz, liste yapar. Liste 2023 verisindeki tum cok
+# kelimeli adlar tek tek incelenerek cikarildi.
+MULTIWORD_MODELS: dict[str, tuple[str, ...]] = {
+    "Aston Martin": ("V8 VANTAGE",),
+    "BMW": tuple(f"{n} SERIES" for n in range(1, 9)),
+    "Citroen": ("C3 AIRCROSS", "C3 PICASSO", "C4 CACTUS", "C4 PICASSO", "C5 AIRCROSS",
+                "GRAND C4", "C4 GRAND", "C4 GR"),
+    "Fiat": ("500 L", "500 X", "GRAND PUNTO", "GRANDE PUNTO"),
+    "Ford": ("FOCUS C-MAX", "GRAND C-MAX", "TOURNEO CONNECT", "TOURNEO CUSTOM",
+             "TRANSIT CONNECT", "TRANSIT COURIER", "TRANSIT CUSTOM"),
+    "Hyundai": ("SANTA FE",),
+    "Jeep": ("GRAND CHEROKEE",),
+    "Land Rover": ("DISCOVERY SPORT", "R ROVER EVOQUE", "R ROVER SPORT", "R ROVER",
+                   "RANGE ROVER EVOQUE", "RANGE ROVER SPORT", "RANGE ROVER"),
+    "Mazda": ("B SERIES",),
+    "Mini": ("JOHN COOPER",),
+    "Mitsubishi": ("ECLIPSE CROSS", "SHOGUN PININ", "SHOGUN SPORT", "SPACE STAR"),
+    "Nissan": ("350 Z", "370 Z"),
+    "Opel": ("CROSSLAND X", "G-LAND X", "GRANDLAND X"),
+    "Renault": ("G SCENIC", "GRAND ESPACE", "GRAND MODUS", "GRAND SCENIC", "MEGANE SCENIC"),
+    "Suzuki": ("GRAND VITARA",),
+    "Tesla": ("MODEL 3", "MODEL S", "MODEL X", "MODEL Y"),
+    "Toyota": ("COROLLA CROSS", "LAND CRUISER", "PRIUS PLUS", "URBAN CRUISER"),
+    "Volkswagen": ("MOVE UP", "TIGUAN ALLSPACE", "TIGUAN ASPACE"),
+}
 
 
 def normalize_model(brand: str, raw_model: str) -> str:
     """
-    MOT'un serbest metin model alanindan model adini cikarir.
+    MOT'un serbest metin model alanindan, secim agaciyla ayni model adini
+    cikarir. Bos donerse kayit atlanir.
 
     "GOLF GT TDI 140" -> "Golf"
-    "ASTRA SRI CDTI"  -> "Astra"
-    "3 SERIES 320D"   -> "3 Series"
+    "PRIUS PLUS ICON" -> "Prius Plus"
+    "3 SERIES 320D"   -> "3 Serisi"
+    "C220 CDI"        -> "C Serisi"
 
-    Donanim kelimeleri atilir cunku ayni model onlarca donanim adiyla
-    yaziliyor ve gruplanmazsa her biri ayri model gibi gorunup istatistigi
-    anlamsiz kucuk parcalara boluyor.
+    Rapor modeli BIREBIR esler; ad agactakinden farkliysa veri var oldugu
+    halde "muayene verisi yok" gorunur. BMW serileri ve Mercedes siniflarinin
+    tamami bu yuzden gorunmuyordu (agacta "3 Serisi", burada "3 Series"/"320").
+    Bu yuzden iki marka NHTSA hattiyla ayni canonical_model'dan geciyor.
     """
-    words = [w for w in raw_model.strip().upper().split() if w]
-    if not words:
+    # "A-CLASS" ile "A CLASS" ayni sey; canonical_model bosluklu bicimi taniyor.
+    cleaned = " ".join(raw_model.strip().upper().replace("-CLASS", " CLASS").split())
+    # DVSA bazen marka adini modele de yaziyor: "MINI COOPER S".
+    prefix = brand.upper() + " "
+    if cleaned.startswith(prefix):
+        cleaned = cleaned[len(prefix):]
+    if not cleaned or cleaned == "UNCLASSIFIED":
         return ""
 
-    kept: list[str] = []
-    for word in words:
-        if word in TRIM_NOISE_WORDS:
-            break
-        # Sayisal jeton (motor hacmi "1.6", beygir "140") model adinin
-        # parcasi degil -- ama "3 SERIES" gibi durumlarda ILK kelime sayi
-        # olabilir, o yuzden yalnizca en az bir kelime alindiysa kesiyoruz.
-        if kept and _is_numeric_token(word):
-            break
-        kept.append(word)
-        # Model adlari nadiren ikiden fazla kelimedir ("3 SERIES", "MODEL S").
-        if len(kept) == 2:
+    base = cleaned.split()[0]
+    # Uzun eslesme once: "R ROVER EVOQUE", "R ROVER"dan once denenmeli.
+    for known in sorted(MULTIWORD_MODELS.get(brand, ()), key=len, reverse=True):
+        if cleaned == known or cleaned.startswith(known + " "):
+            base = known
             break
 
-    base = " ".join(kept) if kept else words[0]
-
-    # Alias'i once tam ada, sonra ilk kelimeye bak. "TIPO EASY" iki kelime
-    # olarak alinir ama alias tablosunda "TIPO" ile kayitlidir; yalnizca tam
-    # ada bakmak Egea eslemesini kacirir.
-    for candidate in (base, kept[0] if kept else base):
-        alias = MODEL_ALIASES.get((brand, candidate))
-        if alias:
-            return alias
+    alias = MODEL_ALIASES.get((brand, base))
+    if alias:
+        return alias
+    if is_canonicalized_brand(brand):
+        return canonical_model(brand, base) or ""
     return base.title()

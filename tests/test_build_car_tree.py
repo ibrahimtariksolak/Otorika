@@ -253,3 +253,24 @@ def test_dart_and_typescript_expose_same_models(seed_dir):
     for model in ("Focus", "Mondeo"):
         assert f"'{model}'" in dart
         assert f'"{model}"' in ts
+
+
+def test_non_cars_stay_out_of_the_tree_but_us_market_cars_stay_in(seed_dir):
+    """
+    Motosiklet ve agir ticari arac seciciye girmemeli. Ama "ABD'de satiliyor"
+    tek basina eleme sebebi DEGIL: otomatik bir eleme Sonata, Accent gibi
+    Turkiye'de satilmis araclari da siliyordu.
+    """
+    seed_dir(
+        nhtsa=[
+            _record("Honda", "GL1800"),
+            _record("Ford", "F-650"),
+            _record("Hyundai", "Sonata"),
+            _record("Toyota", "Highlander"),
+        ]
+    )
+    tree = builder.build_tree()
+    assert "GL1800" not in tree.get("Honda", {})
+    assert "F-650" not in tree.get("Ford", {})
+    assert "Sonata" in tree["Hyundai"]
+    assert "Highlander" in tree["Toyota"]

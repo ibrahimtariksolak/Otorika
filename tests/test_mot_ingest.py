@@ -146,7 +146,32 @@ def _write_items(path: Path, rows: list[dict]) -> None:
     [
         ("Peugeot", "308 SE HDI", "308"),
         ("Opel", "ASTRA SRI CDTI 16V", "Astra"),
-        ("BMW", "3 SERIES 320D", "3 Series"),
+        # Donanim eki model adina yapismamali; ayni aracin Fiesta / Fiesta
+        # St-Line diye ikiye bolunmesi rapordan veri kaybettiriyordu.
+        ("Ford", "FIESTA ST-LINE X", "Fiesta"),
+        ("Ford", "KUGA ST-LN", "Kuga"),
+        ("Renault", "CLIO ICONIC TCE", "Clio"),
+        ("Audi", "A3 S LINE", "A3"),
+        ("Volkswagen", "TRANSPORTER T28", "Transporter"),
+        # Adi GERCEKTEN cok kelimeli olanlar korunmali: kor bir ek temizligi
+        # Prius Plus'i Prius'a, Santa Fe'yi Santa'ya cevirirdi.
+        ("Toyota", "PRIUS PLUS ICON", "Prius Plus"),
+        ("Hyundai", "SANTA FE PREMIUM", "Santa Fe"),
+        ("Tesla", "MODEL 3 LONG RANGE", "Model 3"),
+        ("Land Rover", "RANGE ROVER EVOQUE SE", "Range Rover Evoque"),
+        # Ayni aracin farkli yazimlari tek ada dusmeli.
+        ("Land Rover", "R ROVER VOGUE", "Range Rover"),
+        ("Renault", "G SCENIC DYNAMIQUE", "Grand Scenic"),
+        # Secim agaciyla ayni ad: BMW ve Mercedes eskiden hic eslesmiyordu.
+        ("BMW", "3 SERIES 320D", "3 Serisi"),
+        ("BMW", "320D M SPORT", "3 Serisi"),
+        ("BMW", "M135I XDRIVE", "M135i"),
+        ("Mercedes-Benz", "C220 CDI", "C Serisi"),
+        ("Mercedes-Benz", "A-CLASS", "A Serisi"),
+        ("Mercedes-Benz", "GLC 220 D", "GLC"),
+        # Marka tekrari ve bos deger.
+        ("Mini", "MINI COOPER S", "Cooper"),
+        ("Mini", "UNCLASSIFIED", ""),
         # Motor hacmi model adına yapışmamalı: "1.6" isdigit() değildir,
         # naif bir kontrol burada "Corolla 1.6" üretir ve aynı model
         # onlarca parçaya bölünür.

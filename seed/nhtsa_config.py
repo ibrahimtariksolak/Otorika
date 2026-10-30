@@ -258,6 +258,39 @@ _CANONICALIZERS = {
 }
 
 
+#: Secim agacina GIRMEYECEK kayitlar: otomobil olmayanlar ve cop satirlar.
+#
+# Liste ACIK ve dar, cunku otomatik bir kural denendi ve yanlis cikti.
+# "Yalnizca NHTSA'da var, Ingiltere muayenesinde yok" olcutu Hyundai Sonata,
+# Accent, Audi S4, BMW iX, Lexus ES gibi Turkiye'de satilmis araclari da
+# siliyordu: 3 yasindan kucuk arac muayene verisine girmiyor, bazi adlar da
+# farkli yaziliyor. Bu yuzden yalnizca kesin olanlar burada; Highlander,
+# Odyssey gibi "muhtemelen ABD" modelleri bilerek KALIYOR (ithal edilmis
+# olabilirler ve kayitlari gercek).
+NOT_PASSENGER_CARS: dict[str, frozenset[str]] = {
+    # Motosikletler: NHTSA ayni veri setinde tutuyor.
+    "Honda": frozenset({
+        "ADV160", "CB300F", "CBR250R", "CBR300R", "CBR600RR", "CMX1100", "CRF1000",
+        "CRF1000A", "CRF1000D", "CRF1100", "CRF1100A", "CRF1100D4", "CRF250L", "CTX700",
+        "GL1800", "GL1800A", "GROM125", "NC700X",
+    }),
+    "Suzuki": frozenset({"DL1000", "DL650", "GSX-R1000", "V-STROM"}),
+    # Agir ticari ve sasi: binek degil.
+    "Ford": frozenset({
+        "E-350", "E-450", "F-350", "F-450", "F-53", "F53", "F-550", "F-59", "F-650", "F-750",
+        "POLICE", "REDUNDANT",
+    }),
+    "Nissan": frozenset({"NV3500", "REDUNDANT"}),
+    "Toyota": frozenset({"REDUNDANT"}),
+    "Volvo": frozenset({"VN", "VNL"}),
+    "Chevrolet": frozenset({"CHEVEROLET"}),  # yazim hatasi, model degil
+}
+
+
+def is_passenger_car(brand: str, model: str) -> bool:
+    return model.strip().upper() not in NOT_PASSENGER_CARS.get(brand, frozenset())
+
+
 def is_canonicalized_brand(brand: str) -> bool:
     """
     Bu markanin model adlari `canonical_model` tarafindan zaten NIHAI

@@ -42,3 +42,9 @@ def test_within_segment_zero_records_first_then_more_common_cars():
         only_us_common,
         only_us_rare,
     ]
+
+
+def test_brand_without_inspection_mapping_is_not_judged():
+    """Chevrolet'nin muayene eslemesi yok; "muayenede yok" onun icin sinyal degil."""
+    row = ModelCoverage("Chevrolet", "Cruze", 0, 20, False)
+    assert row.gap == "yalnizca ABD verisi"
