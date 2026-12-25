@@ -23,7 +23,6 @@ import { VehiclePicker } from "@/components/VehiclePicker";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { NoDataNotice } from "@/components/NoDataNotice";
 import { Chip } from "@/components/ui/Chip";
-import { FadeIn } from "@/components/motion/FadeIn";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import type { ReportQuery, VehicleReport } from "@/types";
@@ -189,7 +188,7 @@ function VehicleReportContent() {
         anlamı yok. */}
     <PublicPageShell action={<></>}>
         <div className="mx-auto max-w-3xl px-6 py-12">
-          <FadeIn>
+          <div>
             <h1 className="font-display text-3xl font-semibold tracking-tight">
               Satın alma öncesi rapor
             </h1>
@@ -198,9 +197,9 @@ function VehicleReportContent() {
               satıcıya soracağın soruları ve muayene kontrol listesini tek
               ekranda gör. Puan vermiyoruz — kayıtları olduğu gibi gösteriyoruz.
             </p>
-          </FadeIn>
+          </div>
 
-          <FadeIn delay={0.08}>
+          <div>
             <form onSubmit={onSubmit} className="card mt-8 p-6 print:hidden">
               <VehiclePicker
                 value={{
@@ -231,7 +230,7 @@ function VehicleReportContent() {
                 Raporu oluştur
               </Button>
             </form>
-          </FadeIn>
+          </div>
 
           {report && (
             <div className="mt-10 flex flex-col gap-4">
@@ -411,7 +410,7 @@ function CoverageCard({ report }: { report: VehicleReport }) {
   const hasIssues = report.issue_count > 0;
 
   return (
-    <FadeIn>
+    <div>
       <div className="card p-6">
         <p className="font-display font-semibold">
           {[report.brand, report.model, report.engine_code, report.year]
@@ -461,7 +460,7 @@ function CoverageCard({ report }: { report: VehicleReport }) {
           </>
         )}
       </div>
-    </FadeIn>
+    </div>
   );
 }
 
@@ -477,7 +476,7 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <FadeIn>
+    <div>
       <div className="card p-6">
         <div className="flex items-start gap-3">
           <Icon size={18} className="mt-0.5 text-brand" />
@@ -488,7 +487,7 @@ function SectionCard({
         </div>
         <div className="mt-5">{children}</div>
       </div>
-    </FadeIn>
+    </div>
   );
 }
 
@@ -540,7 +539,7 @@ function InspectionStatsSection({ report }: { report: VehicleReport }) {
   // görünmüyordu): "veri yok" ile "veri var, sapma yok" ayırt edilemiyordu.
   if (!report.inspection_data_available) {
     return (
-      <p className="flex items-start gap-2 rounded-xl bg-surface-muted p-4 text-xs leading-relaxed text-foreground-muted">
+      <p className="flex items-start gap-2 rounded-md bg-surface-muted p-4 text-xs leading-relaxed text-foreground-muted">
         <Stamp size={14} className="mt-0.5 shrink-0" />
         Bu model için zorunlu muayene istatistiği bulunmuyor. Bu, muayenede
         sorun çıkmadığı anlamına gelmez — yalnızca elimizde ölçüm yok.
@@ -618,7 +617,7 @@ function InspectionCaveats({ report }: { report: VehicleReport }) {
   return (
     <>
       {report.inspection_uncovered.length > 0 && (
-        <p className="mt-4 rounded-lg bg-surface-muted p-3 text-xs leading-relaxed text-foreground-muted">
+        <p className="mt-4 rounded-md bg-surface-muted p-3 text-xs leading-relaxed text-foreground-muted">
           Bu veri yol güvenliği muayenesinden gelir ve{" "}
           <span className="font-medium text-foreground">
             {report.inspection_uncovered.join(" ile ")}
@@ -638,7 +637,7 @@ function InspectionCaveats({ report }: { report: VehicleReport }) {
 
 function DataSourceNote({ report }: { report: VehicleReport }) {
   return (
-    <div className="rounded-xl bg-surface-muted p-4 shadow-sm">
+    <div className="rounded-md bg-surface-muted p-4">
       <p className="flex items-center gap-2 text-xs font-semibold text-foreground-muted">
         <ShieldCheck size={14} />
         {report.known_issues.length} kayıt · {report.total_verifications} doğrulama
@@ -672,10 +671,10 @@ function HistoryRow({
         : "bg-brand/10 text-brand";
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3 shadow-sm transition-all hover:border-brand/40 hover:shadow-md">
+    <div className="flex items-center gap-3 rounded-md border border-border bg-surface p-3 transition-colors hover:border-brand/40">
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <span
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold tabular-nums ${tone}`}
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-sm font-bold tabular-nums ${tone}`}
           title={`${query.issue_count} kayıt`}
         >
           {query.issue_count === 0 ? "–" : query.issue_count}

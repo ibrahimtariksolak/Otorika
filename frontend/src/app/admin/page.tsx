@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BarChart3, Inbox } from "lucide-react";
-import { FadeIn } from "@/components/motion/FadeIn";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import type { AdminStats, TopQueriedVehicle } from "@/types";
@@ -29,25 +28,25 @@ export default function AdminOverviewPage() {
   return (
     <main className="flex-1">
       <div className="mx-auto max-w-5xl px-6 py-10">
-        <FadeIn>
+        <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight">Genel bakış</h1>
           <p className="mt-1.5 text-sm text-foreground-muted">
             Platformun anlık durumu ve veri stratejisi için sinyaller.
           </p>
-        </FadeIn>
+        </div>
 
         {error && <p className="mt-6 text-sm text-danger">{error}</p>}
 
         {stats && (
           <>
             {stats.pending_report_count > 0 && (
-              <FadeIn delay={0.04}>
+              <div>
                 <Link
                   href="/admin/moderation"
-                  className="group mt-8 flex items-center justify-between gap-4 rounded-2xl border border-accent/40 bg-accent/5 px-6 py-5 shadow-sm transition-all hover:border-accent hover:shadow-md"
+                  className="group mt-8 flex items-center justify-between gap-4 rounded-md border border-accent/40 bg-accent/5 px-6 py-5 transition-colors hover:border-accent"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/12 text-accent">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-md bg-accent/12 text-accent">
                       <Inbox size={19} />
                     </span>
                     <div>
@@ -64,10 +63,10 @@ export default function AdminOverviewPage() {
                     className="text-accent transition-transform group-hover:translate-x-1"
                   />
                 </Link>
-              </FadeIn>
+              </div>
             )}
 
-            <FadeIn delay={0.08}>
+            <div>
               <section className="mt-8">
                 <h2 className="text-sm font-medium text-foreground-muted">İçerik</h2>
                 <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -83,9 +82,9 @@ export default function AdminOverviewPage() {
                   <StatCard label="Topluluk oyu" value={stats.confirmation_count} />
                 </div>
               </section>
-            </FadeIn>
+            </div>
 
-            <FadeIn delay={0.12}>
+            <div>
               <section className="mt-8">
                 <h2 className="text-sm font-medium text-foreground-muted">Kullanım</h2>
                 <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -95,12 +94,12 @@ export default function AdminOverviewPage() {
                   <StatCard label="Rapor sorgusu" value={stats.report_query_count} />
                 </div>
               </section>
-            </FadeIn>
+            </div>
           </>
         )}
 
         {topVehicles.length > 0 && (
-          <FadeIn delay={0.16}>
+          <div>
             <section className="mt-10">
               <h2 className="inline-flex items-center gap-2 font-medium">
                 <BarChart3 size={17} className="text-brand" />
@@ -110,7 +109,7 @@ export default function AdminOverviewPage() {
                 Çok sorgulanan ama az kaydı olan araçlar, veritabanında öncelikli
                 doldurulması gereken boşluklardır.
               </p>
-              <div className="mt-4 overflow-hidden rounded-2xl border border-border shadow-sm">
+              <div className="mt-4 overflow-hidden rounded-md border border-border">
                 {topVehicles.map((v, i) => (
                   <div
                     key={`${v.brand}-${v.model}`}
@@ -128,7 +127,7 @@ export default function AdminOverviewPage() {
                 ))}
               </div>
             </section>
-          </FadeIn>
+          </div>
         )}
       </div>
     </main>

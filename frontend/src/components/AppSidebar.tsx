@@ -3,39 +3,35 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  Car,
-  ClipboardList,
-  Columns3,
-  Gauge,
-  LogOut,
-  MessageSquarePlus,
-  Plus,
-  ScanLine,
-  Search,
-  ShieldCheck,
-  Stethoscope,
-} from "lucide-react";
+import { LogOut, Plus } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { Wordmark } from "@/components/Logo";
 import type { Vehicle } from "@/types";
 
 const PLATFORM_LINKS = [
-  { href: "/dashboard", label: "Ana Sayfa", icon: Gauge },
-  { href: "/vehicle-report", label: "Satın Alma Raporu", icon: ClipboardList },
-  { href: "/diagnosis/quick", label: "Hızlı Teşhis", icon: Stethoscope },
-  { href: "/chronic-issues", label: "Kronik Arızalar", icon: Search },
-  { href: "/compare", label: "Karşılaştır", icon: Columns3 },
-  { href: "/dtc", label: "Arıza Kodu", icon: ScanLine },
-  { href: "/report-issue", label: "Arıza Bildir", icon: MessageSquarePlus },
+  { href: "/dashboard", label: "Garajım" },
+  { href: "/vehicle-report", label: "Satın alma raporu" },
+  { href: "/chronic-issues", label: "Kronik arızalar" },
+  { href: "/compare", label: "Karşılaştır" },
+  { href: "/dtc", label: "Arıza kodları" },
+  { href: "/report-issue", label: "Arıza bildir" },
 ];
 
+function isActive(pathname: string, href: string) {
+  return pathname === href || (href !== "/dashboard" && pathname.startsWith(href));
+}
+
 /**
- * Uygulama kabuğunun sol kenar navigasyonu (tasarımda 248px).
+ * Uygulama kabuğunun sol kenar navigasyonu.
  *
- * İki bölümden oluşur: sabit PLATFORM bağlantıları ve kullanıcının
- * araçlarını gösteren GARAJ. Garaj bölümü, aracı seçmek için ayrı bir
- * sayfaya gitmeyi gereksiz kılıyor — tasarımın bilinçli bir tercihi.
+ * İki bölümden oluşur: sabit bağlantılar ve kullanıcının araçlarını
+ * gösteren GARAJ. Garaj bölümü, aracı seçmek için ayrı bir sayfaya gitmeyi
+ * gereksiz kılıyor.
+ *
+ * Simgesiz metin bağlantıları: her bağlantının yanındaki ikon bilgi
+ * taşımıyordu, yalnızca kalabalık yapıyordu. Etkin sayfa logodaki yeşil
+ * çizgiyle işaretlenir.
  */
 export function AppSidebar() {
   const { user, token, logout } = useAuth();
@@ -47,67 +43,42 @@ export function AppSidebar() {
     api.listVehicles(token).then(setVehicles).catch(() => null);
   }, [token]);
 
-  const initials = (user?.full_name ?? "")
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toLocaleUpperCase("tr"))
-    .join("");
-
   return (
-    <aside className="hidden print:hidden w-[248px] shrink-0 flex-col gap-7 border-r border-border bg-gradient-to-b from-surface-edge to-background px-4 py-6 lg:flex">
-      <Link href="/" className="flex items-center gap-3 px-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-gradient-to-br from-brand-strong to-brand-deep font-display text-[15px] font-bold text-on-brand shadow-glow">
-          O
-        </span>
-        <span className="font-display text-lg font-semibold">Otorika</span>
+    <aside className="hidden w-[232px] shrink-0 flex-col border-r border-border bg-surface print:hidden lg:flex">
+      <Link href="/" className="flex h-[64px] items-center border-b border-border px-5 text-ink">
+        <Wordmark className="h-[14px] w-auto" />
       </Link>
 
-      <nav className="flex flex-col gap-1.5">
-        <p className="overline px-2.5 pb-1.5">Platform</p>
+      <nav className="flex flex-col px-3 py-4">
         {PLATFORM_LINKS.map((link) => (
           <SidebarLink
             key={link.href}
             href={link.href}
             label={link.label}
-            icon={link.icon}
-            active={
-              pathname === link.href ||
-              (link.href !== "/dashboard" && pathname.startsWith(link.href))
-            }
+            active={isActive(pathname, link.href)}
           />
         ))}
       </nav>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-1.5">
-        <p className="overline px-2.5 pb-1.5">Garaj</p>
-        <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col border-t border-border px-3 py-4">
+        <p className="eyebrow px-2 pb-2">Garaj</p>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
           {vehicles.map((vehicle) => {
             const active = pathname.startsWith(`/vehicles/${vehicle.id}`);
             return (
               <Link
                 key={vehicle.id}
                 href={`/vehicles/${vehicle.id}`}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition-all ${
-                  active
-                    ? "border border-brand/25 bg-brand/10 shadow-[inset_0_0_0_1px_rgba(0,227,160,0.06)]"
-                    : "border border-transparent hover:bg-surface"
+                className={`relative rounded px-2 py-2 ${
+                  active ? "bg-surface-sunken" : "hover:bg-surface-sunken"
                 }`}
               >
-                <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] ${
-                    active ? "bg-brand/15 text-brand" : "bg-surface-raised text-foreground-muted"
-                  }`}
-                >
-                  <Car size={14} />
+                {active && <ActiveMark />}
+                <span className="block truncate text-sm font-medium">
+                  {vehicle.brand} {vehicle.model}
                 </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-[12.5px] font-semibold">
-                    {vehicle.model} · {vehicle.year}
-                  </span>
-                  <span className="block truncate text-[11px] text-foreground-dim">
-                    {vehicle.mileage_km.toLocaleString("tr-TR")} km
-                  </span>
+                <span className="block truncate text-xs text-foreground-dim tabular">
+                  {vehicle.year} · {vehicle.mileage_km.toLocaleString("tr-TR")} km
                 </span>
               </Link>
             );
@@ -115,12 +86,10 @@ export function AppSidebar() {
 
           <Link
             href="/vehicles/new"
-            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-foreground-muted transition-colors hover:text-foreground"
+            className="mt-1 flex items-center gap-2 rounded px-2 py-2 text-sm text-foreground-muted hover:bg-surface-sunken hover:text-foreground"
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border border-dashed border-border-strong">
-              <Plus size={13} />
-            </span>
-            <span className="text-[12.5px]">Araç ekle</span>
+            <Plus size={14} />
+            Araç ekle
           </Link>
         </div>
       </div>
@@ -128,24 +97,16 @@ export function AppSidebar() {
       {user?.role === "admin" && (
         <Link
           href="/admin"
-          className="flex items-center gap-3 rounded-xl bg-brand/10 px-3 py-2.5 text-sm font-medium text-brand transition-colors hover:bg-brand/15"
+          className="border-t border-border px-5 py-3 text-sm text-foreground-muted hover:text-foreground"
         >
-          <ShieldCheck size={16} />
-          Yönetici paneli
+          Yönetim paneli
         </Link>
       )}
 
-      <div className="flex items-center gap-3 border-t border-border px-2.5 pt-4">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-[12.5px] font-bold text-foreground-secondary ring-1 ring-border-strong ring-offset-2 ring-offset-surface-edge">
-          {initials || "?"}
-        </span>
+      <div className="flex items-center gap-3 border-t border-border px-5 py-4">
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[12.5px] font-semibold">
-            {user?.full_name}
-          </span>
-          <span className="block truncate text-[11px] text-foreground-dim">
-            {user?.email}
-          </span>
+          <span className="block truncate text-sm font-medium">{user?.full_name}</span>
+          <span className="block truncate text-xs text-foreground-dim">{user?.email}</span>
         </span>
         <button
           type="button"
@@ -162,7 +123,7 @@ export function AppSidebar() {
             window.location.href = "/";
           }}
           aria-label="Çıkış yap"
-          className="rounded-md p-1.5 text-foreground-dim transition-colors hover:bg-danger/10 hover:text-danger"
+          className="rounded p-1.5 text-foreground-dim hover:bg-surface-sunken hover:text-foreground"
         >
           <LogOut size={15} />
         </button>
@@ -171,32 +132,30 @@ export function AppSidebar() {
   );
 }
 
+function ActiveMark() {
+  return <span aria-hidden className="absolute -left-3 top-2 bottom-2 w-[3px] bg-mark" />;
+}
+
 function SidebarLink({
   href,
   label,
-  icon: Icon,
   active,
 }: {
   href: string;
   label: string;
-  icon: React.ComponentType<{ size?: number }>;
   active: boolean;
 }) {
   return (
     <Link
       href={href}
-      className={`relative flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition-all ${
+      aria-current={active ? "page" : undefined}
+      className={`relative rounded px-2 py-2 text-sm ${
         active
-          ? "border border-brand/25 bg-brand/10 font-semibold text-brand shadow-[inset_0_0_0_1px_rgba(0,227,160,0.06)]"
-          : "border border-transparent font-medium text-foreground-muted hover:bg-surface hover:text-foreground"
+          ? "bg-surface-sunken font-medium text-foreground"
+          : "text-foreground-muted hover:bg-surface-sunken hover:text-foreground"
       }`}
     >
-      {active && (
-        <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-brand shadow-glow" />
-      )}
-      <span className="flex w-[18px] justify-center">
-        <Icon size={16} />
-      </span>
+      {active && <ActiveMark />}
       {label}
     </Link>
   );
@@ -204,32 +163,25 @@ function SidebarLink({
 
 /**
  * Küçük ekranlarda sidebar gizlenir; aynı bağlantılar bu yatay şeritte
- * kaydırılabilir olarak sunulur. Tasarım 1440px için yapılmış, ama
- * uygulamanın dar ekranda kullanılamaz hale gelmemesi gerekiyor.
+ * kaydırılabilir olarak sunulur.
  */
 export function MobileNavStrip() {
   const pathname = usePathname();
   return (
-    <div className="flex gap-2 overflow-x-auto border-b border-border bg-surface-edge px-4 py-2.5 lg:hidden print:hidden">
-      {PLATFORM_LINKS.map((link) => {
-        const active =
-          pathname === link.href ||
-          (link.href !== "/dashboard" && pathname.startsWith(link.href));
-        return (
-          <Link
-            key={link.href}
-            href={link.href}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs transition-colors ${
-              active
-                ? "bg-brand/10 font-semibold text-brand"
-                : "text-foreground-muted hover:text-foreground"
-            }`}
-          >
-            <link.icon size={13} />
-            {link.label}
-          </Link>
-        );
-      })}
+    <div className="flex gap-5 overflow-x-auto border-b border-border bg-surface px-5 py-2.5 text-sm lg:hidden print:hidden">
+      {PLATFORM_LINKS.map((link) => (
+        <Link
+          key={link.href}
+          href={link.href}
+          className={
+            isActive(pathname, link.href)
+              ? "shrink-0 font-medium text-foreground"
+              : "shrink-0 text-foreground-muted hover:text-foreground"
+          }
+        >
+          {link.label}
+        </Link>
+      ))}
     </div>
   );
 }

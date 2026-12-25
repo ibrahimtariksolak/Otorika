@@ -7,7 +7,6 @@ import { AppShell } from "@/components/AppShell";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { VehicleForm, type VehicleFormValues } from "@/components/VehicleForm";
 import { Button } from "@/components/ui/Button";
-import { FadeIn } from "@/components/motion/FadeIn";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import type { Vehicle } from "@/types";
@@ -91,7 +90,7 @@ function EditVehicleContent() {
       subtitle={`${vehicle.brand} ${vehicle.model}`}
     >
       <div className="max-w-lg">
-        <FadeIn>
+        <div>
           <VehicleForm
             initial={{
               brand: vehicle.brand,
@@ -110,7 +109,7 @@ function EditVehicleContent() {
 
           {/* Silme, kaydetmeden görsel olarak ayrılıyor: yanlışlıkla
               tıklanması en pahalı düğme bu. */}
-          <div className="mt-10 rounded-xl border border-danger/30 bg-danger/5 p-4">
+          <div className="mt-10 rounded-md border border-danger/30 bg-danger/5 p-4">
             <h3 className="text-sm font-semibold text-danger">Tehlikeli alan</h3>
             <p className="mt-1 text-xs leading-relaxed text-foreground-muted">
               Aracı silmek, ona bağlı bakım kayıtlarını ve teşhis geçmişini de
@@ -125,7 +124,7 @@ function EditVehicleContent() {
               Aracı sil
             </Button>
           </div>
-        </FadeIn>
+        </div>
       </div>
 
       <ConfirmDialog

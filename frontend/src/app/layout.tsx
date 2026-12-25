@@ -1,29 +1,33 @@
 import type { Metadata } from "next";
-import { Manrope, Space_Grotesk } from "next/font/google";
+import { IBM_Plex_Mono, Nunito } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
 
 /*
-  Tasarım dilinin tipografisi. next/font ile yükleniyor: fontlar derleme
-  sırasında indirilip kendi alanımızdan sunulur, çalışma zamanında Google'a
-  istek gitmez ve düzen kayması (layout shift) olmaz.
+  Tipografi: Nunito gövde ve başlık, IBM Plex Mono arıza kodu ve sayı.
+  Palet PostHog'dan (bkz. globals.css); onun fontu RoundHog lisanslı ve
+  açık kaynak depoda dağıtılamaz, Nunito yuvarlak hatlı OFL karşılığı.
+  latin-ext: Türkçe ş/ğ/ı/İ. next/font: derleme sırasında indirilir,
+  çalışma zamanında Google'a istek gitmez.
 */
-const manrope = Manrope({
-  subsets: ["latin", "latin-ext"], // latin-ext: Türkçe ş/ğ/ı/İ karakterleri
-  variable: "--font-manrope",
+const nunito = Nunito({
+  subsets: ["latin", "latin-ext"],
+  weight: ["500", "600", "700", "800"],
+  variable: "--font-nunito",
   display: "swap",
 });
 
-const spaceGrotesk = Space_Grotesk({
+const plexMono = IBM_Plex_Mono({
   subsets: ["latin", "latin-ext"],
-  variable: "--font-space-grotesk",
+  weight: ["400", "500", "600"],
+  variable: "--font-plex-mono",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Otorika — Araç sağlığı ve kronik arıza platformu",
+  title: "Otorika — İkinci el araç almadan önce",
   description:
-    "İkinci el alırken aracın bilinen kronik arızalarını, arıza kodlarının anlamını ve bakım geçmişini tek yerde gör.",
+    "İkinci el araç almadan önce o modelin bilinen kronik arızalarını, resmî muayene istatistiklerini ve arıza kodlarının anlamını gör. Açık kaynak.",
 };
 
 export default function RootLayout({
@@ -34,10 +38,9 @@ export default function RootLayout({
   return (
     <html
       lang="tr"
-      // Uygulama tek koyu tema üzerine tasarlandı; tarayıcının form
-      // kontrolleri ve kaydırma çubuğu da koyu render edilsin diye
-      // color-scheme'i açıkça bildiriyoruz.
-      className={`h-full antialiased ${manrope.variable} ${spaceGrotesk.variable}`}
+      className={`h-full antialiased ${nunito.variable} ${plexMono.variable}`}
+      // Tek koyu tema: tarayıcının form kontrolleri ve kaydırma çubuğu da
+      // koyu çizilsin.
       style={{ colorScheme: "dark" }}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">

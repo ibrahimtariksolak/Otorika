@@ -7,7 +7,6 @@ import { Autocomplete } from "@/components/ui/Autocomplete";
 import { TREE_BRANDS, enginesOf, modelsOf } from "@/lib/car-tree";
 import { NoDataNotice } from "@/components/NoDataNotice";
 import { Button } from "@/components/ui/Button";
-import { FadeIn, Stagger, StaggerItem } from "@/components/motion/FadeIn";
 import { ConfirmationBar } from "@/components/ConfirmationBar";
 import { api, ApiError } from "@/lib/api";
 import type { ChronicIssue } from "@/types";
@@ -138,7 +137,7 @@ export default function ChronicIssuesPage() {
   return (
     <PublicPageShell>
         <div className="mx-auto max-w-3xl px-6 py-16">
-          <FadeIn>
+          <div>
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-brand bg-brand/10 border border-brand/20 px-3 py-1 rounded-full">
               <Database size={13} />
               Herkese açık — hesap gerekmez
@@ -150,9 +149,9 @@ export default function ChronicIssuesPage() {
               Marka, model ve motor seç; o araçta kayıtlı bilinen kronik arızaları
               gör. Her kaydın kaynağı görünür.
             </p>
-          </FadeIn>
+          </div>
 
-          <FadeIn delay={0.14} className="mt-8">
+          <div className="mt-8">
             <form onSubmit={onFilterSubmit} className="grid gap-4 sm:grid-cols-3">
                 <Autocomplete
                   label="Marka"
@@ -202,7 +201,7 @@ export default function ChronicIssuesPage() {
               Ara
             </Button>
           </form>
-          </FadeIn>
+          </div>
 
           {error && <p className="mt-4 text-sm text-danger">{error}</p>}
 
@@ -223,13 +222,13 @@ export default function ChronicIssuesPage() {
               {results.length === 0 ? (
                 <NoDataNotice headline="Bu marka/model için kayıtlı kronik arıza bulunamadı." />
               ) : (
-                <Stagger className="flex flex-col gap-4">
+                <div className="flex flex-col gap-4">
                   {results.map((issue) => (
-                    <StaggerItem key={issue.id}>
+                    <div key={issue.id}>
                       <IssueCard issue={issue} />
-                    </StaggerItem>
+                    </div>
                   ))}
-                </Stagger>
+                </div>
               )}
             </div>
           )}

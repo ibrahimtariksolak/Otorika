@@ -3,7 +3,6 @@ import type {
   ChronicIssue,
   ChronicIssueMatch,
   ConfirmationStats,
-  DiagnosisResult,
   DtcResult,
   HealthPassport,
   IssueReport,
@@ -15,7 +14,6 @@ import type {
   NewsItemAdmin,
   NewsItemWrite,
   NewsKind,
-  QuickDiagnosisResult,
   ReportQuery,
   TopQueriedVehicle,
   User,
@@ -145,39 +143,13 @@ export const api = {
       token,
     }),
 
-  /** Aracı ve ona bağlı bakım/teşhis kayıtlarını siler. Geri alınamaz. */
+  /** Aracı ve ona bağlı bakım kayıtlarını siler. Geri alınamaz. */
   deleteVehicle: (id: string, token: string) =>
     request<void>(`/vehicles/${id}`, { method: "DELETE", token }),
 
-  createDiagnosis: (data: { vehicle_id: string; user_description: string }, token: string) =>
-    request<DiagnosisResult>("/diagnosis", {
-      method: "POST",
-      body: JSON.stringify(data),
-      token,
-    }),
-
-  /**
-   * Garaja araç eklemeden, girişsiz teşhis. Token BİLEREK alınmıyor:
-   * sonuç hiçbir hesaba bağlanmıyor ve kaydedilmiyor.
-   */
-  quickDiagnosis: (data: {
-    brand: string;
-    model: string;
-    engine_code?: string;
-    year?: number;
-    mileage_km?: number;
-    user_description: string;
-  }) =>
-    request<QuickDiagnosisResult>("/diagnosis/quick", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  getDiagnosis: (id: string, token: string) =>
-    request<DiagnosisResult>(`/diagnosis/${id}`, { token }),
-
-  listDiagnoses: (vehicleId: string, token: string) =>
-    request<DiagnosisResult[]>(`/diagnosis?vehicle_id=${vehicleId}`, { token }),
+  // Teşhis uçları (POST /diagnosis, /diagnosis/quick) LLM'e bağlı ve
+  // varsayılan olarak kapalı (backend: Settings.llm_enabled). Arayüz bu
+  // sürümde teşhis göstermiyor; istemci fonksiyonları da bu yüzden yok.
 
   getHealthPassport: (vehicleId: string, token: string) =>
     request<HealthPassport>(`/health-passport/${vehicleId}`, { token }),
@@ -339,16 +311,6 @@ export const api = {
       method: "DELETE",
       token,
     }),
-
-  deleteDiagnosis: (vehicleId: string, diagnosisId: string, token: string) =>
-    request<void>(`/diagnosis/${diagnosisId}?vehicle_id=${vehicleId}`, {
-      method: "DELETE",
-      token,
-    }),
-
-  /** Aracın tüm teşhis geçmişini siler. */
-  clearDiagnoses: (vehicleId: string, token: string) =>
-    request<void>(`/diagnosis?vehicle_id=${vehicleId}`, { method: "DELETE", token }),
 
   // --- Yönetici paneli ---
   // Bu çağrıların hepsi backend'de `require_admin` ile korunuyor;

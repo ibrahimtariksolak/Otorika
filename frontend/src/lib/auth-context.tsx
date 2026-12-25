@@ -33,6 +33,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const stored = window.localStorage.getItem(TOKEN_KEY);
     if (stored) {
+      // localStorage dış bir sistem; ilk render'da okunamaz (SSR'da yok,
+      // lazy useState hidrasyon uyuşmazlığı yaratır). Mount'ta bir kez
+      // okumak kuralın meşru saydığı "dış sistemle eşitleme".
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setToken(stored);
     } else {
       setLoading(false);

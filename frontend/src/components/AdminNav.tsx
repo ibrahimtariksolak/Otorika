@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { Wordmark } from "@/components/Logo";
 import { usePathname } from "next/navigation";
-import { ExternalLink, LayoutDashboard, LogOut, Inbox, Newspaper, ShieldCheck } from "lucide-react";
+import { ExternalLink, LayoutDashboard, LogOut, Inbox, Newspaper } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
 const LINKS = [
@@ -25,23 +26,16 @@ export function AdminNav() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-brand/25 bg-surface/90 backdrop-blur">
+    <header className="border-b border-border bg-surface">
       {/* Üstteki ince marka şeridi: kullanıcı arayüzünde yok, buranın
           farklı bir alan olduğunu ilk bakışta söyler. */}
-      <div className="h-1 w-full bg-brand" />
+      <div className="h-[3px] w-full bg-mark" />
 
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-6">
         <div className="flex items-center gap-6">
-          <Link href="/admin" className="flex items-center gap-2 shrink-0">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-strong to-brand-deep text-on-brand shadow-glow">
-              <ShieldCheck size={17} />
-            </span>
-            <span className="font-display font-semibold">
-              Otorika
-              <span className="ml-1.5 rounded bg-brand/12 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-brand align-middle">
-                YÖNETİCİ
-              </span>
-            </span>
+          <Link href="/admin" className="flex shrink-0 items-center gap-3 text-ink">
+            <Wordmark className="h-[13px] w-auto" />
+            <span className="eyebrow">Yönetim</span>
           </Link>
 
           <nav className="hidden items-center gap-1 sm:flex">
@@ -53,7 +47,7 @@ export function AdminNav() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
                     active
                       ? "bg-brand/10 font-medium text-brand"
                       : "text-foreground-muted hover:text-foreground"
@@ -106,7 +100,7 @@ export function AdminNav() {
             <Link
               key={link.href}
               href={link.href}
-              className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors ${
+              className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors ${
                 active ? "bg-brand/10 font-medium text-brand" : "text-foreground-muted"
               }`}
             >

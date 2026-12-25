@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import { ChevronRight, Info, ScanLine, Search } from "lucide-react";
 import { PublicPageShell } from "@/components/PublicPageShell";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Autocomplete } from "@/components/ui/Autocomplete";
-import { FadeIn } from "@/components/motion/FadeIn";
 import { api, ApiError } from "@/lib/api";
 import { TREE_BRANDS, modelsOf } from "@/lib/car-tree";
 import type { DtcResult } from "@/types";
@@ -18,12 +18,38 @@ const URGENCY_META: Record<string, { label: string; className: string }> = {
 };
 
 export default function DtcPage() {
-  const [code, setCode] = useState("");
+  // useSearchParams statik sayfada Suspense sınırı ister.
+  return (
+    <Suspense>
+      <DtcContent />
+    </Suspense>
+  );
+}
+
+function DtcContent() {
+  const searchParams = useSearchParams();
+  const [code, setCode] = useState(() => (searchParams.get("code") ?? "").toUpperCase());
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
   const [result, setResult] = useState<DtcResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  // `/dtc?code=P0299` paylaşılabilir bağlantı: kodu kendiliğinden çöz.
+  useEffect(() => {
+    const initial = searchParams.get("code");
+    if (!initial) return;
+    let cancelled = false;
+    api
+      .lookupDtc({ code: initial })
+      .then((data) => !cancelled && setResult(data))
+      .catch((err) =>
+        !cancelled && setError(err instanceof ApiError ? err.message : "Kod çözümlenemedi.")
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -53,16 +79,16 @@ export default function DtcPage() {
   return (
     <PublicPageShell>
         <div className="mx-auto max-w-3xl px-6 py-12">
-          <FadeIn>
+          <div>
             <h1 className="font-display text-3xl font-semibold tracking-tight">Arıza kodu sorgula</h1>
             <p className="mt-2 leading-relaxed text-foreground-muted">
               OBD cihazının okuduğu arıza kodunu gir; ne anlama geldiğini, olası
               nedenlerini ve aciliyetini gör. Marka/model de girersen o araçta bilinen
               kronik arızalarla eşleştirilir.
             </p>
-          </FadeIn>
+          </div>
 
-          <FadeIn delay={0.08}>
+          <div>
             <form onSubmit={onSubmit} className="card mt-8 p-6">
               <Input
                 label="Arıza kodu"
@@ -101,14 +127,14 @@ export default function DtcPage() {
                 Kodu çöz
               </Button>
             </form>
-          </FadeIn>
+          </div>
 
           {result && (
             <div className="mt-10 flex flex-col gap-4">
-              <FadeIn>
+              <div>
                 <div className="card p-6">
                   <div className="flex flex-wrap items-start gap-4">
-                    <span className="rounded-lg border border-brand/20 bg-brand/10 px-3.5 py-2 font-mono text-base font-bold tracking-wider text-brand shadow-sm">
+                    <span className="rounded-md border border-brand/20 bg-brand/10 px-3.5 py-2 font-mono text-base font-bold tracking-wider text-brand">
                       {result.code}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -144,7 +170,7 @@ export default function DtcPage() {
                   {/* Kodun sözlükte olup olmadığını açıkça söylüyoruz: yapısal
                       bir çıkarımı kesin bilgi gibi sunmak kullanıcıyı yanıltır. */}
                   {!result.is_known && (
-                    <div className="mt-4 flex gap-2 rounded-lg bg-accent/10 px-3 py-2.5">
+                    <div className="mt-4 flex gap-2 rounded-md bg-accent/10 px-3 py-2.5">
                       <Info size={15} className="mt-0.5 shrink-0 text-accent" />
                       <p className="text-xs leading-relaxed text-foreground-muted">
                         Bu kodun ayrıntılı açıklaması sözlüğümüzde yok. Yukarıdaki bilgi,
@@ -154,10 +180,10 @@ export default function DtcPage() {
                     </div>
                   )}
                 </div>
-              </FadeIn>
+              </div>
 
               {result.common_causes.length > 0 && (
-                <FadeIn>
+                <div>
                   <div className="card p-6">
                     <h3 className="font-display font-semibold">Yaygın nedenler</h3>
                     <ul className="mt-4 flex flex-col gap-2.5">
@@ -172,11 +198,11 @@ export default function DtcPage() {
                       ))}
                     </ul>
                   </div>
-                </FadeIn>
+                </div>
               )}
 
               {result.related_issues.length > 0 && (
-                <FadeIn>
+                <div>
                   <div className="card p-6">
                     <div className="flex items-start gap-3">
                       <ScanLine size={18} className="mt-0.5 text-brand" />
@@ -207,7 +233,7 @@ export default function DtcPage() {
                       ))}
                     </div>
                   </div>
-                </FadeIn>
+                </div>
               )}
             </div>
           )}

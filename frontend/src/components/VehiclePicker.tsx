@@ -182,7 +182,7 @@ export function VehiclePicker({
             <select
               value={value.year}
               onChange={(e) => onChange({ ...value, year: e.target.value })}
-              className="w-full rounded-lg border border-border-strong bg-surface-sunken px-3.5 py-2.5 text-sm shadow-[inset_0_1px_2px_rgba(0,0,0,0.3)] outline-none transition-all focus:border-brand focus:shadow-[inset_0_1px_2px_rgba(0,0,0,0.3),0_0_0_3px_rgba(0,227,160,0.15)]"
+              className="w-full rounded border border-border-strong bg-surface px-3 py-2 text-sm outline-none transition-colors focus:border-ink"
             >
               <option value="">Yıl seçin</option>
               {years.map((year) => (
@@ -212,7 +212,7 @@ export function VehiclePicker({
               placeholder="Model yılı giriniz (ör. 2018)"
               value={value.year}
               onChange={(e) => onChange({ ...value, year: e.target.value })}
-              className="w-full rounded-lg border border-border bg-surface-sunken px-3.5 py-2.5 text-sm shadow-[inset_0_1px_2px_rgba(0,0,0,0.3)] outline-none transition-all focus:border-brand focus:shadow-[inset_0_1px_2px_rgba(0,0,0,0.3),0_0_0_3px_rgba(0,227,160,0.15)]"
+              className="w-full rounded border border-border-strong bg-surface px-3 py-2 text-sm outline-none transition-colors focus:border-ink"
             />
             <p className="mt-1 text-xs text-foreground-dim">
               {MIN_MODEL_YEAR}–{maxModelYear()} arası bir yıl girin.

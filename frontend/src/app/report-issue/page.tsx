@@ -16,7 +16,6 @@ import {
   CAR_MODELS,
   ENGINE_CODES,
 } from "@/lib/car-data";
-import { FadeIn, Stagger, StaggerItem } from "@/components/motion/FadeIn";
 import type { IssueReport } from "@/types";
 
 const MIN_DESCRIPTION = 20;
@@ -113,8 +112,8 @@ function ReportIssueContent() {
       subtitle="Yaşadığın kronik arızayı paylaş; moderasyondan sonra veritabanına eklenir."
     >
       <div className="max-w-2xl">
-          <FadeIn>
-            <div className="flex gap-3 rounded-xl border border-border bg-surface p-4 shadow-sm">
+          <div>
+            <div className="flex gap-3 rounded-md border border-border bg-surface p-4">
               <ShieldQuestion size={18} className="mt-0.5 shrink-0 text-foreground-muted" />
               <p className="text-sm text-foreground-muted leading-relaxed">
                 Doğrulanmamış bildirimler arama sonuçlarında görünmez. Bu, veritabanının
@@ -122,9 +121,9 @@ function ReportIssueContent() {
                 doğrulanmış kayıtlar bağlam olarak verilir.
               </p>
             </div>
-          </FadeIn>
+          </div>
 
-          <FadeIn delay={0.08}>
+          <div>
             <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <Autocomplete
@@ -208,7 +207,7 @@ function ReportIssueContent() {
                 Bildirimi gönder
               </Button>
             </form>
-          </FadeIn>
+          </div>
 
           <section className="mt-12">
             <h2 className="font-display font-semibold">Bildirimlerim</h2>
@@ -217,12 +216,12 @@ function ReportIssueContent() {
                 Henüz bir bildirim göndermedin.
               </p>
             ) : (
-              <Stagger className="mt-4 flex flex-col gap-3">
+              <div className="mt-4 flex flex-col gap-3">
                 {reports.map((report) => {
                   const status = statusOf(report);
                   return (
-                    <StaggerItem key={report.id}>
-                      <div className="rounded-xl border border-border bg-surface p-4 shadow-sm transition-shadow hover:shadow-md">
+                    <div key={report.id}>
+                      <div className="rounded-md border border-border bg-surface p-4 transition-shadow">
                         <div className="flex items-start justify-between gap-4">
                           <div className="min-w-0">
                             <p className="text-sm font-medium">
@@ -248,10 +247,10 @@ function ReportIssueContent() {
                         </p>
                         <p className="mt-2 text-xs text-foreground-muted">{status.hint}</p>
                       </div>
-                    </StaggerItem>
+                    </div>
                   );
                 })}
-              </Stagger>
+              </div>
             )}
           </section>
         </div>

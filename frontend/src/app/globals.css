@@ -3,76 +3,80 @@
 /*
   Otorika tasarım dili — web.
 
-  Kaynak: "Otorika Web" tasarım dosyası (1440×900). Palet mobil uygulamayla
-  BİREBİR aynı (bkz. mobile/lib/core/theme/app_theme.dart); iki platformun
-  aynı marka kimliğini kullanması için değerler tek tek eşleştirildi.
+  Yapı (buton biçimi, köşe, boşluk, tip ölçüsü) posthog.com'un ölçülmüş
+  tasarım sisteminden (21st.dev analizi, 2026-12-19): 6px kart / 8px buton,
+  1px çizgiler, çerçeveli dolgu buton. Renkler ise ana sayfa shader'ının
+  sıcak ailesinden (aşağıda). Logo, ad ve
+  metin alınmadı -- yalnızca renk, tip ölçüsü, buton, köşe ve boşluk.
+  Logonun yeşili (#2EE59D) yalnızca logoda yaşar (components/Logo.tsx).
+  Mobil palet BİREBİR aynı (mobile/lib/core/theme/app_theme.dart).
 
-  Tek KOYU tema. Açık tema bilinçli olarak yok: tasarımın açık tema
-  karşılığı olmadığı için türetilmiş bir açık tema, tasarımla birebir
-  olmayan bir yorum olurdu. (Eskiden prefers-color-scheme ile iki tema
-  vardı; kaldırıldı.)
+  Neden önceki tema gitti: neon zümrüt, parlama gölgeleri, radyal
+  gradyanlı zemin ve her şeyde giriş animasyonu "yapay zekâ ile üretilmiş
+  site" kalıbının ta kendisiydi.
+
+  Kurallar (yeni bir bileşen yazarken):
+  - Gradyan, bulanık cam, parlama YOK. Ayrım 1px çizgi ve boşlukla.
+    Gölge yalnızca "yüzen" pencere/kartta (--shadow-float), başka yerde değil.
+  - Köşe: kart 6px (rounded-md), buton 8px (rounded-lg).
+  - Turuncu (--primary) dolgu ve işaret içindir; metin vurgusu ve
+    bağlantı --brand (açık turuncu).
+  - Hareketli zemin (WavesBackground) yalnızca ana sayfanın üst bandında.
+  - Sayılar ve arıza kodları monospace, tabular.
 */
 :root {
-  /* Zemin ve yüzeyler */
-  --background: #0b0f14;
-  --surface: #111820;
-  --surface-raised: #141c23;
-  --surface-sunken: #171f27;
-  --surface-edge: #0d1318;
+  /* KOYU tema, sıcak ve yumuşak (2026-12-25 kararı). Tüm renkler ana
+     sayfadaki "Waves" shader'ının ailesinden türetildi (#160B0B kahve-siyah,
+     #C2402A kiremit, #F49D37 turuncu, #FFE8C2 krem): zemin, metin, buton ve
+     hareketli bant tek bir renk ailesinde buluşsun diye. Önceki adaçayı
+     tonlu nötrler turuncu bantla çatışıyordu. Logonun yeşili bilinçli
+     olarak bu ailenin dışında kalan tek renk (marka kimliği).
+     Tüm metin renkleri --surface üzerinde AA (>=4.5:1). */
 
-  /* Marka vurgusu: neon zümrüt */
-  --brand: #00e3a0;
-  --brand-strong: #5cffd0;
-  --brand-deep: #00c2c7;
-  /* Vurgu üzerine gelen metin. Beyaz DEĞİL — neon zümrüt üzerinde beyaz
-     okunmuyor, tasarımda koyu yeşil-siyah kullanılmış. */
-  --on-brand: #04120d;
+  /* Zemin ve yüzeyler: kahve tonlu kömür */
+  --background: #17120f;
+  --surface: #1f1915;
+  --surface-raised: #261f1a;
+  --surface-sunken: #120e0c;
+  --surface-edge: #1c1613;
 
-  /* Semantik */
-  --info: #3da5ff;
-  --accent: #ffb020; /* uyarı */
-  --danger: #ff5c5c;
-  /* success ayrı bir renk değil: tasarımda "iyi" durum da marka vurgusuyla
-     gösteriliyor. Ayrı bir yeşil eklemek iki farklı yeşil demek olurdu. */
-  --success: #00e3a0;
+  /* "Mürekkep": logo ve en güçlü metin -- kremin yumuşatılmışı */
+  --ink: #f1e6d6;
+  --on-ink: #17120f;
+
+  /* Birincil eylem: shader turuncusunun yumuşatılmışı, koyu etiket */
+  --primary: #e09543;
+  --primary-hover: #eba65a;
+  --primary-edge: #b8722a;
+  --on-primary: #1a120d;
+
+  /* İşaret (etkin menü çizgisi, bölüm işareti) */
+  --mark: #e09543;
+
+  /* Metin vurgusu / bağlantı */
+  --brand: #f0b878;
+  --brand-strong: #f6cb98;
+  --on-brand: #1a120d;
+
+  /* Semantik -- aynı sıcak aileden; mavi yalnızca bilgi için, soluk */
+  --info: #9fb4d4;
+  --accent: #e9b35f; /* uyarı */
+  --danger: #e2735e; /* kiremitin açığı */
+  --success: #a9c48a;
 
   /* Metin */
-  --foreground: #e8eef2;
-  --foreground-secondary: #a9b7c2;
-  --foreground-muted: #8a99a6;
-  --foreground-dim: #6e7d89;
-  --foreground-faint: #5e6c78;
+  --foreground: #ece2d3;
+  --foreground-secondary: #d2c5b3;
+  --foreground-muted: #ab9f8f;
+  --foreground-dim: #978b7c;
+  --foreground-faint: #665d53; /* yalnızca dekoratif */
 
-  /* Çizgiler: düz gri değil, beyazın düşük opaklıklı hali — yüzey rengi
-     değiştiğinde kenarlık da uyum sağlıyor. */
-  --border: rgba(255, 255, 255, 0.06);
-  --border-strong: rgba(255, 255, 255, 0.08);
+  /* Çizgiler */
+  --border: #322a24;
+  --border-strong: #43392f;
 
-  /* Yerleşim ölçüleri (tasarımdan) */
-  --sidebar-width: 248px;
-  --topbar-height: 76px;
-
-  /* Gölgeler: saf siyah değil, zeminin kendisinden türetilmiş -- düz
-     #000 gölgesi koyu yüzeyde ya görünmez ya da lekeli duruyordu. Her
-     kademe bir öncekinden daha yayılmış ve daha soluk; kartların
-     "havada durduğu" hissi buradan geliyor, tek bir border'dan değil. */
-  --shadow-color: 4 8 14;
-  --elevation-sm: 0 1px 2px rgb(var(--shadow-color) / 0.4);
-  --elevation-md: 0 6px 16px -4px rgb(var(--shadow-color) / 0.45),
-    0 2px 6px -2px rgb(var(--shadow-color) / 0.35);
-  --elevation-lg: 0 20px 40px -12px rgb(var(--shadow-color) / 0.55),
-    0 8px 16px -8px rgb(var(--shadow-color) / 0.4);
-  /* Yükseltilmiş yüzeylerin üst kenarına ince bir ışık çizgisi -- fiziksel
-     bir kaynaktan aydınlanıyormuş hissi verir, tasarımdaki cam/metal
-     hissini tek renkli bir dolgudan çok daha iyi taşır. */
-  --inset-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
-
-  /* Marka rengiyle parlama: birincil eylemler ve aktif durumlar için.
-     Neon zümrüt zaten kendinden ışık saçıyormuş gibi tasarlanmış;
-     düz bir hover renginden çok, çevresine ışık taşıran bir buton bu
-     hissi taşır. */
-  --glow-brand: 0 0 0 1px rgba(0, 227, 160, 0.18), 0 8px 24px -6px rgba(0, 227, 160, 0.35);
-  --glow-brand-lg: 0 0 0 1px rgba(0, 227, 160, 0.22), 0 16px 40px -8px rgba(0, 227, 160, 0.45);
+  /* Yüzen pencere gölgesi (tek gölge tarifi) */
+  --shadow-float: 0 12px 32px -12px rgba(0, 0, 0, 0.65);
 }
 
 @theme inline {
@@ -81,8 +85,15 @@
   --color-surface-raised: var(--surface-raised);
   --color-surface-sunken: var(--surface-sunken);
   --color-surface-edge: var(--surface-edge);
-  /* Geriye dönük uyumluluk: mevcut sayfalar `surface-muted` kullanıyor. */
-  --color-surface-muted: var(--surface-raised);
+  --color-surface-muted: var(--surface-sunken);
+
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-mark: var(--mark);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-edge: var(--primary-edge);
+  --color-on-primary: var(--on-primary);
 
   --color-foreground: var(--foreground);
   --color-foreground-secondary: var(--foreground-secondary);
@@ -95,7 +106,7 @@
 
   --color-brand: var(--brand);
   --color-brand-strong: var(--brand-strong);
-  --color-brand-deep: var(--brand-deep);
+  --color-brand-deep: var(--brand-strong);
   --color-on-brand: var(--on-brand);
 
   --color-info: var(--info);
@@ -103,144 +114,114 @@
   --color-success: var(--success);
   --color-danger: var(--danger);
 
-  /* Tipografi: başlıklar ve sayılar Space Grotesk (dar, teknik),
-     gövde metni Manrope (yüksek okunurluk). Değişkenler app/layout.tsx
-     içinde next/font ile bağlanıyor. */
-  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  /* Tek aile: Nunito (gövde ve başlık), Plex Mono (kod ve sayı).
+     PostHog'un RoundHog'u lisanslı, dağıtılamaz; Nunito yuvarlak hatlı,
+     OFL lisanslı ve latin-ext ile Türkçe karakterleri eksiksiz taşıyor.
+     Değişkenler app/layout.tsx içinde next/font ile bağlanıyor. */
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", monospace;
+  --font-display: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
 
-  /* Gölge ölçeği: Tailwind'in shadow-sm/md/lg/glow/glow-lg sınıfları
-     buradan üretiliyor, böylece bileşenler ham rgb() yerine tutarlı bir
-     isimle gölge alıyor. */
-  --shadow-sm: var(--elevation-sm);
-  --shadow-md: var(--elevation-md);
-  --shadow-lg: var(--elevation-lg);
-  --shadow-glow: var(--glow-brand);
-  --shadow-glow-lg: var(--glow-brand-lg);
+  /* Gölge kullanılmıyor; eski sınıflar kalırsa hiçbir şey çizmesin. */
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: var(--shadow-float);
+  --shadow-glow: none;
+  --shadow-glow-lg: none;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
-  position: relative;
 }
 
-/* Zemin ambiyansı: iki soluk radyal ışık (marka yeşili + info mavisi) ve
-   ince bir tane dokusu. Düz #0b0f14 tek renk olarak teknik olarak doğru
-   ama gözle "ucuz" duruyordu -- premium koyu arayüzlerin çoğu (Linear,
-   Vercel) zemini asla tam düz bırakmaz. Sabit konumlu, tıklamayı
-   engellemiyor, sayfa kaydıkça yeniden boyanmıyor (performans). */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(1200px 600px at 12% -10%, rgba(0, 227, 160, 0.07), transparent 60%),
-    radial-gradient(900px 500px at 100% 0%, rgba(61, 165, 255, 0.05), transparent 55%);
-}
-
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.5;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/></svg>");
-}
-
-/* Gerçek içerik, ambiyans katmanlarının üstünde kalsın diye. */
-body > * {
-  position: relative;
-  z-index: 1;
-}
-
-/* Başlıklar ve sayısal değerler için yardımcı sınıf. Tasarımda tüm
-   başlıklar ve rakamlar bu fontta ve negatif harf aralığıyla yazılmış.
-   tabular-nums: km/yıl gibi rakamlar yan yana geldiğinde (ör. liste
-   içinde) hizası kaymasın -- orantılı rakam genişliği sayı tablolarında
-   göze "titriyormuş" gibi görünür. */
+/* Başlık ve sayılar: aynı aile, sıkı harf aralığı, tabular rakam --
+   km/yıl/kayıt sayısı alt alta geldiğinde hiza kaymasın. */
 .font-display {
-  font-family: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
-  letter-spacing: -0.3px;
+  font-family: var(--font-sans);
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
-/* Kart yüzeyleri için tek ortak tarif. Önceden her sayfa kendi
-   `rounded-[22px] border border-border bg-surface p-5` dizisini elle
-   tekrarlıyordu; gölge/hover davranışı da yerden yere sapıyordu. Yeni
-   yüzeyler bu sınıfı kullanmalı. */
+.font-mono,
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Kart: sıcak kırık beyaz yüzey, tek çizgi. Gölge yok (bkz. kurallar). */
 .card {
-  border-radius: 22px;
+  border-radius: 6px;
   border: 1px solid var(--border);
-  background: linear-gradient(180deg, var(--surface-raised) 0%, var(--surface) 100%);
-  box-shadow: var(--elevation-md), var(--inset-highlight);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  background: var(--surface);
 }
-.card:hover {
-  border-color: rgba(0, 227, 160, 0.3);
-}
-
-/* Erişilebilir odak halkası: yalnızca klavye ile gezinirken görünür
-   (fare tıklamasında değil), böylece tasarımın temiz görünümü fareyle
-   kullanımda bozulmaz ama klavye kullanıcısı asla odağı kaybetmez. */
-:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
-  border-radius: 4px;
+a.card:hover,
+.card-link:hover {
+  border-color: var(--border-strong);
 }
 
-/* Bölüm üstü küçük etiket: "SAĞLIK PUANI" gibi. Tasarımın tekrar eden bir
-   kalıbı — büyük harf, geniş harf aralığı, soluk renk. */
-.overline {
-  font-size: 11px;
+/* Bölüm üstü küçük etiket. `overline` adı KULLANILMIYOR: Tailwind'in
+   aynı adlı yardımcısı (text-decoration: overline) metnin üstüne çizgi çekiyordu. */
+.eyebrow {
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--foreground-dim);
 }
 
-/* Kaydırma çubuğunu koyu temaya uydur — varsayılan açık gri çubuk koyu
-   yüzeylerde göze batıyor. */
-* {
-  scrollbar-color: var(--surface-sunken) transparent;
-  scrollbar-width: thin;
+/* Tek dekoratif öğe: bölüm etiketinin solunda kısa bir işaret. */
+.rule-mark {
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--mark);
+  vertical-align: middle;
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--mark) 45%, transparent);
 }
 
 /* Yazdırma: satın alma öncesi kontrol listesi kâğıda çıkarılıp ekspertize
-   götürülsün diye. Koyu tema kâğıtta hem okunaksız hem mürekkep israfı;
-   renk belirteçleri açık palete çevrilir, gezinme ve form gizlenir
-   (`print:hidden` ile işaretli öğeler). */
+   götürülsün diye. Tema zaten açık; yalnızca zemin beyaza çekilir,
+   gezinme ve form gizlenir (`print:hidden`). */
 @media print {
+  /* Kâğıtta koyu tema hem okunaksız hem mürekkep israfı: yazdırırken tüm
+     belirteçler açık palete döner, gezinme ve form gizlenir
+     (`print:hidden`). Kontrol listesi ekspertize kâğıtla gidiyor. */
   :root {
     --background: #ffffff;
     --surface: #ffffff;
-    --surface-raised: #f3f5f7;
+    --surface-raised: #ffffff;
     --surface-sunken: #ffffff;
     --surface-edge: #ffffff;
+    --ink: #111111;
     --foreground: #111111;
     --foreground-secondary: #333333;
     --foreground-muted: #444444;
     --foreground-dim: #555555;
-    --foreground-faint: #666666;
-    --border: #d0d5da;
-    --border-strong: #c0c6cc;
-    --brand: #00795a;
+    --border: #c8c8c8;
+    --border-strong: #b0b0b0;
+    --brand: #6b4500;
     --danger: #b42318;
-    --accent: #9a5b00;
+    --accent: #8a4b00;
+    --success: #2f6b2a;
   }
   body {
     background: #ffffff !important;
   }
   .card {
-    background: #ffffff !important;
-    box-shadow: none !important;
-    border: 1px solid var(--border) !important;
     break-inside: avoid;
   }
 }

@@ -8,7 +8,6 @@ import { AppShell } from "@/components/AppShell";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { Button } from "@/components/ui/Button";
-import { FadeIn, Stagger, StaggerItem } from "@/components/motion/FadeIn";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import type {
@@ -70,6 +69,8 @@ function MaintenanceContent() {
   }
 
   useEffect(() => {
+    // Veri çekme (dış sistem/API ile eşitleme); bkz. admin/moderation.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, vehicleId]);
@@ -169,7 +170,7 @@ function MaintenanceContent() {
   return (
     <AppShell title="Bakım geçmişi" subtitle="Yapılan bakımları, değişen parçaları ve masrafları kaydet.">
       <div className="max-w-3xl">
-          <FadeIn>
+          <div>
             <Link
               href={`/vehicles/${vehicleId}`}
               className="inline-flex items-center gap-1.5 text-sm text-foreground-muted transition-colors hover:text-foreground"
@@ -177,10 +178,10 @@ function MaintenanceContent() {
               <ArrowLeft size={15} />
               Araca dön
             </Link>
-          </FadeIn>
+          </div>
 
           {summary && summary.record_count > 0 && (
-            <FadeIn delay={0.08}>
+            <div>
               <div className="card mt-6 grid grid-cols-3 divide-x divide-border py-5">
                 <Metric label="Kayıt" value={String(summary.record_count)} />
                 <Metric
@@ -196,12 +197,12 @@ function MaintenanceContent() {
                   }
                 />
               </div>
-            </FadeIn>
+            </div>
           )}
 
           <div className="mt-6">
             {showForm ? (
-              <FadeIn>
+              <div>
                 <form onSubmit={onSubmit} className="card p-6">
                   <h2 className="font-display font-semibold">Bakım kaydı ekle</h2>
 
@@ -216,7 +217,7 @@ function MaintenanceContent() {
                         onChange={(e) =>
                           setForm({ ...form, type: e.target.value as MaintenanceTypeKey })
                         }
-                        className="rounded-lg border border-border bg-surface-sunken px-3.5 py-2.5 text-sm shadow-[inset_0_1px_2px_rgba(0,0,0,0.3)] outline-none transition-all focus:border-brand focus:shadow-[inset_0_1px_2px_rgba(0,0,0,0.3),0_0_0_3px_rgba(0,227,160,0.15)]"
+                        className="rounded border border-border-strong bg-surface px-3 py-2 text-sm outline-none transition-colors focus:border-ink"
                       >
                         {Object.entries(TYPE_LABELS).map(([key, label]) => (
                           <option key={key} value={key}>
@@ -290,7 +291,7 @@ function MaintenanceContent() {
                     </Button>
                   </div>
                 </form>
-              </FadeIn>
+              </div>
             ) : (
               <Button
                 onClick={() => {
@@ -309,7 +310,7 @@ function MaintenanceContent() {
 
           <section className="mt-8">
             {records.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-border-strong bg-surface/30 py-14 text-center">
+              <div className="rounded-md border border-dashed border-border-strong bg-surface/30 py-14 text-center">
                 <Wrench size={22} className="mx-auto text-foreground-muted" />
                 <p className="mt-3 font-display font-semibold">Henüz bakım kaydı yok</p>
                 <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-foreground-muted">
@@ -317,17 +318,17 @@ function MaintenanceContent() {
                 </p>
               </div>
             ) : (
-              <Stagger className="flex flex-col gap-3">
+              <div className="flex flex-col gap-3">
                 {records.map((record) => (
-                  <StaggerItem key={record.id}>
+                  <div key={record.id}>
                     <RecordCard
                       record={record}
                       onEdit={() => startEdit(record)}
                       onDelete={() => remove(record)}
                     />
-                  </StaggerItem>
+                  </div>
                 ))}
-              </Stagger>
+              </div>
             )}
           </section>
         </div>
@@ -354,7 +355,7 @@ function RecordCard({
   onDelete: () => void;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-4 shadow-sm transition-shadow hover:shadow-md">
+    <div className="rounded-md border border-border bg-surface p-4 transition-shadow">
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium">{record.title}</p>
         <div className="flex shrink-0 items-center gap-3">

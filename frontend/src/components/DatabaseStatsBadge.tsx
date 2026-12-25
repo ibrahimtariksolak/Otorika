@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 
 /**
@@ -34,14 +33,15 @@ export function DatabaseStatsBadge() {
   if (!stats || stats.issue_count === 0) return null;
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/20 bg-brand/10 px-3 py-1 text-xs font-medium text-brand shadow-[0_0_0_1px_rgba(0,227,160,0.06)]">
-      <span className="relative flex h-1.5 w-1.5">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-60" />
-        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand" />
+    <span className="inline-flex items-center gap-2 text-sm text-foreground-muted tabular">
+      <span aria-hidden className="h-2 w-2 bg-mark" />
+      <span>
+        <strong className="font-semibold text-foreground">
+          {stats.issue_count.toLocaleString("tr-TR")}
+        </strong>{" "}
+        kronik arıza kaydı ·{" "}
+        <strong className="font-semibold text-foreground">{stats.brand_count}</strong> marka
       </span>
-      <Sparkles size={13} />
-      {stats.issue_count.toLocaleString("tr-TR")} kronik arıza kaydı ·{" "}
-      {stats.brand_count} marka
     </span>
   );
 }

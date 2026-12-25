@@ -266,42 +266,6 @@ export interface TopQueriedVehicle {
   query_count: number;
 }
 
-export interface DiagnosisResult {
-  id: string;
-  vehicle_id: string;
-  user_description: string;
-  matched_chronic_issue_id: string | null;
-  matched_chronic_issue: ChronicIssue | null;
-  llm_diagnosis: string | null;
-  probable_causes: string[] | null;
-  confidence: "low" | "medium" | "high" | null;
-  based_on_known_chronic_issue: boolean | null;
-  estimated_cost_min_try: number | null;
-  estimated_cost_max_try: number | null;
-  urgency_level: string | null;
-  status: "pending" | "completed" | "failed";
-}
-
-/**
- * Teşhis sonucunun ekranda gösterilen kısmı. Kayıtlı teşhis (DiagnosisResult)
- * ve kaydedilmeyen hızlı teşhis aynı görünümü paylaşır.
- */
-export type DiagnosisView = Pick<
-  DiagnosisResult,
-  | "status"
-  | "llm_diagnosis"
-  | "probable_causes"
-  | "confidence"
-  | "based_on_known_chronic_issue"
-  | "estimated_cost_min_try"
-  | "estimated_cost_max_try"
-  | "urgency_level"
-  | "matched_chronic_issue"
->;
-
-/** Garaja eklenmeden alınan teşhis. `id` yok: hiçbir şey saklanmaz. */
-export type QuickDiagnosisResult = DiagnosisView;
-
 export interface HealthPassport {
   id: string;
   vehicle_id: string;

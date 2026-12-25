@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, ClipboardList } from "lucide-react";
 import { PublicPageShell } from "@/components/PublicPageShell";
-import { FadeIn } from "@/components/motion/FadeIn";
 import { Chip } from "@/components/ui/Chip";
 import {
   NEWS_KIND_LABEL,
@@ -50,7 +49,7 @@ export default function NewsDetailPage() {
         {item === null && <p className="mt-10 text-foreground-muted">Haber bulunamadı.</p>}
 
         {item && (
-          <FadeIn className="mt-6">
+          <div className="mt-6">
             <div className="flex flex-wrap items-center gap-2">
               <Chip label={NEWS_KIND_LABEL[item.kind]} />
               {(item.brand || item.model) && (
@@ -86,7 +85,7 @@ export default function NewsDetailPage() {
                 </span>
               </Link>
             )}
-          </FadeIn>
+          </div>
         )}
       </div>
     </PublicPageShell>

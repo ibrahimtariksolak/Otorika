@@ -21,7 +21,7 @@ export function NoDataNotice({
   headline?: string;
 }) {
   return (
-    <div className="flex gap-3 rounded-xl border border-accent/20 bg-accent/5 p-4 shadow-sm">
+    <div className="flex gap-3 rounded-md border border-accent/20 bg-accent/5 p-4">
       <Info size={16} className="mt-0.5 shrink-0 text-accent" />
       <div className="text-sm leading-relaxed text-foreground-muted">
         <p>{headline}</p>

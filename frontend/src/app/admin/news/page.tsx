@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
-import { FadeIn } from "@/components/motion/FadeIn";
 import { NEWS_KIND_LABEL, formatSourceDate } from "@/components/news/NewsCard";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -100,7 +99,7 @@ export default function AdminNewsPage() {
   return (
     <main className="flex-1">
       <div className="mx-auto max-w-5xl px-6 py-10">
-        <FadeIn className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="font-display text-2xl font-semibold tracking-tight">Haberler</h1>
             <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-foreground-muted">
@@ -114,7 +113,7 @@ export default function AdminNewsPage() {
               Yeni haber
             </Button>
           )}
-        </FadeIn>
+        </div>
 
         {error && <p className="mt-4 text-sm text-danger">{error}</p>}
 
@@ -126,7 +125,7 @@ export default function AdminNewsPage() {
                 id="kind"
                 value={editing.form.kind}
                 onChange={(e) => set("kind", e.target.value as NewsKind)}
-                className="rounded-lg border border-border bg-surface-sunken px-3.5 py-2.5 text-sm"
+                className="rounded border border-border-strong bg-surface px-3 py-2 text-sm"
               >
                 {(Object.keys(NEWS_KIND_LABEL) as NewsKind[]).map((k) => (
                   <option key={k} value={k}>{NEWS_KIND_LABEL[k]}</option>

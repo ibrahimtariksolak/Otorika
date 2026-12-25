@@ -101,13 +101,13 @@ export function Autocomplete({
         }}
         onFocus={() => !disabled && setOpen(true)}
         onKeyDown={onKeyDown}
-        className="rounded-lg border border-border bg-surface-sunken px-3.5 py-2.5 text-sm shadow-[inset_0_1px_2px_rgba(0,0,0,0.3)] outline-none transition-all focus:border-brand focus:shadow-[inset_0_1px_2px_rgba(0,0,0,0.3),0_0_0_3px_rgba(0,227,160,0.15)] disabled:cursor-not-allowed disabled:opacity-50"
+        className="rounded border border-border-strong bg-surface px-3 py-2 text-sm outline-none transition-colors focus:border-ink disabled:cursor-not-allowed disabled:opacity-50"
         autoComplete="off"
       />
       {open && !disabled && filtered.length > 0 && (
         <ul
           ref={listRef}
-          className="absolute top-full mt-1 w-full z-50 rounded-lg border border-border bg-surface-raised shadow-lg py-1 max-h-72 overflow-y-auto"
+          className="absolute top-full mt-1 w-full z-50 rounded border border-border-strong bg-surface py-1 max-h-72 overflow-y-auto"
         >
           {filtered.map((item, i) => (
             <li key={item}>

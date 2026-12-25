@@ -5,7 +5,6 @@ import { Check, Inbox, X } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { Button } from "@/components/ui/Button";
-import { FadeIn } from "@/components/motion/FadeIn";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import type { ModerationQueueItem } from "@/types";
@@ -41,21 +40,25 @@ export default function ModerationPage() {
   }, [token, filter]);
 
   useEffect(() => {
+    // Veri çekme: load() isteğe başlarken yükleniyor durumunu senkron
+    // set ediyor; kural bunu kademeli render sanıyor. Dış sistem (API)
+    // ile eşitleme, kuralın kapsamadığı meşru kullanım.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
 
   return (
     <main className="flex-1">
       <div className="mx-auto max-w-5xl px-6 py-10">
-        <FadeIn>
+        <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight">Moderasyon</h1>
           <p className="mt-1.5 text-sm leading-relaxed text-foreground-muted">
             Kullanıcı bildirimlerini incele. Onayladığın bildirim, düzenlediğin
             haliyle kronik arıza veritabanına eklenir ve anında aramalarda çıkar.
           </p>
-        </FadeIn>
+        </div>
 
-        <div className="mt-6 flex w-fit gap-1 rounded-lg bg-surface-muted p-1">
+        <div className="mt-6 flex w-fit gap-1 rounded-md bg-surface-muted p-1">
           {FILTERS.map((f) => (
             <button
               key={f.key}
@@ -83,7 +86,7 @@ export default function ModerationPage() {
               <div className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-brand" />
             </div>
           ) : reports.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border-strong bg-surface/30 py-16 text-center">
+            <div className="rounded-md border border-dashed border-border-strong bg-surface/30 py-16 text-center">
               <Inbox size={22} className="mx-auto text-foreground-muted" />
               <p className="mt-3 font-display font-semibold">
                 {filter === "pending"
@@ -318,7 +321,7 @@ function ReportCard({
                       confidence: e.target.value as "low" | "medium" | "high",
                     })
                   }
-                  className="rounded-lg border border-border bg-surface-sunken px-3.5 py-2.5 text-sm shadow-[inset_0_1px_2px_rgba(0,0,0,0.3)] outline-none transition-all focus:border-brand focus:shadow-[inset_0_1px_2px_rgba(0,0,0,0.3),0_0_0_3px_rgba(0,227,160,0.15)]"
+                  className="rounded border border-border-strong bg-surface px-3 py-2 text-sm outline-none transition-colors focus:border-ink"
                 >
                   <option value="low">Düşük</option>
                   <option value="medium">Orta</option>

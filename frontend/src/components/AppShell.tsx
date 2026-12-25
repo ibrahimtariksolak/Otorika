@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { LogOut, Sparkles } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { AuthGuard } from "@/components/AuthGuard";
 import { AppSidebar, MobileNavStrip } from "@/components/AppSidebar";
 import { useAuth } from "@/lib/auth-context";
@@ -12,7 +12,7 @@ interface AppShellProps {
   /** Üst çubuktaki başlık. Verilmezse çubuk yalnızca eylemleri gösterir. */
   title?: string;
   subtitle?: string;
-  /** Sağdaki birincil eylem. Verilmezse varsayılan "Yeni teşhis" gösterilir. */
+  /** Sağdaki birincil eylem. Verilmezse "Satın alma raporu" gösterilir. */
   action?: ReactNode;
 }
 
@@ -35,23 +35,22 @@ export function AppShellChrome({ children, title, subtitle, action }: AppShellPr
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileNavStrip />
 
-        <header className="print:hidden sticky top-0 z-30 flex min-h-[76px] flex-wrap items-center gap-4 border-b border-border bg-background/85 px-6 py-4 shadow-sm backdrop-blur-md lg:px-8">
+        <header className="print:hidden flex min-h-[64px] flex-wrap items-center gap-4 border-b border-border bg-surface px-6 py-3 lg:px-8">
           {title && (
             <div className="min-w-0">
-              <h1 className="font-display text-xl font-semibold">{title}</h1>
+              <h1 className="font-display text-lg font-semibold">{title}</h1>
               {subtitle && (
-                <p className="mt-0.5 text-sm text-foreground-muted">{subtitle}</p>
+                <p className="text-sm text-foreground-muted tabular">{subtitle}</p>
               )}
             </div>
           )}
 
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-2">
             {action ?? (
               <Link
                 href="/vehicle-report"
-                className="inline-flex h-[42px] items-center gap-2 rounded-xl bg-gradient-to-r from-brand to-brand-deep px-4 text-[13.5px] font-bold text-on-brand shadow-glow transition-all hover:shadow-glow-lg hover:opacity-95"
+                className="inline-flex h-9 items-center rounded-lg border border-primary-edge bg-primary px-3.5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover"
               >
-                <Sparkles size={15} />
                 Satın alma raporu
               </Link>
             )}
@@ -70,7 +69,7 @@ export function AppShellChrome({ children, title, subtitle, action }: AppShellPr
               }}
               aria-label="Çıkış yap"
               title="Çıkış yap"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-foreground-dim transition-colors hover:bg-danger/10 hover:text-danger"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded text-foreground-dim transition-colors hover:bg-surface-sunken hover:text-foreground"
             >
               <LogOut size={16} />
             </button>

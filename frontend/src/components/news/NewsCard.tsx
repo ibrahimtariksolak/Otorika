@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { AlertTriangle, CalendarClock, ExternalLink } from "lucide-react";
 import { Chip } from "@/components/ui/Chip";
-import { HoverLift } from "@/components/motion/HoverLift";
 import type { NewsItem, NewsKind } from "@/types";
 
 export const NEWS_KIND_LABEL: Record<NewsKind, string> = {
@@ -67,7 +66,7 @@ export function NewsCard({ item }: { item: NewsItem }) {
   const vehicle = [item.brand, item.model].filter(Boolean).join(" ");
   return (
     <Link href={`/news/${item.id}`} className="block">
-      <HoverLift className="card p-5">
+      <div className="card p-5">
         <div className="flex flex-wrap items-center gap-2">
           <Chip label={NEWS_KIND_LABEL[item.kind]} tone={KIND_TONE[item.kind]} />
           {vehicle && <span className="text-xs text-foreground-muted">{vehicle}</span>}
@@ -82,7 +81,7 @@ export function NewsCard({ item }: { item: NewsItem }) {
           <SourceLine item={item} withLink={false} />
           {isStalePrice(item) && <StalePriceNote />}
         </div>
-      </HoverLift>
+      </div>
     </Link>
   );
 }

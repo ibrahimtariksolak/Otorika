@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { AlertCircle, Car, Info } from "lucide-react";
 import { Chip } from "@/components/ui/Chip";
-import { HoverLift } from "@/components/motion/HoverLift";
 import type { Vehicle, VehicleReport } from "@/types";
 
 export type VehicleCardStatus = "pending" | "ready" | "unavailable";
@@ -27,8 +26,8 @@ interface VehicleCardProps {
 export function VehicleCard({ vehicle, status, report, href }: VehicleCardProps) {
   return (
     <Link href={href} className="block">
-      <HoverLift className="card p-5">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-brand/25 to-brand/5 text-brand ring-1 ring-brand/15">
+      <div className="card p-5">
+        <span className="flex h-11 w-11 items-center justify-center rounded-md text-brand ring-1 ring-brand/15">
           <Car size={19} />
         </span>
         <h3 className="mt-4 font-display text-base font-semibold">
@@ -51,7 +50,7 @@ export function VehicleCard({ vehicle, status, report, href }: VehicleCardProps)
         )}
 
         {status === "ready" && <VehicleCardBadges report={report} />}
-      </HoverLift>
+      </div>
     </Link>
   );
 }

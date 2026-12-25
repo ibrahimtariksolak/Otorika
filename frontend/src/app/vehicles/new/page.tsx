@@ -4,7 +4,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { VehicleForm, type VehicleFormValues } from "@/components/VehicleForm";
-import { FadeIn } from "@/components/motion/FadeIn";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
@@ -65,7 +64,7 @@ function NewVehicleContent() {
       subtitle="Marka/model/motor bilgisi kronik arıza eşleşmesi için kullanılır."
     >
       <div className="max-w-lg">
-        <FadeIn>
+        <div>
           <VehicleForm
             initial={initialFromQuery(new URLSearchParams(searchParams.toString()))}
             submitLabel="Aracı ekle"
@@ -73,7 +72,7 @@ function NewVehicleContent() {
             error={error}
             onSubmit={handleSubmit}
           />
-        </FadeIn>
+        </div>
       </div>
     </AppShell>
   );

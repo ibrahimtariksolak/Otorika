@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { Newspaper } from "lucide-react";
 import { PublicPageShell } from "@/components/PublicPageShell";
-import { FadeIn, Stagger, StaggerItem } from "@/components/motion/FadeIn";
 import { NEWS_KIND_LABEL, NewsCard } from "@/components/news/NewsCard";
 import { api } from "@/lib/api";
 import type { NewsItem, NewsKind } from "@/types";
@@ -39,7 +38,7 @@ export default function NewsPage() {
   return (
     <PublicPageShell>
       <div className="mx-auto max-w-3xl px-6 py-12">
-        <FadeIn>
+        <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-brand bg-brand/10 border border-brand/20 px-3 py-1 rounded-full">
             <Newspaper size={13} />
             Editoryal — her haberin kaynağı ve tarihi görünür
@@ -49,7 +48,7 @@ export default function NewsPage() {
             Geri çağırma duyuruları, yeni modeller ve fiyat/kampanya haberleri. Her
             haber yayından önce bir editör tarafından kontrol edilir.
           </p>
-        </FadeIn>
+        </div>
 
         <div className="mt-8 flex flex-wrap gap-2">
           {FILTERS.map((f) => (
@@ -83,13 +82,13 @@ export default function NewsPage() {
             </p>
           )}
           {ready && loaded.items && loaded.items.length > 0 && (
-            <Stagger className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4">
               {loaded.items.map((item) => (
-                <StaggerItem key={item.id}>
+                <div key={item.id}>
                   <NewsCard item={item} />
-                </StaggerItem>
+                </div>
               ))}
-            </Stagger>
+            </div>
           )}
         </div>
       </div>
