@@ -115,3 +115,54 @@ def test_dtc_endpoint_normalizes_lowercase(client):
     resp = client.get("/api/v1/dtc/p0420")
     assert resp.status_code == 200, resp.text
     assert resp.json()["code"] == "P0420"
+
+
+# --- Sözlük bütünlüğü -------------------------------------------------------
+# Sözlük katkıyla büyüyecek; bu testler katkı sırasında kolayca bozulan
+# kuralları sabitler (bkz. app/services/dtc_dictionary.py başlığı).
+
+from app.services.dtc_dictionary import KNOWN  # noqa: E402
+from app.services.dtc_service import DTC_PATTERN  # noqa: E402
+
+
+def test_dictionary_is_not_trivially_small():
+    # 17 koddan genişletildi; bir refactor sözlüğü sessizce boşaltırsa
+    # tüm "bilinen kod" testleri yapısal yola düşüp yine yeşil kalabilirdi.
+    assert len(KNOWN) >= 200
+
+
+def test_dictionary_contains_only_generic_codes():
+    # Üreticiye özel kodun (ikinci hane 1 ya da 3) tek bir anlamı yoktur.
+    offenders = [code for code in KNOWN if code[1] not in ("0", "2")]
+    assert offenders == []
+
+
+def test_every_dictionary_code_is_well_formed_and_complete():
+    for code, entry in KNOWN.items():
+        assert DTC_PATTERN.match(code), code
+        assert code == code.upper(), code
+        assert entry.title and entry.description, code
+        assert entry.causes, f"{code}: olası neden listesi boş"
+        assert entry.urgency in ("low", "medium", "high"), code
+
+
+def test_no_lowercased_abbreviations_in_texts():
+    # str.lower() "(MAF)"ı "(maf)" yapıyordu; metinlerde kısaltma küçük
+    # harfle görünmemeli.
+    for code, entry in KNOWN.items():
+        text = f"{entry.title} {entry.description}"
+        for bad in ("(maf)", "(map)", "(ecm", "(tcm)", "(bcm)", "(dpf)"):
+            assert bad not in text, f"{code}: {bad}"
+
+
+def test_manufacturer_specific_code_is_not_given_a_single_meaning():
+    info = lookup("C1000")
+    assert info.is_known is False
+    assert info.is_generic is False
+
+
+@pytest.mark.parametrize("code", [f"P030{n}" for n in range(1, 9)])
+def test_cylinder_misfire_family_is_complete(code):
+    info = lookup(code)
+    assert info.is_known and info.category == "engine"
+    assert code[-1] in info.title

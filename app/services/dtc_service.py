@@ -24,6 +24,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from app.services.dtc_dictionary import KNOWN
 from app.services.issue_category import IssueCategory
 
 DTC_PATTERN = re.compile(r"^([PBCU])([0-3])([0-9A-F])([0-9A-F]{2})$", re.IGNORECASE)
@@ -98,146 +99,6 @@ class DtcInfo:
     common_causes: list[str]
 
 
-@dataclass
-class _Entry:
-    title: str
-    description: str
-    urgency: str
-    causes: tuple[str, ...]
-    category: IssueCategory | None = None
-
-
-# Türkiye'de en sık karşılaşılan kodlar. Liste bilinçli olarak kısa ve
-# doğrulanabilir tutuldu -- binlerce kod ezberletmek yerine, bilinmeyen
-# kodlar için yapısal çözümleme yapılıyor (bkz. modül açıklaması).
-_KNOWN: dict[str, _Entry] = {
-    "P0016": _Entry(
-        "Krank ve eksantrik mili konum uyumsuzluğu",
-        "Krank mili ile eksantrik mili sensörlerinin bildirdiği konum birbirini tutmuyor.",
-        "high",
-        ("Triger zinciri/kayışı uzaması", "Zincir gerdirici arızası", "VVT ünitesi arızası"),
-        IssueCategory.ENGINE,
-    ),
-    "P0087": _Entry(
-        "Yakıt rayı basıncı çok düşük",
-        "Common rail sistemindeki yakıt basıncı beklenen değerin altında.",
-        "high",
-        ("Yakıt filtresi tıkalı", "Yüksek basınç pompası aşınması", "Enjektör geri dönüş kaçağı"),
-        IssueCategory.FUEL,
-    ),
-    "P0101": _Entry(
-        "Hava debimetre (MAF) sinyali aralık dışı",
-        "Emilen hava miktarı sensörü beklenmeyen bir değer bildiriyor.",
-        "medium",
-        ("Debimetre kirlenmesi", "Hava filtresi tıkalı", "Emme sisteminde kaçak"),
-        IssueCategory.FUEL,
-    ),
-    "P0128": _Entry(
-        "Motor çalışma sıcaklığına ulaşamıyor",
-        "Soğutma suyu sıcaklığı beklenen sürede çalışma sıcaklığına çıkmıyor.",
-        "medium",
-        ("Termostat açık kalmış", "Soğutma suyu sıcaklık sensörü arızası"),
-        IssueCategory.ENGINE,
-    ),
-    "P0171": _Entry(
-        "Karışım fakir (bank 1)",
-        "Motora giden karışımda yakıta göre fazla hava var.",
-        "medium",
-        ("Emme manifoldu kaçağı", "Debimetre kirli", "Yakıt pompası zayıf", "Enjektör tıkalı"),
-        IssueCategory.FUEL,
-    ),
-    "P0234": _Entry(
-        "Turbo aşırı basınç",
-        "Turbo beslemesi izin verilen sınırın üstüne çıkıyor.",
-        "high",
-        ("Wastegate/aktüatör sıkışması", "Basınç sensörü arızası", "Yazılım/chip tuning"),
-        IssueCategory.FUEL,
-    ),
-    "P0299": _Entry(
-        "Turbo yetersiz basınç",
-        "Turbo beklenen besleme basıncını üretemiyor; belirgin güç kaybı hissedilir.",
-        "high",
-        (
-            "Turbo aktüatör/VNT mekanizması sıkışması",
-            "Emme hattında kaçak (intercooler hortumu)",
-            "Turbo kanat mekanizmasında kurum",
-        ),
-        IssueCategory.FUEL,
-    ),
-    "P0300": _Entry(
-        "Rastgele silindirlerde tekleme",
-        "Birden fazla silindirde düzensiz ateşleme algılandı.",
-        "high",
-        ("Buji/bobin arızası", "Enjektör arızası", "Sıkıştırma kaybı", "Yakıt kalitesi"),
-        IssueCategory.ENGINE,
-    ),
-    "P0401": _Entry(
-        "EGR akışı yetersiz",
-        "Egzoz gazı geri dönüşüm sistemi beklenen akışı sağlayamıyor.",
-        "medium",
-        ("EGR valfi kurum bağlaması", "EGR soğutucusu tıkalı", "EGR borusu tıkanması"),
-        IssueCategory.FUEL,
-    ),
-    "P0420": _Entry(
-        "Katalizör verimi eşiğin altında",
-        "Katalitik konvertörün dönüştürme verimi düşük.",
-        "medium",
-        ("Katalizör ömrünü doldurmuş", "Lambda sensörü arızası", "Motorda yağ yakma"),
-        IssueCategory.FUEL,
-    ),
-    "P0455": _Entry(
-        "Yakıt buharı (EVAP) sisteminde büyük kaçak",
-        "Yakıt buharı geri kazanım sisteminde kaçak tespit edildi.",
-        "low",
-        ("Depo kapağı gevşek/arızalı", "EVAP hortumu çatlağı", "Purge valfi arızası"),
-        IssueCategory.FUEL,
-    ),
-    "P0562": _Entry(
-        "Sistem gerilimi düşük",
-        "Araç elektrik sistemindeki gerilim beklenen değerin altında.",
-        "medium",
-        ("Akü zayıf/ömrünü doldurmuş", "Alternatör arızası", "Şarj kablosu/kontak sorunu"),
-        IssueCategory.ELECTRICAL,
-    ),
-    "P0700": _Entry(
-        "Şanzıman kontrol sistemi arızası",
-        "Şanzıman kontrol ünitesi bir arıza bildiriyor; ayrıntı için şanzıman "
-        "modülünün kendi kodları okutulmalı.",
-        "high",
-        ("Şanzıman yağı eskimiş/seviyesi düşük", "Solenoid valf arızası", "Kontrol ünitesi arızası"),
-        IssueCategory.TRANSMISSION,
-    ),
-    "P2002": _Entry(
-        "Partikül filtresi (DPF) verimi düşük",
-        "DPF beklenen filtreleme verimini sağlayamıyor; genelde tıkanma göstergesidir.",
-        "high",
-        ("Kısa mesafe kullanımı (rejenerasyon tamamlanmıyor)", "Diferansiyel basınç sensörü arızası"),
-        IssueCategory.FUEL,
-    ),
-    "P2463": _Entry(
-        "DPF'de aşırı kurum birikmesi",
-        "Partikül filtresinde izin verilen sınırın üstünde kurum birikti.",
-        "high",
-        ("Sürekli kısa mesafe kullanımı", "Rejenerasyon döngüsü yarıda kesiliyor"),
-        IssueCategory.FUEL,
-    ),
-    "U0100": _Entry(
-        "Motor kontrol ünitesiyle haberleşme kesildi",
-        "Araç içi CAN hattında motor kontrol ünitesine ulaşılamıyor.",
-        "high",
-        ("CAN hattı kablo/konnektör sorunu", "Kontrol ünitesi besleme arızası", "Akü gerilimi düşük"),
-        IssueCategory.ELECTRICAL,
-    ),
-    "C1000": _Entry(
-        "Şasi sistemi genel arızası",
-        "ABS/ESP grubunda bir arıza bildirildi; ayrıntı için marka özel kod okunmalı.",
-        "high",
-        ("Tekerlek hız sensörü arızası", "ABS ünitesi arızası"),
-        IssueCategory.BRAKES,
-    ),
-}
-
-
 def normalize_code(raw: str) -> str:
     """Girdiyi standart forma çevirir: boşluk/tire temizler, büyük harfe alır."""
     return re.sub(r"[\s\-_.]+", "", raw or "").upper()
@@ -259,7 +120,7 @@ def lookup(raw_code: str) -> DtcInfo | None:
     system, second, third, _rest = (g.upper() for g in match.groups())
     is_generic = second in _GENERIC_DIGITS
 
-    known = _KNOWN.get(code)
+    known = KNOWN.get(code)
 
     if system == "P":
         subsystem_label = _P_SUBSYSTEMS.get(third, "Tanımsız alt sistem")
