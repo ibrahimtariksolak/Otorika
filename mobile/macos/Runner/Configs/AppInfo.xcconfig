@@ -11,4 +11,4 @@ PRODUCT_NAME = Otorika
 PRODUCT_BUNDLE_IDENTIFIER = com.otorika.mobile
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.example. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 Otorika katkıcıları. MIT lisansı.

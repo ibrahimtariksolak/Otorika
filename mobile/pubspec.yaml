@@ -1,5 +1,5 @@
 name: otorika_mobile
-description: "Otorika — AI destekli araç arıza teşhisi ve kronik arıza veritabanı (mobil uygulama)."
+description: "Otorika — ikinci el araç almadan önce kronik arıza kayıtları, muayene istatistikleri ve arıza kodu sözlüğü (mobil uygulama)."
 publish_to: "none"
 version: 0.1.0+1
 
