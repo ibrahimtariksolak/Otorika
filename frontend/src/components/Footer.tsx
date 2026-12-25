@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/Logo";
 
-const REPO_URL = "https://github.com/ibrahimtariksolak/otorika";
+const REPO_URL = "https://github.com/ibrahimtariksolak/Otorika";
 
 /**
  * Alt bilgi: kaynaklar ve sorumluluk sınırı.

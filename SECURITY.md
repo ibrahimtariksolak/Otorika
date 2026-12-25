@@ -4,7 +4,7 @@
 
 Bir güvenlik açığı bulduysanız lütfen **herkese açık bir issue açmayın**.
 GitHub'ın özel bildirim kanalını kullanın:
-[Security advisories → Report a vulnerability](https://github.com/ibrahimtariksolak/otorika/security/advisories/new).
+[Security advisories → Report a vulnerability](https://github.com/ibrahimtariksolak/Otorika/security/advisories/new).
 
 Bildirime şunları ekleyin:
 

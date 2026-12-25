@@ -7,7 +7,7 @@ import { ShaderBackground } from "@/components/ShaderBackground";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 
-const REPO_URL = "https://github.com/ibrahimtariksolak/otorika";
+const REPO_URL = "https://github.com/ibrahimtariksolak/Otorika";
 
 /*
   Önceki sürüm "hero + üç özellik kartı + nasıl çalışır + CTA" kalıbıydı:

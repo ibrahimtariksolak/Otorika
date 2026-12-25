@@ -10,7 +10,7 @@ resmî muayene istatistiklerini gösteren platform. Türkçe ürün, Türkiye pa
 > **Kararlar (2026-12-25):** (1) **Bu etapta LLM yok** — teşhis kodu
 > duruyor ama `Settings.llm_enabled=False`; kapalıyken POST teşhis uçları
 > 503 döner, web/mobil teşhis göstermez. (2) **Açık kaynak** (MIT), GitHub:
-> `ibrahimtariksolak/otorika`. (3) **Yeni logo** (`docs/brand/`): krem/siyah
+> `ibrahimtariksolak/Otorika`. (3) **Yeni logo** (`docs/brand/`): krem/siyah
 > harfler, kehribar (#E9A23B) işaretler. (4) **Tasarım:** sıcak yumuşak
 > koyu tema; kurallar `frontend/src/app/globals.css` ve
 > `mobile/lib/core/theme/app_theme.dart` başında. Hareketli arka plan
@@ -187,9 +187,13 @@ Durum 2026-12-25. Tamamlananlar kısa tutuldu; ayrıntı commit mesajlarında.
    kalıpları (neon, glow, gradyan, her yerde giriş animasyonu) temizlendi;
    ortak palet ve kurallar dosya başlarında. Yeni ekran yazarken bu
    kurallara uy.
-10. **Açık kaynak yayını — hazır, push bekliyor.** README (ekran
-   görüntüleri `docs/screenshots/`), CONTRIBUTING, SECURITY, CI. Push ve
-   repo görünürlüğü kullanıcının kararı.
+10. **Açık kaynak yayını — yayında (2026-12-25).** Herkese açık depo:
+   `github.com/ibrahimtariksolak/Otorika` (yalnızca temiz `main`).
+   Eski gizli depo `otorika-eski-gizli` olarak yeniden adlandırıldı; içinde
+   temizlenmemiş geçmiş (ham NHTSA kişi adları, lisanssız 21st.dev kodu)
+   var -- SİLİNMELİ, asla herkese açılmamalı. Yerel yedek referansları
+   (`refs/backup/*`, `refs/original/*`, `yedek-coauthor-oncesi` etiketi)
+   ASLA push edilmez; push her zaman `git push origin main`.
 11. **NHTSA ham metinleri ve iç belgeler depodan çıkarıldı (2026-12-25).**
    `seed/nhtsa_grouped.json` (maskelenemeyen kişi adları) ve
    `docs/urun-yol-haritasi.md` (rakip analizi) .gitignore'da ve git
