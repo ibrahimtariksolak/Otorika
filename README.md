@@ -10,7 +10,8 @@
 <p align="center">
   <a href="LICENSE">MIT lisansı</a> ·
   <a href="CONTRIBUTING.md">Katkı rehberi</a> ·
-  <a href="SECURITY.md">Güvenlik</a>
+  <a href="SECURITY.md">Güvenlik</a> ·
+  <a href="THIRD_PARTY_NOTICES.md">Üçüncü taraf lisansları</a>
 </p>
 
 ---
@@ -864,7 +865,10 @@ yapılmalı; buradaki adımlar bir rehber niteliğindedir.
 
 ## Yasal not
 
-Kod MIT lisanslıdır (`LICENSE`). Kronik arıza seed verisi kamuya açık
+Kod MIT lisanslıdır (`LICENSE`). Veri, bağımlılık, font ve görsel
+varlıkların tam lisans dökümü: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+**Otorika adı ve logosu** MIT kapsamında değildir; çatallar kendi ad ve
+logolarını kullanmalıdır. Kronik arıza seed verisi kamuya açık
 kaynaklardan derlenmiştir; hiçbir üçüncü taraf sitenin metni
 kopyalanmamıştır. Otorika bir ön bilgilendirme aracıdır, ekspertizin ya da
 yetkili servisin yerini tutmaz.

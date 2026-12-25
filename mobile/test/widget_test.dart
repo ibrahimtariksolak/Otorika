@@ -31,7 +31,7 @@ void main() {
     // (shared/widgets/otorika_logo.dart); ekran okuyucu etiketiyle bulunur.
     expect(find.bySemanticsLabel('Otorika'), findsOneWidget);
 
-    // Splash'teki flutter_animate gecikmeleri (delay: 150/300 ms) Timer
+    // Splash'teki gecikmeli islemler Timer
     // kuruyor; zamani ilerletmeden test biterse "Timer bekliyor" diye duser.
     await tester.pump(const Duration(seconds: 1));
   });

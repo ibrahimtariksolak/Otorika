@@ -15,7 +15,13 @@ resmî muayene istatistiklerini gösteren platform. Türkçe ürün, Türkiye pa
 > koyu tema; kurallar `frontend/src/app/globals.css` ve
 > `mobile/lib/core/theme/app_theme.dart` başında. Hareketli arka plan
 > yalnızca web ana sayfa karşılamasında (kullanıcı tercihi: yıldızlı akan
-> shader).
+> shader; Otorika için sıfırdan yazıldı).
+
+> **Lisans kuralı:** Depoya yalnızca lisansı açıkça MIT ile uyumlu kod,
+> veri, font ve görsel girer; döküm `THIRD_PARTY_NOTICES.md`'de. 21st.dev
+> topluluk bileşenleri KOPYALANMAZ: sayfaları "License: unknown" diyor ve
+> şartları yeniden dağıtımı yasaklıyor (2026-12-25'te bu yüzden shader ve
+> spotlight buton özgün kodla değiştirildi). İlham alınabilir, kod alınmaz.
 
 ## Yığın ve komutlar
 
@@ -188,6 +194,11 @@ Durum 2026-12-25. Tamamlananlar kısa tutuldu; ayrıntı commit mesajlarında.
    açıklamaları kullanıcıya "seed/nhtsa_grouped.json dosyasında
    incelenebilir" diyor (iç dosya yolu). Kaynak: `seed/nhtsa_to_seed.py`
    satır ~264 şablon metni; düzeltilip kayıtlar yeniden üretilmeli.
+13. **Mobil fontlar çalışma anında Google'dan iniyor (KVKK).** `google_fonts`
+   ilk açılışta Nunito'yu fonts.gstatic.com'dan çekiyor, yani kullanıcının
+   IP'si Google'a gidiyor. Web bunu `next/font` ile yapmıyor. Fontu
+   `mobile/assets/fonts/` altına gömüp (OFL izin verir)
+   `allowRuntimeFetching=false` yapmak gerekir.
 12. **DTC sözlüğü metinleri — gözden geçirilmeli.** 249 kodun Türkçesi
    2026-12-25'te yazıldı (Claude); jenerik SAE anlamlarına dayanıyor ama
    bir insan tarafından tek tek okunmadı.

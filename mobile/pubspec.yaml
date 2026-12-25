@@ -23,8 +23,6 @@ dependencies:
   # JWT token guvenli saklama (web'de localStorage'a karsilik gelir)
   flutter_secure_storage: ^9.2.2
 
-  # Web'deki framer-motion geciskeleri karsiligi: implicit + giris animasyonlari
-  flutter_animate: ^4.5.0
 
   # Para/sayi formatlama (TL, km) - web'in toLocaleString('tr-TR') karsiligi
   intl: ^0.19.0
