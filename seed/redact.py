@@ -12,7 +12,12 @@ yazilani filtrelemez. Gercek kayitlarda su tur ifadeler gecer:
     "CONTACT ME AT JOHN.DOE@EXAMPLE.COM"
 
 Bu metin iki yerde risk yaratir:
-  1. seed/nhtsa_grouped.json olarak diske yazilir ve repoya girebilir.
+  1. seed/nhtsa_grouped.json olarak diske yazilir. Bu dosya 2026-12-25'ten
+     beri DEPOYA GIRMEZ (.gitignore): taramada "my name is <Ad Soyad>",
+     "Mr. <Soyad>" biciminde 179 ad kalibi bulundu (gercek adlar burada
+     ORNEK OLARAK BILE yazilmaz). Ad, regex ile guvenilir
+     bicimde maskelenemez (kaliba uymayan ad kacar), bu yuzden ham metin
+     yalnizca yerelde, NHTSA'dan yeniden uretilerek tutulur.
   2. LLM modunda (nhtsa_to_seed --mode llm) UCUNCU TARAFA, yurt disindaki
      bir servise gonderilir. KVKK acisindan bu bir yurt disi aktarimdir
      ve ham kisisel veri icin ayri sartlara tabidir.

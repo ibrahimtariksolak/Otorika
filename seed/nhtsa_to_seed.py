@@ -260,8 +260,12 @@ def build_template_record(group: dict) -> dict[str, Any]:
     symptom = (
         f"{group['brand']} {group['model']} ({year_range} model yılları) için "
         f"NHTSA'ya {component_tr.lower()} kategorisinde {count} kullanıcı şikayeti "
-        f"girilmiştir. Şikayetlerin ayrıntılı metinleri seed/nhtsa_grouped.json "
-        f"dosyasında incelenebilir."
+        f"girilmiştir. Şikayetlerin ayrıntılı metinleri NHTSA'nın herkese açık "
+        f"şikâyet veritabanında (nhtsa.gov) incelenebilir."
+        # Eskiden "seed/nhtsa_grouped.json dosyasında incelenebilir" diyordu:
+        # kullanıcıya bir iç dosya yolu gösteriyordu ve o dosya artık depoda
+        # bile değil (ham metinlerde maskelenemeyen kişi adları var, bkz.
+        # .gitignore).
     )
     flags = []
     if group.get("crash_count"):

@@ -190,10 +190,13 @@ Durum 2026-12-25. Tamamlananlar kısa tutuldu; ayrıntı commit mesajlarında.
 10. **Açık kaynak yayını — hazır, push bekliyor.** README (ekran
    görüntüleri `docs/screenshots/`), CONTRIBUTING, SECURITY, CI. Push ve
    repo görünürlüğü kullanıcının kararı.
-11. **Veri metni sızıntısı — açık.** NHTSA'dan türetilen kayıt
-   açıklamaları kullanıcıya "seed/nhtsa_grouped.json dosyasında
-   incelenebilir" diyor (iç dosya yolu). Kaynak: `seed/nhtsa_to_seed.py`
-   satır ~264 şablon metni; düzeltilip kayıtlar yeniden üretilmeli.
+11. **NHTSA ham metinleri ve iç belgeler depodan çıkarıldı (2026-12-25).**
+   `seed/nhtsa_grouped.json` (maskelenemeyen kişi adları) ve
+   `docs/urun-yol-haritasi.md` (rakip analizi) .gitignore'da ve git
+   geçmişinden temizlendi; ikisi de yalnızca yerelde. Ham dosya
+   `python -m seed.nhtsa_ingest` ile yeniden üretilir. Kayıt
+   açıklamalarındaki iç dosya yolu sızıntısı da düzeltildi (JSON + şablon);
+   çalışan bir veritabanında eski metin kaldıysa seed yeniden yüklenmeli.
 13. **Mobil fontlar çalışma anında Google'dan iniyor (KVKK).** `google_fonts`
    ilk açılışta Nunito'yu fonts.gstatic.com'dan çekiyor, yani kullanıcının
    IP'si Google'a gidiyor. Web bunu `next/font` ile yapmıyor. Fontu

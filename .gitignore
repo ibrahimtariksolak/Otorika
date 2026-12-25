@@ -47,10 +47,19 @@ otorika-frontend.tar.gz
 
 # NHTSA ham yanit cache'i -- seed/nhtsa_ingest.py olusturur. Yuzlerce MB
 # olabilir ve her zaman API'den yeniden uretilebilir, bu yuzden repoya
-# girmez. Uretilen ozet dosyalari (nhtsa_grouped.json,
-# chronic_issues_nhtsa.json) ise BILINCLI olarak commit edilir -- veri
-# setinin kendisi projenin degerli kismidir.
+# girmez.
 seed/.nhtsa_cache/
+
+# NHTSA ham sikayet metinleri -- nhtsa_ingest.py / nhtsa_bulk.py uretir.
+# Eskiden bilincli olarak commit ediliyordu; 2026-12-25'te acik kaynak
+# yayini oncesi CIKARILDI: metinlerde maskelenemeyen gercek kisi adlari
+# vardi (179 "my name is / Mr. X" eslesmesi). KVKK ilkesi: ham kisisel veri
+# herkese acik depoya girmez. Turetilmis kayitlar (chronic_issues_nhtsa.json)
+# ham metin icermez ve depoda kalir.
+seed/nhtsa_grouped.json
+
+# Ic strateji belgesi (rakip analizi) -- herkese acik depoya girmez.
+docs/urun-yol-haritasi.md
 
 # Kok dizinde yanlislikla olusmus npm dosyalari -- gercek frontend
 # frontend/ altindadir. Bu dosyalar Next.js/Turbopack'in workspace kokunu

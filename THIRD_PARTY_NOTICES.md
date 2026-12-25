@@ -8,7 +8,7 @@ kullandığı veri, yazılım ve varlıkların lisanslarını listeler. Denetim 
 
 | Kaynak | Lisans | Şart | Nerede |
 |---|---|---|---|
-| NHTSA şikâyet veritabanı (ABD Ulaştırma Bakanlığı) | ABD kamu malı | Yok | `seed/nhtsa_grouped.json`, `seed/chronic_issues_nhtsa.json` |
+| NHTSA şikâyet veritabanı (ABD Ulaştırma Bakanlığı) | ABD kamu malı | Yok | `seed/chronic_issues_nhtsa.json` (türetilmiş kayıtlar; ham metin yok) |
 | Marka → model → motor → yıl ağacı | Otorika (MIT); kendi kayıtlarımızdan türetilir (`seed/build_car_tree_v2.py`) | Yok | `seed/car_tree_v2.json` |
 | Elle derlenmiş başlangıç kayıtları | Otorika (MIT); kamuya açık bilgiden kendi ifademizle | Yok | `seed/chronic_issues_seed.json` |
 | DVSA MOT anonim muayene verisi (Birleşik Krallık) | [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) | **Atıf zorunlu** | `seed/mot_stats.json` |
@@ -19,9 +19,10 @@ DVSA atfı: *Contains public sector information licensed under the Open
 Government Licence v3.0.* Atıf, MOT'tan gelen her kayıtta `source_note`
 alanında saklanır (alan bu yüzden boş bırakılamaz) ve raporda gösterilir.
 
-NHTSA şikâyet metinlerinde kişisel bilgiler (VIN, telefon, e-posta, plaka)
-`seed/redact.py` ile maskelenir. Metinlerde bayi gibi işletme adları
-geçebilir; bunlar NHTSA'nın kendi yayımladığı kamu verisidir.
+NHTSA'nın ham şikâyet metinleri (`seed/nhtsa_grouped.json`) depoda
+**yoktur**: metinlerde güvenilir biçimde maskelenemeyen kişi adları
+bulunduğu için yalnızca yerelde, `seed/nhtsa_ingest.py` ile NHTSA'dan
+yeniden üretilir. Depodaki türetilmiş kayıtlar ham metin içermez.
 
 ## Yazılım (doğrudan bağımlılıklar)
 
