@@ -75,8 +75,8 @@ henüz sınırlıdır. Bu boşluğu kapatacak
 Gereksinimler: Docker ve Node.js.
 
 ```bash
-git clone https://github.com/ibrahimtariksolak/otorika.git
-cd otorika
+git clone https://github.com/ibrahimtariksolak/Otorika.git
+cd Otorika
 cp .env.example .env
 
 # API ve veritabanı
