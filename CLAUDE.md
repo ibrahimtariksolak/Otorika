@@ -5,8 +5,17 @@ resmî muayene istatistiklerini gösteren platform. Türkçe ürün, Türkiye pa
 
 > **Ürün adı: Otorika** (2026-10-28'de karar verildi). Tüm platformlarda bu
 > ad kullanılır; eski adın kodda, arayüzde ya da paket kimliklerinde izi
-> bırakılmaz. Tescil için TÜRKPATENT'te otomotiv sınıfında Otokar
-> yakınlığı ve alan adı kontrolü hâlâ yapılmalı.
+> bırakılmaz. Tescil kontrolü yapıldı (kullanıcı, 2026-12-25).
+
+> **Kararlar (2026-12-25):** (1) **Bu etapta LLM yok** — teşhis kodu
+> duruyor ama `Settings.llm_enabled=False`; kapalıyken POST teşhis uçları
+> 503 döner, web/mobil teşhis göstermez. (2) **Açık kaynak** (MIT), GitHub:
+> `ibrahimtariksolak/otorika`. (3) **Yeni logo** (`docs/brand/`): krem/siyah
+> harfler, kehribar (#E9A23B) işaretler. (4) **Tasarım:** sıcak yumuşak
+> koyu tema; kurallar `frontend/src/app/globals.css` ve
+> `mobile/lib/core/theme/app_theme.dart` başında. Hareketli arka plan
+> yalnızca web ana sayfa karşılamasında (kullanıcı tercihi: yıldızlı akan
+> shader).
 
 ## Yığın ve komutlar
 
@@ -16,9 +25,10 @@ resmî muayene istatistiklerini gösteren platform. Türkçe ürün, Türkiye pa
 | Web | Next.js 16 (App Router, Tailwind), `frontend/` |
 | Mobil | Flutter + Riverpod + go_router, `mobile/` |
 | Test | pytest (Postgres gerekir), 48'i MOT hattına ait |
+| CI | backend (ruff+pytest), web (tsc+lint+build), mobil (analyze+test) |
 
 ```powershell
-cd D:\OTORIKA; .\.venv\Scripts\activate
+cd D:\OTOIQ; .\.venv\Scripts\activate   # yerel klasör adı; depoda eski adın izi yok
 
 pytest -q                      # DB gerekir: docker compose up -d db
 ruff check .
@@ -44,8 +54,12 @@ görürsen itiraz et.
   (Toyota Corolla 63 kayıtla "DİKKATLİ OLUN" çıkıyordu). `0008` migration'ı
   `overall_score` ve `verdict` kolonlarını bu yüzden düşürdü. Arayüzde "risk
   skoru" ifadesi geri gelmemeli.
-  - İstisna: `health_passport.score` meşru — kullanıcının **kendi** bakım
-    kayıtlarına dayanıyor, yani paydası var.
+  - `health_passport.score` da şu an GÖSTERİLMİYOR. Eskiden burada "meşru,
+    bakım kayıtlarına dayanıyor" yazıyordu — ölçüldü (2026-12-25), YANLIŞ:
+    `health_score_service.py` puanı yalnızca LLM teşhislerinin
+    aciliyetinden düşüyor, bakıma hiç bakmıyor. LLM kapalıyken her araç
+    "100" görünürdü. Bakım kayıtlarına (paydası olan veriye) dayanana
+    kadar arayüze dönmemeli.
 - **Ölçülmemiş şey ölçülmüş gibi sunulmaz.** MOT motora ve şanzımana bakmaz;
   `MOT_UNCOVERED_CATEGORIES` bunu tanımlar ve rapor açıkça söyler.
 - **Baseline'sız oran yayınlanmaz.** "%18 fren arızası" tek başına anlamsız.
@@ -95,7 +109,9 @@ görürsen itiraz et.
 ```
 app/models/diagnosis.py      DiagnosisRequest (valuation.py'den taşındı)
 app/services/
-  diagnosis_service.py       RAG + tool-calling teşhis
+  diagnosis_service.py       LLM teşhisi -- varsayılan KAPALI (llm_enabled)
+  dtc_dictionary.py          249 jenerik DTC, Türkçe; yalnız P0/P2/U0
+  vehicle_report_service.py  satın alma öncesi rapor (LLM yok)
   chronic_issue_service.py   pgvector arama; anahtar yoksa BOŞ döner
   inspection_stat_service.py MOT istatistiklerini rapora hazırlar
 app/api/v1/news.py           haberler: herkese açık okuma + yönetici akışı
@@ -103,11 +119,13 @@ scripts/coverage_gaps.py     editoryal içerik için öncelikli iş listesi
 seed/mot_ingest.py           DVSA → mot_stats.json  (en karmaşık dosya)
 seed/manual_records.py       editoryal kayıt giriş formatı
 docs/DEVAM.md                oturum devri, açık işler, ölçümler
+docs/brand/                  logo SVG'leri (mobil: shared/widgets/otorika_logo.dart)
+docs/arsiv/ilk-vizyon.md     İLK vizyon belgesi -- GEÇERSİZ, yalnız tarihsel
 ```
 
 ## Açık işler
 
-Durum 2026-10-30. Tamamlananlar kısa tutuldu; ayrıntı commit mesajlarında.
+Durum 2026-12-25. Tamamlananlar kısa tutuldu; ayrıntı commit mesajlarında.
 
 1. **MOT hattı — tamam.** 8.314 kayıt (36 marka, 516 model, `--sample 10`).
    Model adları seçim ağacıyla aynı: ilk kelime modeldir, gerçekten çok
@@ -127,8 +145,8 @@ Durum 2026-10-30. Tamamlananlar kısa tutuldu; ayrıntı commit mesajlarında.
 3. **Araç kartı — tamam (web).** Kart arıza sayısını, güvenlik-kritik
    uyarısını, en riskli MOT kategorisini gösteriyor. Mobil karşılığı yok.
 4. **Embedding sağlayıcısı — askıda (kullanıcı kararı).** `VOYAGE_API_KEY`
-   boş; teşhis kronik arıza veritabanına dayanmıyor
-   (`based_on_known_chronic_issue` dürüstçe `false`).
+   boş; kronik arıza anlamsal araması boş döner. LLM de kapalı olduğundan
+   şu an hiçbir yüzey buna dayanmıyor.
 5. **Araç haberleri — altyapı tamam, içerik bekliyor.** `news_items`
    (0010): recall/lansman/fiyat, taslak → yönetici onayı → yayın, kaynak
    adı + tarihi zorunlu. Web: `/news`, `/news/[id]`, `/admin/news`.
@@ -145,10 +163,9 @@ Durum 2026-10-30. Tamamlananlar kısa tutuldu; ayrıntı commit mesajlarında.
      kendi cümleleriyle özet, yine onaylı); mobil liste + garajdaki
      modelde recall çıkınca push bildirimi.
    - Yorum/beğeni EKLENMEYECEK — o kapı forumun geri gelmesi demek.
-6. **Hızlı teşhis — tamam (web + mobil).** `POST /diagnosis/quick`, hiçbir
-   şey kaydetmez; IP başına + toplam saatlik sınır. Sonuçta "garajına
-   ekle" daveti aracı kayıt akışı boyunca taşır (web `?next=`, mobil
-   `vehicleDraftProvider`).
+6. **Hızlı teşhis — kapatıldı (LLM yok kararı).** Backend ucu duruyor
+   (503); web ve mobil ekranları silindi. `vehicleDraftProvider` artık
+   hiçbir yerden doldurulmuyor, ileride rapor → garaj akışında kullanılabilir.
 7. **Araç özellik/tanıtım sayfaları — başlanmadı.** Her model için özellik
    sayfası (motor, boyutlar, donanım, tüketim); kaynak üretici teknik
    föyü/basın kiti, haberlerle aynı editoryal desen. Fiyatı öne çıkarma.
@@ -160,10 +177,20 @@ Durum 2026-10-30. Tamamlananlar kısa tutuldu; ayrıntı commit mesajlarında.
    4" satış hacmi farkıdır); sistem başına en çok doğrulanmış kayıtlar ve
    baseline'lı muayene oranları. Rapor yazdırılabilir ve artık "muayene
    verisi yok" ile "veri var, sapma yok"u ayırıyor (web + mobil).
-9. **Tasarım elden geçirme — ikinci deneme.** İlk deneme istenen
-   profesyonellikte olmadı. Madde 6 ve 8 bitti; 7 başlamadan önce mi
-   sonra mı yapılacağına karar ver (yarı bitmiş sayfaları iki kez
-   giydirme), sonra tutarlı bir tipografi/boşluk sistemiyle tek geçişte.
+9. **Tasarım elden geçirme — yapıldı (2026-12-25, web + mobil).** AI slop
+   kalıpları (neon, glow, gradyan, her yerde giriş animasyonu) temizlendi;
+   ortak palet ve kurallar dosya başlarında. Yeni ekran yazarken bu
+   kurallara uy.
+10. **Açık kaynak yayını — hazır, push bekliyor.** README (ekran
+   görüntüleri `docs/screenshots/`), CONTRIBUTING, SECURITY, CI. Push ve
+   repo görünürlüğü kullanıcının kararı.
+11. **Veri metni sızıntısı — açık.** NHTSA'dan türetilen kayıt
+   açıklamaları kullanıcıya "seed/nhtsa_grouped.json dosyasında
+   incelenebilir" diyor (iç dosya yolu). Kaynak: `seed/nhtsa_to_seed.py`
+   satır ~264 şablon metni; düzeltilip kayıtlar yeniden üretilmeli.
+12. **DTC sözlüğü metinleri — gözden geçirilmeli.** 249 kodun Türkçesi
+   2026-12-25'te yazıldı (Claude); jenerik SAE anlamlarına dayanıyor ama
+   bir insan tarafından tek tek okunmadı.
 
 ## Reddedilen fikirler
 

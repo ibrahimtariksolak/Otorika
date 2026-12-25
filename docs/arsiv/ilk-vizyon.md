@@ -1,3 +1,10 @@
+> **ARŞİV — geçerli değil.** Bu, projenin ilk vizyon belgesidir ve bugünkü
+> ürünü TANIMLAMAZ. Buradaki birçok fikir bilinçli olarak reddedildi:
+> sağlık/risk skoru (puan verilmiyor; alembic 0008), ikinci el değerleme
+> (alembic 0009), LLM teşhisi (varsayılan kapalı), topluluk forumu
+> (2026-08-13'te iptal). Güncel ilkeler için README.md "Duruşumuz" ve
+> CLAUDE.md'ye bakın. Belge tarihsel bağlam için saklanıyor.
+
 # Otorika — Akıllı Araç Sağlığı ve Değer Platformu
 
 ## 1. Vizyon

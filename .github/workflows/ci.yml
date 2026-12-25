@@ -49,3 +49,56 @@ jobs:
 
       - name: pytest
         run: pytest -v
+
+  # Web: tip denetimi, lint ve uretim derlemesi. Eskiden CI yalnizca backend'i
+  # sinadigi icin main'de 3 lint hatasi fark edilmeden durabiliyordu.
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Bağımlılıkları kur
+        run: npm ci
+
+      - name: TypeScript
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Derleme
+        run: npm run build
+
+  # Mobil: statik analiz ve widget testleri.
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Flutter kur
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Bağımlılıkları kur
+        run: flutter pub get
+
+      - name: Analiz
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test

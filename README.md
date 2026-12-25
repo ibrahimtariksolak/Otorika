@@ -1,64 +1,157 @@
-# Otorika
+<p align="center">
+  <img src="docs/brand/wordmark-on-dark.svg" alt="Otorika" width="360">
+</p>
 
-Araç arıza teşhisi (RAG destekli) ve kronik arıza istihbaratını tek veri
-modelinde birleştiren platform. Backend (FastAPI), web arayüzü (Next.js) ve
-mobil uygulama (Flutter) aynı API'yi paylaşır. Tam ürün konsepti için proje
-kökündeki `otorika-proje-spesifikasyonu.md` dosyasına bakın.
+<p align="center">
+  <strong>İkinci el araç almadan önce, o modelin bilinen arızalarını görün.</strong><br>
+  Kronik arıza kayıtları, resmî muayene istatistikleri ve Türkçe arıza kodu sözlüğü. Açık kaynak.
+</p>
 
-> Spesifikasyondaki **Modül B (ikinci el değerleme)** koddan kaldırıldı
-> (alembic 0009). Uçları kimlik doğrulaması istemiyordu, fiyat tahmini
-> marka/modeli hiç kullanmayan sabit bir formüldü ve ürettiği `risk_score`
-> projenin "puan verilmiyor" ilkesini ihlal ediyordu. Gerçek ilan verisi
-> olmadan değerleme yapılamaz; yeniden ele alınırsa sıfırdan yazılmalı.
+<p align="center">
+  <a href="LICENSE">MIT lisansı</a> ·
+  <a href="CONTRIBUTING.md">Katkı rehberi</a> ·
+  <a href="SECURITY.md">Güvenlik</a>
+</p>
+
+---
+
+<p align="center">
+  <img src="docs/screenshots/web-home.png" alt="Otorika web ana sayfası" width="100%">
+</p>
+
+## Otorika nedir?
+
+İkinci el araç alacak kişi çoğu zaman şunu bilmez: almayı düşündüğü modelin,
+motorun ya da şanzımanın **bilinen** bir zaafı var mı? Otorika bu soruyu
+kaynaklı kayıtlarla cevaplar:
+
+- **Satın alma öncesi rapor.** Bir modelin kronik arıza kayıtları sistemlere
+  ayrılmış hâlde. Her kaydın kaynağı ve seçtiğiniz motora ait olup olmadığı
+  ayrıca yazar. Rapor satıcıya sorulacak soruları ve yazdırılabilir bir
+  ekspertiz kontrol listesini de içerir.
+- **Resmî muayene istatistikleri.** İngiltere'nin zorunlu araç muayenesi (MOT)
+  sonuçlarından, o modelin aynı yaştaki tüm araçlara göre hangi sistemlerde
+  saptığı.
+- **Arıza kodu sözlüğü.** OBD cihazının okuduğu `P0299`, `U0100` gibi kodların
+  Türkçe anlamı, aciliyeti ve olası nedenleri. Sözlükte 249 jenerik kod var;
+  olmayan kodlar da yapısal olarak çözülür ("üreticiye özel şanzıman kodu").
+- **Karşılaştırma.** İki ya da üç modeli sistem sistem yan yana koyar.
+  Kazanan ilan edilmez.
+- **Garaj ve bakım kaydı.** Kendi araçlarınızın bakım ve masraf geçmişi.
+
+Web (Next.js) ve mobil (Flutter) aynı FastAPI backend'ini kullanır.
+
+| Web | Mobil |
+|---|---|
+| <img src="docs/screenshots/web-report.png" alt="Satın alma öncesi rapor (web)"> | <img src="docs/screenshots/mobile-report.png" alt="Satın alma öncesi rapor (mobil)" width="260"> |
+| <img src="docs/screenshots/web-dtc.png" alt="Arıza kodu sözlüğü (web)"> | <img src="docs/screenshots/mobile-dtc.png" alt="Arıza kodu sözlüğü (mobil)" width="260"> |
+
+<p align="center">
+  <img src="docs/screenshots/mobile-home.png" alt="Mobil ana ekran" width="260">
+</p>
+
+## Duruşumuz
+
+Bunlar tercih değil, kodda testlerle korunan kurallar. Katkı verirken de
+geçerlidir.
+
+- **Puan verilmez.** Şikâyet sayısı bir kesrin yalnızca payıdır; yolda kaç
+  aracın olduğunu bilmiyoruz. Bir "güvenilirlik skoru" aslında satış hacmini
+  ölçerdi: en çok satan model en "riskli" görünürdü. Bu yüzden skor kolonları
+  veritabanından kaldırıldı.
+- **Kıyassız oran yayınlanmaz.** "%18 fren kusuru" tek başına anlamsızdır. Her
+  muayene oranının yanında aynı yaştaki tüm araçların oranı durur.
+- **"Veri yok" demek "sorun yok" demek değildir.** Kayıt yoksa rapor bunu
+  açıkça yazar.
+- **Ölçülmemiş şey ölçülmüş gibi sunulmaz.** Muayene motora ve şanzımana
+  bakmaz; rapor bu sistemler için muayene verisi olmadığını söyler.
+- **Sessiz başarısızlık yok.** Veri hattı boş çıktı üretip "başarıyla"
+  bitmek yerine durur, sebebi ve çözümü yazar.
+
+## Kapsam, açıkça
+
+Kronik arıza kayıtlarının büyük çoğunluğu (~%97) ABD'nin NHTSA şikâyet
+veritabanından geliyor. Renault, Fiat, Dacia, Peugeot gibi ABD'de satılmayan
+markalarda kayıt az. Türkiye'nin en çok sürdüğü araçların bir kısmı için
+rapor bugün ince.
+
+Bu boşluk **editoryal kayıtlarla** kapanıyor. Her kayıt en az iki bağımsız
+kaynakla elle girilir ve LLM'e ürettirilmez. Öncelik listesini
+`python -m scripts.coverage_gaps` verir. Nasıl katkı verileceği
+[CONTRIBUTING.md](CONTRIBUTING.md) dosyasında anlatılıyor.
+
+> **LLM yok.** Otorika bu sürümde hiçbir dil modeli kullanmıyor. Rapor,
+> muayene istatistikleri, arıza kodu sözlüğü ve kronik arıza listesi
+> tamamen deterministiktir. Eski LLM teşhis kodu backend'de duruyor ama
+> varsayılan olarak kapalı (`LLM_ENABLED=false`); kapalıyken teşhis uçları
+> 503 döner. Web ve mobil arayüz teşhis göstermez.
 
 ## Proje yapısı
 
 ```
 app/            FastAPI backend (aşağıda detaylı)
-frontend/       Next.js 16 + Tailwind web arayüzü (bkz. frontend/README.md varsa, yoksa `cd frontend && npm run dev`)
+frontend/       Next.js 16 + Tailwind web arayüzü
 mobile/         Flutter mobil uygulama (bkz. mobile/README.md)
-alembic/        Migration'lar (elle yazılmış initial schema dahil)
-seed/           Kronik arıza seed verisi (95 kayıt, markaya göre sıralı) + yükleme script'i
+alembic/        Migration'lar
+seed/           Veri hatları: NHTSA, DVSA MOT, editoryal kayıtlar
+scripts/        Yardımcı araçlar (coverage_gaps: editoryal öncelik listesi)
+tests/          pytest (gerçek Postgres + pgvector gerektirir)
+docs/           Marka dosyaları, ekran görüntüleri, oturum devri notları
 ```
 
 ## Backend mimarisi
 
-Modüler monolith (FastAPI). Her modül kendi router/service/model dosyalarını
-taşır, ileride ayrı servislere çıkarılabilecek şekilde sınırları nettir:
+Modüler monolit (FastAPI). Her modül kendi router, servis ve model
+dosyalarını taşır:
 
 ```
 app/
-  main.py              FastAPI giriş noktası, router'ları toplar
-  core/config.py        Ayarlar (pydantic-settings, .env'den okur)
-  db/                    SQLAlchemy session + declarative base
-  models/                Vehicle, HealthPassport, ChronicIssue, DiagnosisRequest,
-                          InspectionStat, ServiceProvider, User...
-  schemas/                Pydantic request/response şemaları
+  main.py                     FastAPI giriş noktası, router'ları toplar
+  core/config.py              Ayarlar (pydantic-settings, .env'den okur)
+  models/                     Vehicle, ChronicIssue, InspectionStat, NewsItem, User...
+  schemas/                    Pydantic request/response şemaları
   services/
-    diagnosis_service.py       Modül A: RAG + Claude tool-calling ile teşhis
-    chronic_issue_service.py   Modül D: pgvector benzerlik araması
-    embedding_service.py       Voyage AI / yerel stub embedding sağlayıcısı
-    inspection_stat_service.py Muayene (UK MOT) istatistiklerini rapora hazırlar
-    health_score_service.py    Modül C: sağlık pasaportu skorlama
-  api/v1/                 Route'lar (vehicles, diagnosis, chronic-issues, health-passport)
+    vehicle_report_service    Satın alma öncesi rapor (LLM yok)
+    chronic_issue_service     Kronik arıza arama (pgvector; anahtar yoksa boş döner)
+    inspection_stat_service   Muayene (UK MOT) istatistiklerini rapora hazırlar
+    dtc_service, dtc_dictionary  Arıza kodu çözümleyici ve Türkçe sözlük
+    diagnosis_service         LLM teşhisi -- varsayılan KAPALI (LLM_ENABLED)
+  api/v1/                     Route'lar
 ```
+
+## Tasarım
+
+Web ve mobil aynı palet ve kurallarla çalışır (`frontend/src/app/globals.css`,
+`mobile/lib/core/theme/app_theme.dart`):
+
+- Sıcak, yumuşak koyu tema: kahve tonlu kömür zemin, krem metin, turuncu
+  birincil eylem.
+- Gradyan, bulanık cam ve parlama yok; ayrım 1px çizgi ve boşlukla yapılır.
+- Hareketli arka plan yalnızca web ana sayfasının karşılama bölümünde var. Bu
+  bölüm `prefers-reduced-motion` ayarına uyar ve sekme gizlenince durur.
+- Font: Nunito (gövde ve başlık), IBM Plex Mono (arıza kodları ve sayılar).
+- Logo dosyaları: `docs/brand/`. Mobil logo aynı koordinatlarla
+  `CustomPainter` ile çizilir.
 
 ## Kurulum
 
 ### Docker ile (önerilen)
 
 ```bash
-cp .env.example .env
-# .env içine en az ANTHROPIC_API_KEY girin (VOYAGE_API_KEY boş kalabilir,
-# geliştirme modunda yerel stub embedding devreye girer)
-docker compose up --build
+cp .env.example .env          # LLM anahtarı GEREKMEZ
+docker compose up -d db api
+docker compose exec api alembic upgrade head
+docker compose exec api python -m seed.load_seed
 ```
 
-API `http://localhost:8000/docs` adresinde Swagger UI ile açılır.
+API, `http://localhost:8000/docs` adresinde Swagger UI ile açılır. `.env`
+değiştiğinde `docker compose up -d --force-recreate api` gerekir; `restart`
+env dosyasını yeniden okumaz.
 
 ### Docker olmadan (yerel Python + Postgres)
 
-Postgres'in `pgvector` eklentisiyle kurulu olması gerekir.
+Postgres'in `pgvector` eklentisiyle kurulu olması gerekir. Python 3.12
+önerilir (CI ve üretim 3.12).
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -71,74 +164,37 @@ uvicorn app.main:app --reload
 
 > **Port notu:** `docker-compose.yml`, host makinede 5432 başka bir Postgres
 > tarafından kullanıldığı için container'ın portunu host tarafında **5433**'e
-> taşır (bkz. dosyadaki yorum). `docker compose up -d db` ile container'ı
-> ayağa kaldırıp yerelden (Docker dışından, ör. `seed/load_seed.py` veya
-> `uvicorn` ile) bağlanıyorsanız `.env` içindeki `DATABASE_URL`'in
-> `localhost:5433` kullandığından emin olun — `api` container'ı içeriden
-> zaten `db:5432` üzerinden konuştuğu için bu port değişikliğinden
-> etkilenmez. Ayrıca Windows'ta `DATABASE_URL` adında bir **sistem/kullanıcı
-> ortam değişkeni** tanımlıysa (`echo $env:DATABASE_URL` ile kontrol edin),
-> pydantic-settings'te OS ortam değişkenleri `.env` dosyasından önceliklidir
-> ve `.env`'deki değeri sessizce ezer.
+> taşır. Yerelden bağlanıyorsanız `.env` içindeki `DATABASE_URL`'in
+> `localhost:5433` kullandığından emin olun. Windows'ta `DATABASE_URL` adında
+> bir sistem ortam değişkeni tanımlıysa `.env`'deki değeri sessizce ezer
+> (`echo $env:DATABASE_URL` ile kontrol edin).
 
 ### Web arayüzü (frontend)
 
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev          # http://localhost:3000, backend'i localhost:8000'de bekler
 ```
-
-`http://localhost:3000` adresinde açılır, backend'in `http://localhost:8000`
-üzerinde çalıştığını varsayar.
 
 ### Mobil uygulama (mobile)
 
-Flutter SDK kurulu olmalı. Detaylar ve Android emulator ağ ayarları için
-`mobile/README.md` dosyasına bakın; özetle:
+Flutter SDK kurulu olmalı. Android emulator ağ ayarları için
+`mobile/README.md` dosyasına bakın.
 
 ```bash
 cd mobile
 flutter pub get
-flutter run
+flutter run          # fiziksel cihaz: --dart-define=API_BASE_URL=http://<ip>:8000/api/v1
 ```
 
-## Yerel LLM ile çalıştırma (ücretsiz alternatif)
+### İsteğe bağlı: LLM teşhisini açmak
 
-Claude API yerine Ollama üzerinde çalışan DeepSeek-R1'i, aradaki formatı
-çeviren bir **LiteLLM proxy** ile kullanabilirsiniz. `diagnosis_service.py`
-Anthropic SDK'yı kullanmaya devam eder; tek fark, SDK'nın gerçek Anthropic
-API yerine bu proxy'ye konuşmasıdır (`ANTHROPIC_BASE_URL`).
-
-```bash
-# 1. Ollama kur (ollama.com) ve modeli indir
-ollama pull deepseek-r1:8b   # donanıma göre 1.5b / 7b de olabilir
-
-# 2. LiteLLM proxy'yi kur ve bu repodaki litellm_config.yaml ile başlat
-pip install 'litellm[proxy]'
-litellm --config litellm_config.yaml --port 4000
-
-# 3. .env içinde (zaten örnek olarak ayarlı):
-#    ANTHROPIC_BASE_URL=http://host.docker.internal:4000   (Docker ile çalıştırıyorsanız)
-#    ANTHROPIC_BASE_URL=http://localhost:4000               (Docker'sız, doğrudan uvicorn ile)
-#    ANTHROPIC_MODEL=deepseek-r1
-#    ANTHROPIC_API_KEY=sk-anything
-```
-
-**Bilinmesi gerekenler:**
-
-- Ollama'nın standart DeepSeek-R1 imajları henüz güncel tool-calling şablonuna
-  sahip değil; bu yüzden `diagnosis_service.py` içine bir **metin tabanlı JSON
-  fallback** eklendi (`_parse_fallback_text`) — model forced tool-calling'i
-  desteklemezse çıktısındaki JSON'u ayrıştırmayı dener. Yine de küçük yerel
-  modellerde teşhis kalitesi ve yapılandırılmış çıktı güvenilirliği Claude'a
-  göre belirgin şekilde düşüktür; bu yol öncelikle maliyetsiz geliştirme/test
-  içindir, üretim için Claude API (veya güçlü bir bulut modeli) önerilir.
-- Embedding (kronik arıza RAG araması) bu değişiklikten etkilenmez —
-  o ayrı olarak Voyage AI veya yerel stub sağlayıcı kullanır.
-- Bu ortamda gerçek bir Ollama/LiteLLM kurulumuna erişim olmadığı için bu
-  entegrasyon uçtan uca test edilemedi; ilk denemede küçük ayar sorunları
-  çıkabilir.
+Varsayılan olarak kapalıdır ve arayüzde karşılığı yoktur. Backend'de denemek
+için `.env` içinde `LLM_ENABLED=true` ve `ANTHROPIC_API_KEY` ayarlayın. Yerel
+bir model için `litellm_config.yaml` dosyasının başındaki notlara bakın.
+Üretimde vetlenmemiş bir LLM ucu (`ANTHROPIC_BASE_URL`) KVKK gerekçesiyle
+reddedilir (bkz. `app/core/config.py`).
 
 ## Satın alma öncesi rapor
 
@@ -689,36 +745,16 @@ kullanıcı gövdeye ekleyerek kendi bildirimini onaylatamaz (bkz.
 Uç nokta kullanıcı başına **saatte 20 bildirim** ile sınırlıdır (spam kontrolü;
 teşhisten yüksek çünkü LLM maliyeti yok).
 
-## Doğrulama (bu iskeletin ne kadarı test edildi)
+## Doğrulama
 
-Bu bir MVP iskeletidir; canlı bir Postgres+pgvector örneğine bu ortamda
-erişim olmadığı için gerçek veritabanı işlemleri (migration çalıştırma, seed
-yükleme, uçtan uca API çağrısı) yerel/Docker ortamınızda ilk kurulumda
-doğrulanmalıdır. Bu ortamda doğrulananlar:
+- Backend: `pytest` gerçek Postgres + pgvector'e karşı koşar (CI'da geçici bir
+  `pgvector/pgvector:pg16` container'ı). Yeni bir koruma yazıldığında koruma
+  bozulup testin kırmızıya döndüğü doğrulanır (mutasyon testi); boş kümede
+  gezip yeşil kalan test, olmayan testten beterdir.
+- Web: `npx tsc --noEmit`, `npm run lint`, `npm run build`.
+- Mobil: `flutter analyze`, `flutter test`.
 
-- Tüm Python modülleri sözdizimsel olarak derleniyor (`py_compile`), `ruff`
-  kontrolünden geçiyor.
-- `app.models` içindeki 10 tablo ve tüm ilişkiler SQLAlchemy mapper registry
-  üzerinden hatasız çözümleniyor.
-- `app.main:app` 22 route ile hatasız yükleniyor (tüm router'lar doğru bağlı).
-- `seed/chronic_issues_seed.json` şema doğrulamasından geçti (95 kayıt, 30 marka);
-  tüm kayıtların `source_type`/`confidence` değerleri enum'larla uyumlu.
-- `seed/load_seed.py` çoklu dosya okuma, `_skipped` kayıt eleme ve eksik alan
-  eleme davranışları sentetik veriyle doğrulandı.
-- `seed/build_car_tree.py` TS ve Dart dosyalarını üretiyor; NHTSA birleştirme
-  mantığı sahte cache ile test edildi (model adı bozulmuyor, ABD-only markalar
-  sızmıyor, `Escape → Kuga` çevirisi çalışıyor).
-- Embedding servisi (yerel stub sağlayıcı ile) doğru boyutta (512) vektör üretiyor.
-- `pytest --collect-only`: 20 test toplanıyor (6'sı yeni `issue-reports` testi).
-- NHTSA API'sinin gerçek yanıt şeması canlı istekle doğrulandı (alan adları,
-  `components` alanının virgülle ayrılmış olabilmesi, model adlarının donanım
-  eki içermesi).
-
-Doğrulanamayan (gerçek Postgres gerektiren): Alembic migration'ın gerçekten
-uygulanması, pgvector benzerlik sorgusunun gerçek veriyle çalışması, Claude
-API'ye gerçek bir çağrı yapılması (API anahtarı gerektirir). İlk kurulumda
-`alembic upgrade head` ve `python -m seed.load_seed` komutlarını çalıştırıp
-`/docs` üzerinden birkaç uç noktayı denemenizi öneririz.
+Hepsi `.github/workflows/ci.yml` içinde her push ve PR'da çalışır.
 
 ## Auth
 
@@ -782,7 +818,7 @@ yapılmalı; buradaki adımlar bir rehber niteliğindedir.
    - `DATABASE_URL` → `postgresql+psycopg://otorika:<şifre>@<db-servis-adı>.railway.internal:5432/otorika`
      (Railway'in private network adresi; db servisinin Railway panelinde
      gösterilen adını kullanın)
-   - `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`
+   - `LLM_ENABLED=false` (varsayılan; LLM anahtarı gerekmez)
    - `JWT_SECRET` → **mutlaka** rastgele/güçlü bir değerle değiştirin,
      varsayılan `CHANGE_ME_IN_PRODUCTION` üretimde güvensizdir
    - `ENVIRONMENT=production`
@@ -828,10 +864,10 @@ yapılmalı; buradaki adımlar bir rehber niteliğindedir.
 
 ## Yasal not
 
-Kronik arıza seed verisi bağımsız/genel kamuya açık bilgiden derlenmiştir,
-hiçbir üçüncü taraf sitenin metni kopyalanmamıştır. Detaylı yasal
-değerlendirme için proje spesifikasyonundaki "Yasal ve Lisans Durumu"
-bölümüne bakın.
+Kod MIT lisanslıdır (`LICENSE`). Kronik arıza seed verisi kamuya açık
+kaynaklardan derlenmiştir; hiçbir üçüncü taraf sitenin metni
+kopyalanmamıştır. Otorika bir ön bilgilendirme aracıdır, ekspertizin ya da
+yetkili servisin yerini tutmaz.
 
 ### Kullanılan kaynakların lisansları
 
@@ -840,6 +876,8 @@ bölümüne bakın.
 | NHTSA şikayet verisi | ABD kamu malı (`us-pd`) | Yok |
 | DVSA MOT anonim verisi | Open Government Licence v3.0 | **Atıf zorunlu** (kayıtta saklanır) |
 | Kullanıcı bildirimleri | Kendi verimiz | Moderasyondan geçer |
+| Arıza kodu sözlüğü | Otorika'nın kendi Türkçe metni (MIT) | SAE J2012 metni kopyalanmadı; yalnızca kodların anlamı (olgu) |
+| Fontlar (Nunito, IBM Plex Mono) | SIL Open Font License | Yok |
 
 ### Bilerek kullanılmayan kaynaklar
 
