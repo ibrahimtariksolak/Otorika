@@ -19,6 +19,19 @@ from app.core.config import Settings
 _SAFE = {"jwt_secret": "gercek-bir-sir", "cors_origins": "https://example.com"}
 
 
+@pytest.fixture(autouse=True)
+def _isolate_from_os_env(monkeypatch):
+    """
+    `_env_file=None` yalnizca .env dosyasini devre disi birakir; ISLETIM
+    SISTEMI ortam degiskenleri yine okunur. CI `JWT_SECRET=ci-test-secret`
+    tanimliyor -- bu yuzden "varsayilan deger" senaryosu CI'da hic
+    kurulamiyor ve uc test yalnizca orada kirmiziya donuyordu (yerelde bu
+    degisken yok). Korumanin sinadigi degiskenler testten once silinir.
+    """
+    for name in ("JWT_SECRET", "CORS_ORIGINS", "ENVIRONMENT"):
+        monkeypatch.delenv(name, raising=False)
+
+
 def _settings(**overrides) -> Settings:
     """Ayarları .env'den BAĞIMSIZ kurar -- bkz. test_llm_provider_guard.py."""
     return Settings(_env_file=None, **overrides)

@@ -88,10 +88,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Surum SABIT: "stable" her seferinde en yenisini kuruyordu ve CI,
+      # yereldeki surumden farkli bir Flutter'i sinamaya basladi (yeni
+      # surumde material.dart bolundu, CupertinoPageTransitionsBuilder
+      # bulunamadi). Ayni sinif hata FastAPI'de de yasandi (bkz. CLAUDE.md).
+      # Yerel Flutter'i guncellerken bu satiri da guncelleyin.
       - name: Flutter kur
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.38.4
           cache: true
 
       - name: Bağımlılıkları kur
