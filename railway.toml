@@ -1,4 +1,4 @@
-# Railway dağıtım konfigürasyonu (bkz. README "Canlı yayına alma" bölümü).
+# Railway dağıtım konfigürasyonu (bkz. docs/TEKNIK.md "Canlı yayına alma" bölümü).
 # Railway bu dosyayı otomatik algılar; kök dizindeki Dockerfile ile build eder.
 [build]
 builder = "DOCKERFILE"

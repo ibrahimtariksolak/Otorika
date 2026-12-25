@@ -29,7 +29,7 @@ açık, sadece "Araçlarım" ve teşhis akışı giriş ister.
   (emulator'den host makineye köprü).
 - iOS simulator: `http://localhost:8000/api/v1` (varsayılan).
 - Fiziksel cihaz / canlı backend: `flutter run --dart-define=API_BASE_URL=https://<backend-url>/api/v1`
-  (canlı yayına alma adımları için kök dizindeki `README.md` → "Canlı yayına
+  (canlı yayına alma adımları için `docs/TEKNIK.md` → "Canlı yayına
   alma (deployment)" bölümüne bakın).
 
 Yerelde çalıştırıyorsan backend'in `docker compose up` ile ayakta olduğundan
