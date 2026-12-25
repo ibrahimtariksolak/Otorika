@@ -5,6 +5,9 @@ isteği atar. Testlerde ağ bağımlılığı ve maliyet olmaması için
 (monkeypatch) -- yalnızca API sözleşmesi (tool_use bloğu şekli) test edilir,
 gerçek model kalitesi değil.
 """
+import pytest
+
+from app.core.config import get_settings
 from types import SimpleNamespace
 
 import app.services.diagnosis_service as diagnosis_service
@@ -39,6 +42,13 @@ class _FakeAnthropicClient:
     def __init__(self, **kwargs):
         self.messages = _FakeMessages()
 
+
+
+@pytest.fixture(autouse=True)
+def _llm_enabled(monkeypatch):
+    # Bu modul LLM'li teshisin sozlesmesini sinar; ozellik varsayilan olarak
+    # kapali (bkz. Settings.llm_enabled, tests/test_llm_disabled.py).
+    monkeypatch.setattr(get_settings(), "llm_enabled", True)
 
 def _create_vehicle(client, headers) -> str:
     resp = client.post("/api/v1/vehicles", json=VEHICLE_PAYLOAD, headers=headers)

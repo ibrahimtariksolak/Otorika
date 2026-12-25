@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user
+from app.core.config import get_settings
 from app.core.rate_limit import (
     enforce_diagnosis_rate_limit,
     enforce_quick_diagnosis_rate_limit,
@@ -24,10 +25,33 @@ from app.services.diagnosis_service import generate_diagnosis, run_diagnosis
 router = APIRouter(prefix="/diagnosis", tags=["diagnosis"])
 
 
+def require_llm_enabled() -> None:
+    """
+    LLM kapaliyken teshis ureten uclari 503 ile durdurur.
+
+    Hiz sinirindan ve kimlik dogrulamadan ONCE calisir (dependencies
+    listesinde ilk sirada): kapali bir ozellik icin kullanicinin kotasini
+    yemek ya da "once giris yap" demek yanlis yonlendirir. Ayar her istekte
+    okunur; get_settings() cache'li oldugu icin bu ucuzdur.
+    """
+    if not get_settings().llm_enabled:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Arıza teşhisi bu sürümde kapalı. Otorika şu an LLM kullanmıyor; "
+                "satın alma öncesi rapor, arıza kodu sözlüğü ve kronik arıza "
+                "listesi çalışıyor. Sunucuyu işletiyorsanız: LLM_ENABLED=true."
+            ),
+        )
+
+
 @router.post(
     "/quick",
     response_model=QuickDiagnosisRead,
-    dependencies=[Depends(enforce_quick_diagnosis_rate_limit)],
+    dependencies=[
+        Depends(require_llm_enabled),
+        Depends(enforce_quick_diagnosis_rate_limit),
+    ],
 )
 def quick_diagnosis(
     payload: QuickDiagnosisCreate,
@@ -64,7 +88,12 @@ def quick_diagnosis(
     )
 
 
-@router.post("", response_model=DiagnosisRead, status_code=201)
+@router.post(
+    "",
+    response_model=DiagnosisRead,
+    status_code=201,
+    dependencies=[Depends(require_llm_enabled)],
+)
 def create_diagnosis(
     payload: DiagnosisCreate,
     db: Session = Depends(get_db),

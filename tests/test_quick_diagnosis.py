@@ -7,6 +7,9 @@ Bu uc uc sozun ustune kurulu ve her biri ayri test ediliyor:
   3. Anonim LLM maliyeti sinirlidir: IP basina VE toplamda. Yalnizca IP
      siniri olsaydi, X-Forwarded-For uydurarak sinirsiz cagri yapilabilirdi.
 """
+import pytest
+
+from app.core.config import get_settings
 from types import SimpleNamespace
 
 import app.services.diagnosis_service as diagnosis_service
@@ -31,6 +34,13 @@ FAKE_RESULT = {
     "based_on_known_chronic_issue": False,
 }
 
+
+
+@pytest.fixture(autouse=True)
+def _llm_enabled(monkeypatch):
+    # Bu modul LLM'li teshisin sozlesmesini sinar; ozellik varsayilan olarak
+    # kapali (bkz. Settings.llm_enabled, tests/test_llm_disabled.py).
+    monkeypatch.setattr(get_settings(), "llm_enabled", True)
 
 def _fake_client(captured: list | None = None, result: dict = FAKE_RESULT):
     class _Messages:

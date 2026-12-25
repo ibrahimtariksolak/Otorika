@@ -33,7 +33,15 @@ class Settings(BaseSettings):
     # Veritabani
     database_url: str = "postgresql+psycopg://otorika:otorika@localhost:5432/otorika"
 
-    # Claude API (teshis modulu icin)
+    # LLM teshisi ACIK MI. Varsayilan KAPALI (2026-12-25 karari: "bu etapta
+    # LLM baglamayacagiz"). Kapaliyken iki POST teshis ucu 503 doner ve LLM
+    # istemcisi HIC kurulmaz -- anahtar bos diye sessizce bos bir "teshis"
+    # dondurmek yerine (bkz. CLAUDE.md "sessiz basarisizlik"). Web ve mobil
+    # arayuz bu yuzden teshis ekranlarini gostermez. Kod silinmedi cunku
+    # ileride resmi ucretli API ile geri acilmasi bekleniyor.
+    llm_enabled: bool = False
+
+    # Claude API (teshis modulu icin; yalnizca llm_enabled=true iken)
     # anthropic_base_url bos ise gercek Anthropic API'ye gidilir. Yerel/ucretsiz
     # model (or. Ollama uzerinden DeepSeek-R1) kullanmak icin bunu bir LiteLLM
     # proxy adresine (or. http://localhost:4000) ayarlayin -- bkz. README
