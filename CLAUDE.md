@@ -16,6 +16,10 @@ resmî muayene istatistiklerini gösteren platform. Türkçe ürün, Türkiye pa
 > `mobile/lib/core/theme/app_theme.dart` başında. Hareketli arka plan
 > yalnızca web ana sayfa karşılamasında (kullanıcı tercihi: yıldızlı akan
 > shader; Otorika için sıfırdan yazıldı).
+> (5) **Canlıya alınmayacak** (kullanıcı, 2026-12-25): proje yalnızca GitHub'da
+> açık kaynak kod olarak durur; Railway/Vercel'e deploy edilmez. Biri yayına
+> almak isterse önce KVKK aydınlatma metni, DTC metinlerinin insan gözden
+> geçirmesi ve mobil fontların gömülmesi gerekir (bkz. açık işler 12, 13).
 
 > **Lisans kuralı:** Depoya yalnızca lisansı açıkça MIT ile uyumlu kod,
 > veri, font ve görsel girer; döküm `THIRD_PARTY_NOTICES.md`'de. 21st.dev
