@@ -1,24 +1,21 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { DatabaseStatsBadge } from "@/components/DatabaseStatsBadge";
 import { LatestNews } from "@/components/news/LatestNews";
 import { GuestOnly } from "@/components/AuthRedirect";
-import { HomeLookup } from "@/components/HomeLookup";
-import { WavesBackground } from "@/components/WavesBackground";
+import { ShaderBackground } from "@/components/ShaderBackground";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 
 const REPO_URL = "https://github.com/ibrahimtariksolak/otorika";
 
 /*
-  Ana sayfa bir tanıtım sayfası değil, bir araç sorgusu.
-
   Önceki sürüm "hero + üç özellik kartı + nasıl çalışır + CTA" kalıbıydı:
-  dönen bir shader arka plan, "AI destekli teşhis" kartı, her şeyin
-  yanında simge. Ürünün asıl farkı -- ne YAPMADIĞI (puan yok, baseline'sız
+  "AI destekli teşhis" kartı, her şeyin yanında simge, her bölümde giriş
+  animasyonu. Ürünün asıl farkı -- ne YAPMADIĞI (puan yok, baseline'sız
   oran yok, "veri yok" ≠ "sorun yok") -- hiçbir yerde yazmıyordu. Şimdi
-  sayfa üç şey söylüyor: aracını sor, raporda ne var, neye güvenip neye
-  güvenmemen gerektiği.
+  karşılamanın ardından sayfa üç şey söylüyor: raporda ne var, duruşumuz
+  ve verinin kapsamı.
 */
 
 const REPORT_CONTENTS = [
@@ -83,44 +80,45 @@ export default function Home() {
       <GuestOnly />
       <Navbar />
       <main className="flex-1">
-        {/* Üst bant: hareketli "Waves" zemini (yalnızca burada) ve üstünde
-            duran bir pencere. Metin shader'ın ÜSTÜNE doğrudan yazılmıyor --
-            zemin koyu kahveden kreme gidiyor, metnin kontrastı yerden yere
-            değişirdi. Pencere düz yüzey: okunaklık zemine bağlı değil. */}
-        <section className="relative overflow-hidden border-b border-border bg-[#17120f]">
-          {/* %80 opaklık: koyu temada kremli üst kısım sayfanın en parlak yeri
-              oluyordu; shader değerlerine dokunmadan koyu zeminle yumuşatılıyor. */}
-          <WavesBackground className="opacity-80" />
-          <div className="relative mx-auto max-w-[1140px] px-5 py-14 md:py-[72px]">
-            <div className="grid overflow-hidden rounded-lg border border-border bg-background shadow-lg md:grid-cols-[1fr_420px]">
-              <div className="p-7 md:p-10">
-                <p className="eyebrow">
-                  <span className="rule-mark mr-2" />
-                  İkinci el araç almadan önce
-                </p>
-                <h1 className="mt-5 text-[32px] font-extrabold leading-[1.11] tracking-[-0.9px] text-ink md:text-[40px]">
-                  Almayı düşündüğün modelin bilinen arızalarını önceden gör.
-                </h1>
-                <p className="mt-5 max-w-lg text-base leading-relaxed text-foreground-muted">
-                  Otorika, bir modelin kronik arıza kayıtlarını ve resmî muayene
-                  istatistiklerini tek raporda toplar. Her kaydın kaynağı görünür;
-                  bilmediğimiz yerde bilmediğimizi söyleriz.
-                </p>
-                <div className="mt-6">
-                  <DatabaseStatsBadge />
-                </div>
-              </div>
+        {/* Karşılama: tam ekran akan bulutsu shader (kullanıcı kararıyla geri
+            geldi, 2026-12-25) ve ortada başlık. Metin doğrudan shader'ın
+            üstünde: shader'ın kendi merkez vinyeti orta alanı koyu tutuyor
+            (bkz. ShaderBackground), kontrast animasyondan bağımsız. */}
+        <section className="relative h-[calc(100svh-3.5rem)] min-h-[560px] max-h-[820px] overflow-hidden border-b border-border bg-[#17120f]">
+          <div className="absolute inset-0">
+            <ShaderBackground />
+          </div>
 
-              <div className="border-t border-border bg-surface p-7 md:border-l md:border-t-0">
-                <h2 className="text-lg font-bold">Satın alma raporu</h2>
-                <p className="mt-1 text-sm text-foreground-muted">
-                  Hesap gerekmez. Motor kodunu da seçersen sonuçlar daralır.
-                </p>
-                <div className="mt-5">
-                  <HomeLookup />
-                </div>
-              </div>
+          <div className="relative z-10 flex h-full flex-col items-center justify-center px-5 text-center">
+            <DatabaseStatsBadge />
+            <h1 className="mt-6 max-w-3xl text-[36px] font-extrabold leading-[1.1] tracking-[-0.9px] text-ink sm:text-5xl lg:text-[56px]">
+              Kötü sürprizlerle karşılaşmadan önce öğren.
+            </h1>
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-foreground-secondary md:text-lg">
+              Otorika, almayı düşündüğün modelin kronik arıza kayıtlarını ve resmî
+              muayene istatistiklerini tek raporda toplar. Her kaydın kaynağı
+              görünür; bilmediğimiz yerde bilmediğimizi söyleriz.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              {/* Ana eylem kayıt değil, ürünü hemen denemek: rapor hesap
+                  gerektirmiyor ve uygulamanın değerini ilk ekranda gösteriyor. */}
+              <Link
+                href="/vehicle-report"
+                className="inline-flex h-12 items-center gap-2 rounded-lg border border-primary-edge bg-primary px-6 text-[16px] font-bold text-on-primary transition-colors hover:bg-primary-hover"
+              >
+                Ücretsiz rapor al
+                <ArrowRight size={17} />
+              </Link>
+              <Link
+                href="/chronic-issues"
+                className="inline-flex h-12 items-center rounded-lg border border-ink/60 px-6 text-[16px] font-semibold text-ink transition-colors hover:bg-ink/10"
+              >
+                Kronik arızaları keşfet
+              </Link>
             </div>
+            <p className="mt-6 text-xs text-foreground-dim">
+              NHTSA ve DVSA kaynaklı; kaynağı her kayıtta gösterilen veriler
+            </p>
           </div>
         </section>
 
