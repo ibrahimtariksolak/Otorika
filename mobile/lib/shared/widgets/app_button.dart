@@ -36,15 +36,13 @@ class AppButton extends StatelessWidget {
     return AnimatedOpacity(
       opacity: enabled ? 1 : 0.5,
       duration: const Duration(milliseconds: 150),
+      // Duz turuncu dolgu + 1px koyu turuncu cerceve (web'deki birincil
+      // buton). Gradyan ve parlama kaldirildi.
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.field),
-          gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [AppColors.accentBright, AppColors.accent],
-          ),
-          boxShadow: enabled ? AppShadows.glow : null,
+          color: AppColors.accent,
+          border: Border.all(color: AppColors.accentDeep),
         ),
         child: ElevatedButton(
           style: ElevatedButton.styleFrom(

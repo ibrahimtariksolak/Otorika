@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exception.dart';
@@ -179,7 +178,7 @@ class _SummaryCard extends StatelessWidget {
           ],
         ),
       ),
-    ).animate().fadeIn(duration: 280.ms);
+    );
   }
 }
 

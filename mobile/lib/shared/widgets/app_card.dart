@@ -30,12 +30,8 @@ class AppCard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: colors.border),
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [AppColors.surfaceRaised, AppColors.surface],
-        ),
-        boxShadow: AppShadows.md,
+        // Duz yuzey + 1px cizgi; gradyan ve golge yok (bkz. app_theme.dart).
+        color: AppColors.surface,
       ),
       child: child,
     );

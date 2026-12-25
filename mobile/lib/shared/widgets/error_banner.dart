@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 
 /// Formlarda tekrar eden "düz kırmızı metin" hata gösterimini standartlaştırır
 /// -- ikon + yumuşak tonlu arka plan, web'deki hata banner'ının (frontend'de
@@ -32,6 +31,6 @@ class ErrorBanner extends StatelessWidget {
           ),
         ],
       ),
-    ).animate().fadeIn(duration: 200.ms).slideY(begin: -0.15, end: 0, duration: 200.ms);
+    );
   }
 }

@@ -5,9 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/register_screen.dart';
 import '../../features/chronic_issues/chronic_issues_screen.dart';
-import '../../features/diagnosis/diagnosis_form_screen.dart';
-import '../../features/diagnosis/diagnosis_result_screen.dart';
-import '../../features/diagnosis/quick_diagnosis_screen.dart';
 import '../../features/dtc/dtc_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/maintenance/maintenance_screen.dart';
@@ -120,12 +117,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/vehicle-report',
         builder: (context, state) => const VehicleReportScreen(),
       ),
-      // Girissiz teshis: /vehicle-report ile ayni desen (isProtected yalnizca
-      // /vehicles altini kapsar). Sonuc kaydedilmez.
-      GoRoute(
-        path: '/diagnosis/quick',
-        builder: (context, state) => const QuickDiagnosisScreen(),
-      ),
       GoRoute(path: '/dtc', builder: (context, state) => const DtcScreen()),
       GoRoute(path: '/vehicles', builder: (context, state) => const VehiclesListScreen()),
       GoRoute(path: '/vehicles/new', builder: (context, state) => const VehicleFormScreen()),
@@ -141,18 +132,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) =>
             MaintenanceScreen(vehicleId: state.pathParameters['id']!),
       ),
-      GoRoute(
-        path: '/vehicles/:id/diagnosis/new',
-        builder: (context, state) =>
-            DiagnosisFormScreen(vehicleId: state.pathParameters['id']!),
-      ),
-      GoRoute(
-        path: '/vehicles/:id/diagnosis/:diagnosisId',
-        builder: (context, state) => DiagnosisResultScreen(
-          vehicleId: state.pathParameters['id']!,
-          diagnosisId: state.pathParameters['diagnosisId']!,
-        ),
-      ),
+      // Teshis rotalari (/diagnosis/quick, /vehicles/:id/diagnosis/...)
+      // kaldirildi: teshis LLM'e bagli ve backend'de varsayilan kapali
+      // (Settings.llm_enabled). Bkz. CLAUDE.md "LLM yok" karari.
       GoRoute(
         path: '/vehicles/:id',
         builder: (context, state) => VehicleDetailScreen(vehicleId: state.pathParameters['id']!),

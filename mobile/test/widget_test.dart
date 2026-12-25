@@ -27,7 +27,9 @@ void main() {
     // Ilk frame: auth durumu henuz cozulmedigi icin splash ekranindayiz.
     await tester.pump();
 
-    expect(find.text('Otorika'), findsOneWidget);
+    // Logo artik metin degil, CustomPainter ile cizilen wordmark
+    // (shared/widgets/otorika_logo.dart); ekran okuyucu etiketiyle bulunur.
+    expect(find.bySemanticsLabel('Otorika'), findsOneWidget);
 
     // Splash'teki flutter_animate gecikmeleri (delay: 150/300 ms) Timer
     // kuruyor; zamani ilerletmeden test biterse "Timer bekliyor" diye duser.

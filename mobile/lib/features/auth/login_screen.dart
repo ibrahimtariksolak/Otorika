@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -67,12 +66,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           .textTheme
                           .headlineSmall
                           ?.copyWith(fontWeight: FontWeight.w600),
-                    ).animate().fadeIn(duration: 300.ms),
+                    ),
                     const SizedBox(height: 6),
                     Text(
-                      'Araçlarını ve teşhis geçmişini görmek için giriş yap.',
+                      'Araçlarını ve bakım kayıtlarını görmek için giriş yap.',
                       style: Theme.of(context).textTheme.bodySmall,
-                    ).animate().fadeIn(delay: 60.ms, duration: 300.ms),
+                    ),
                     const SizedBox(height: 28),
                     TextFormField(
                       controller: _emailController,
@@ -83,7 +82,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       validator: (v) =>
                           (v == null || !v.contains('@')) ? 'Geçerli bir e-posta gir' : null,
-                    ).animate().fadeIn(delay: 100.ms, duration: 300.ms),
+                    ),
                     const SizedBox(height: 14),
                     TextFormField(
                       controller: _passwordController,
@@ -94,15 +93,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       validator: (v) =>
                           (v == null || v.length < 8) ? 'En az 8 karakter olmalı' : null,
-                    ).animate().fadeIn(delay: 140.ms, duration: 300.ms),
+                    ),
                     if (_error != null) ...[
                       const SizedBox(height: 12),
                       ErrorBanner(message: _error!),
                     ],
                     const SizedBox(height: 22),
                     AppButton(label: 'Giriş yap', onPressed: _submit, loading: _loading)
-                        .animate()
-                        .fadeIn(delay: 180.ms, duration: 300.ms),
+                        ,
                     const SizedBox(height: 16),
                     Center(
                       child: TextButton(

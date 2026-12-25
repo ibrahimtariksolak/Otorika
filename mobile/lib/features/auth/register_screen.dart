@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -70,12 +69,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           .textTheme
                           .headlineSmall
                           ?.copyWith(fontWeight: FontWeight.w600),
-                    ).animate().fadeIn(duration: 300.ms),
+                    ),
                     const SizedBox(height: 6),
                     Text(
-                      'Araçlarını kaydet, AI teşhisi ve sağlık pasaportu al.',
+                      'Araçlarını kaydet, bakım kayıtlarını tut.',
                       style: Theme.of(context).textTheme.bodySmall,
-                    ).animate().fadeIn(delay: 60.ms, duration: 300.ms),
+                    ),
                     const SizedBox(height: 28),
                     TextFormField(
                       controller: _nameController,
@@ -84,7 +83,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
                       ),
                       validator: (v) => (v == null || v.trim().isEmpty) ? 'Ad soyad gerekli' : null,
-                    ).animate().fadeIn(delay: 100.ms, duration: 300.ms),
+                    ),
                     const SizedBox(height: 14),
                     TextFormField(
                       controller: _emailController,
@@ -95,7 +94,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       ),
                       validator: (v) =>
                           (v == null || !v.contains('@')) ? 'Geçerli bir e-posta gir' : null,
-                    ).animate().fadeIn(delay: 140.ms, duration: 300.ms),
+                    ),
                     const SizedBox(height: 14),
                     TextFormField(
                       controller: _passwordController,
@@ -106,15 +105,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       ),
                       validator: (v) =>
                           (v == null || v.length < 8) ? 'En az 8 karakter olmalı' : null,
-                    ).animate().fadeIn(delay: 180.ms, duration: 300.ms),
+                    ),
                     if (_error != null) ...[
                       const SizedBox(height: 12),
                       ErrorBanner(message: _error!),
                     ],
                     const SizedBox(height: 22),
                     AppButton(label: 'Hesap oluştur', onPressed: _submit, loading: _loading)
-                        .animate()
-                        .fadeIn(delay: 220.ms, duration: 300.ms),
+                        ,
                     const SizedBox(height: 16),
                     Center(
                       child: TextButton(

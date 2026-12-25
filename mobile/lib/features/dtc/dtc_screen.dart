@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exception.dart';
@@ -91,7 +90,7 @@ class _DtcScreenState extends ConsumerState<DtcScreen> {
               'nedenlerini ve aciliyetini gör. Marka/model de girersen o araçta '
               'bilinen kronik arızalarla eşleştirilir.',
               style: Theme.of(context).textTheme.bodySmall,
-            ).animate().fadeIn(duration: 250.ms),
+            ),
             const SizedBox(height: 18),
 
             TextField(
@@ -371,7 +370,7 @@ class _ResultCard extends StatelessWidget {
           ],
         ),
       ),
-    ).animate().fadeIn(duration: 300.ms).slideY(begin: 0.04, end: 0);
+    );
   }
 }
 

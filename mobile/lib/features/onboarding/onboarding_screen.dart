@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -48,8 +47,8 @@ const List<_Slide> _slides = [
     icon: Icons.build_outlined,
     title: 'Aracını takip et',
     body:
-        'Bakımları ve masrafları kaydet, arıza belirtini tarif edip teşhis '
-        'al. Satarken eksiksiz bir bakım geçmişi çıkar.',
+        'Bakımları ve masrafları kaydet. Satarken eksiksiz bir bakım '
+        'geçmişi çıkar.',
   ),
 ];
 
@@ -140,22 +139,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           width: 96,
                           height: 96,
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                brand.withValues(alpha: 0.25),
-                                brand.withValues(alpha: 0.05),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(28),
-                            border: Border.all(color: brand.withValues(alpha: 0.15)),
+                            // Duz yuzey + 1px cizgi; gradyan yok.
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(AppRadius.card),
+                            border: Border.all(color: AppColors.border),
                           ),
                           child: Icon(slide.icon, size: 44, color: brand),
-                        ).animate().fadeIn(duration: 320.ms).scale(
-                              begin: const Offset(0.92, 0.92),
-                              end: const Offset(1, 1),
-                            ),
+                        ),
                         const SizedBox(height: 32),
                         Text(
                           slide.title,
@@ -163,10 +153,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
-                        ).animate().fadeIn(
-                              duration: 320.ms,
-                              delay: 60.ms,
-                            ),
+                        ),
                         const SizedBox(height: 14),
                         Text(
                           slide.body,
@@ -176,10 +163,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                             height: 1.55,
                             color: colors.foregroundMuted,
                           ),
-                        ).animate().fadeIn(
-                              duration: 320.ms,
-                              delay: 120.ms,
-                            ),
+                        ),
                       ],
                     ),
                   );
@@ -200,7 +184,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   decoration: BoxDecoration(
                     color: active ? brand : colors.borderStrong,
                     borderRadius: BorderRadius.circular(999),
-                    boxShadow: active ? AppShadows.glow : null,
                   ),
                 );
               }),

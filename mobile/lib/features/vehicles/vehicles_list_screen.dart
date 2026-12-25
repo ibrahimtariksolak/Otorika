@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -44,7 +43,7 @@ class VehiclesListScreen extends ConsumerWidget {
                     icon: Icons.directions_car_outlined,
                     title: 'Henüz bir araç eklemedin',
                     subtitle:
-                        'AI destekli teşhis ve sağlık pasaportu için önce bir araç eklemen gerekiyor.',
+                        'Bakım kayıtlarını tutmak için önce bir araç ekle.',
                   ),
                 ],
               );
@@ -67,7 +66,7 @@ class VehiclesListScreen extends ConsumerWidget {
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => context.push('/vehicles/${v.id}'),
                     ),
-                  ).animate().fadeIn(duration: 250.ms, delay: (index * 40).ms),
+                  ),
                 );
               },
             );

@@ -29,9 +29,9 @@ dependencies:
   # Para/sayi formatlama (TL, km) - web'in toLocaleString('tr-TR') karsiligi
   intl: ^0.19.0
 
-  # Tasarim dilinin tipografisi: Space Grotesk (baslik/sayi) + Manrope
-  # (govde). Fontlari repoya gommek yerine google_fonts kullaniliyor;
-  # ilk calistirmada indirilip cihazda onbellege alinir.
+  # Tipografi: Nunito (web ile ayni). Fontlari repoya gommek yerine
+  # google_fonts kullaniliyor; ilk calistirmada indirilip cihazda
+  # onbellege alinir.
   google_fonts: ^6.2.1
 
   cupertino_icons: ^1.0.8
@@ -53,13 +53,19 @@ flutter:
     - assets/icon/
 
 # `dart run flutter_launcher_icons` komutunun okuduğu konfigürasyon.
-# Marka rengi (#0E7490, bkz. core/theme/app_theme.dart) arka plan, splash
-# ekranındaki ile aynı simşek sembolü ön plan olarak kullanılır.
+# Ikon: logonun cizgili "O" monogrami (docs/brand/monogram.svg). Zemin
+# uygulamanin koyu zemini (#17120F, bkz. core/theme/app_theme.dart), on plan
+# krem halka + logonun yesil cizgisi; adaptive ikonda guvenli alanin icinde.
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
   image_path: "assets/icon/icon.png"
-  adaptive_icon_background: "#0E7490"
+  adaptive_icon_background: "#17120F"
   adaptive_icon_foreground: "assets/icon/icon_foreground.png"
   min_sdk_android: 21
   remove_alpha_ios: true
+  web:
+    generate: true
+    image_path: "assets/icon/icon.png"
+    background_color: "#17120F"
+    theme_color: "#17120F"

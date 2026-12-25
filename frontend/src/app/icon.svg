@@ -5,5 +5,5 @@
     <rect x="0" y="28" width="64" height="8" fill="#000"/>
   </mask>
   <rect x="17" y="18" width="30" height="28" rx="9" fill="none" stroke="#F1E6D6" stroke-width="8" mask="url(#g)"/>
-  <rect x="13" y="30" width="38" height="4" fill="#2EE59D"/>
+  <rect x="13" y="30.5" width="38" height="3" fill="#E9A23B"/>
 </svg>

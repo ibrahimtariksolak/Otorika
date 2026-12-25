@@ -30,7 +30,7 @@ function isActive(pathname: string, href: string) {
  * gereksiz kılıyor.
  *
  * Simgesiz metin bağlantıları: her bağlantının yanındaki ikon bilgi
- * taşımıyordu, yalnızca kalabalık yapıyordu. Etkin sayfa logodaki yeşil
+ * taşımıyordu, yalnızca kalabalık yapıyordu. Etkin sayfa logodaki kehribar
  * çizgiyle işaretlenir.
  */
 export function AppSidebar() {

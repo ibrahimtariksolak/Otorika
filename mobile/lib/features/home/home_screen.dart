@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/providers/auth_provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/app_card.dart';
+import '../../shared/widgets/otorika_logo.dart';
 
 /// Web'deki gibi: hesap acmadan gezilebilen ortak bir ana ekran. Kisisel
 /// ozellikler (Araclarim ve alt sayfalari) icin router zaten giris ister
@@ -22,27 +22,7 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [AppColors.accentBright, AppColors.accentDeep],
-                ),
-                borderRadius: BorderRadius.circular(8),
-                boxShadow: AppShadows.glow,
-              ),
-              child: const Icon(Icons.bolt_rounded, color: AppColors.onAccent, size: 16),
-            ),
-            const SizedBox(width: 10),
-            const Text('Otorika'),
-          ],
-        ),
+        title: const OtorikaWordmark(height: 15),
         actions: [
           if (isAuthenticated)
             IconButton(
@@ -65,16 +45,16 @@ class HomeScreen extends ConsumerWidget {
             Text(
               isAuthenticated
                   ? 'Merhaba, ${user?.fullName.split(' ').first ?? ''}'
-                  : 'Aracını daha iyi tanı',
+                  : 'Almadan önce bil',
               style: AppTheme.display(26, letterSpacing: -0.8),
-            ).animate().fadeIn(duration: 300.ms),
+            ),
             const SizedBox(height: 6),
             Text(
               isAuthenticated
                   ? (user?.email ?? '')
-                  : 'Kronik arıza veritabanını ücretsiz araştır, araçlarını eklemek için hesap oluştur.',
+                  : 'Bir modelin bilinen kronik arızalarını ve resmî muayene istatistiklerini gör. Hesap gerekmez.',
               style: Theme.of(context).textTheme.bodySmall,
-            ).animate().fadeIn(delay: 60.ms, duration: 300.ms),
+            ),
             const SizedBox(height: 28),
             Expanded(
               child: ListView(
@@ -95,18 +75,11 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                   _HomeTile(
-                    icon: Icons.auto_awesome_rounded,
-                    title: 'Hızlı teşhis',
-                    subtitle: 'Belirtiyi anlat, ön teşhis al — hesap ve garaj gerekmez',
-                    onTap: () => context.push('/diagnosis/quick'),
-                  ),
-                  const SizedBox(height: 12),
-                  _HomeTile(
                     icon: Icons.directions_car_filled_rounded,
                     title: 'Araçlarım',
                     subtitle: isAuthenticated
-                        ? 'Araç ekle, sağlık pasaportu ve AI teşhisi al'
-                        : 'Giriş yaparak araçlarını ekle ve AI teşhisi al',
+                        ? 'Araçların ve bakım kayıtların'
+                        : 'Giriş yaparak araçlarını ekle, bakım kayıtlarını tut',
                     onTap: () => context.push('/vehicles'),
                   ),
                   const SizedBox(height: 12),
@@ -187,32 +160,15 @@ class _HomeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brand = Theme.of(context).colorScheme.primary;
     final colors = context.appColors;
 
     return AppCard(
       onTap: onTap,
       child: Row(
         children: [
-          // Tasarimdaki ikon kutucugu: yuvarlak avatar degil, kose
-          // yaricapli kare -- tum kart dilinde tekrar eden bicim. Duz alfa
-          // dolgu yerine hafif bir degrade + ince bir cerceve, web'deki
-          // ayni gerekce: tek renkli dolgu koyu zeminde donuk kaliyordu.
-          Container(
-            width: 42,
-            height: 42,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [brand.withValues(alpha: 0.25), brand.withValues(alpha: 0.05)],
-              ),
-              borderRadius: BorderRadius.circular(AppRadius.tile),
-              border: Border.all(color: brand.withValues(alpha: 0.15)),
-            ),
-            child: Icon(icon, size: 19, color: brand),
-          ),
+          // Ikon kutucugu (gradyan + cerceve) kaldirildi: simge bilgi
+          // tasimiyor, yalnizca satiri taniyi kolaylastiriyor -- soluk ve sade.
+          Icon(icon, size: 20, color: colors.foregroundDim),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -228,6 +184,6 @@ class _HomeTile extends StatelessWidget {
           Icon(Icons.chevron_right_rounded, color: colors.foregroundDim, size: 20),
         ],
       ),
-    ).animate().fadeIn(duration: 300.ms).slideY(begin: 0.05, end: 0);
+    );
   }
 }

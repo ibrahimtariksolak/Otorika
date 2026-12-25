@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 
 /// Tam sayfa / bölüm seviyesindeki veri yükleme hataları için (ör. araç
 /// listesi, teşhis geçmişi) -- ham "Araç yüklenemedi: Exception(...)" metni
@@ -64,6 +63,6 @@ class InlineError extends StatelessWidget {
           ],
         ],
       ),
-    ).animate().fadeIn(duration: 250.ms).slideY(begin: 0.04, end: 0, duration: 250.ms);
+    );
   }
 }

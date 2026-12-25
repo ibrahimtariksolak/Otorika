@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exception.dart';
@@ -162,7 +161,7 @@ class _VehicleReportScreenState extends ConsumerState<VehicleReportScreen> {
               'listesini gör. Puan vermiyoruz — kayıtları olduğu gibi '
               'gösteriyoruz.',
               style: Theme.of(context).textTheme.bodySmall,
-            ).animate().fadeIn(duration: 250.ms),
+            ),
             const SizedBox(height: 18),
 
             VehiclePicker(
@@ -538,7 +537,7 @@ class _CoverageCard extends StatelessWidget {
           ],
         ),
       ),
-    ).animate().fadeIn(duration: 300.ms).slideY(begin: 0.04, end: 0);
+    );
   }
 }
 
@@ -585,7 +584,7 @@ class _SectionCard extends StatelessWidget {
           ],
         ),
       ),
-    ).animate().fadeIn(duration: 280.ms);
+    );
   }
 }
 

@@ -127,7 +127,7 @@ export default function Home() {
             <h2 className="text-2xl font-bold tracking-[-0.5px]">Raporda ne var</h2>
             <ol className="mt-8 grid gap-8 md:grid-cols-3">
               {REPORT_CONTENTS.map((item, i) => (
-                <li key={item.title} className="border-t-2 border-ink pt-4">
+                <li key={item.title}>
                   <span className="font-mono text-sm text-foreground-dim">0{i + 1}</span>
                   <h3 className="mt-2 font-bold">{item.title}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-foreground-muted">{item.text}</p>

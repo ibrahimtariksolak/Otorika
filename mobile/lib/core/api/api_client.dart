@@ -4,11 +4,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../models/chronic_issue.dart';
-import '../models/diagnosis_result.dart';
 import '../models/dtc.dart';
 import '../models/health_passport.dart';
 import '../models/maintenance.dart';
-import '../models/quick_diagnosis.dart';
 import '../models/user.dart';
 import '../models/vehicle.dart';
 import '../models/vehicle_report.dart';
@@ -161,109 +159,6 @@ class ApiClient {
   Future<void> deleteVehicle(String id, String token) async {
     try {
       await _dio.delete('/vehicles/$id', options: _authOptions(token));
-    } on DioException catch (e) {
-      throw _mapError(e);
-    }
-  }
-
-  Future<DiagnosisResult> createDiagnosis({
-    required String vehicleId,
-    required String userDescription,
-    required String token,
-  }) async {
-    try {
-      final res = await _dio.post(
-        '/diagnosis',
-        data: {'vehicle_id': vehicleId, 'user_description': userDescription},
-        options: _authOptions(token),
-      );
-      return DiagnosisResult.fromJson(res.data as Map<String, dynamic>);
-    } on DioException catch (e) {
-      throw _mapError(e);
-    }
-  }
-
-  /// Garaja arac eklemeden, girissiz teshis. Token BILEREK gonderilmiyor:
-  /// sonuc hicbir hesaba baglanmaz ve sunucuda saklanmaz.
-  Future<QuickDiagnosisResult> quickDiagnosis({
-    required String brand,
-    required String model,
-    String? engineCode,
-    int? year,
-    int? mileageKm,
-    required String userDescription,
-  }) async {
-    try {
-      final res = await _dio.post(
-        '/diagnosis/quick',
-        data: {
-          'brand': brand,
-          'model': model,
-          if (engineCode != null && engineCode.isNotEmpty) 'engine_code': engineCode,
-          if (year != null) 'year': year,
-          if (mileageKm != null) 'mileage_km': mileageKm,
-          'user_description': userDescription,
-        },
-      );
-      return QuickDiagnosisResult.fromJson(res.data as Map<String, dynamic>);
-    } on DioException catch (e) {
-      throw _mapError(e);
-    }
-  }
-
-  Future<DiagnosisResult> getDiagnosis(String id, String token) async {
-    try {
-      final res = await _dio.get('/diagnosis/$id', options: _authOptions(token));
-      return DiagnosisResult.fromJson(res.data as Map<String, dynamic>);
-    } on DioException catch (e) {
-      throw _mapError(e);
-    }
-  }
-
-  Future<List<DiagnosisResult>> listDiagnoses(String vehicleId, String token) async {
-    try {
-      final res = await _dio.get(
-        '/diagnosis',
-        queryParameters: {'vehicle_id': vehicleId},
-        options: _authOptions(token),
-      );
-      return (res.data as List)
-          .map((d) => DiagnosisResult.fromJson(d as Map<String, dynamic>))
-          .toList();
-    } on DioException catch (e) {
-      throw _mapError(e);
-    }
-  }
-
-  /// Tek bir teshis kaydini siler.
-  ///
-  /// `vehicle_id` sorgu parametresi olarak gider (yol degil): backend once
-  /// aracin sahipligini dogrular, sonra kaydi siler. Baska bir kullanicinin
-  /// teshis id'sini bilen biri onu silememeli.
-  Future<void> deleteDiagnosis({
-    required String vehicleId,
-    required String diagnosisId,
-    required String token,
-  }) async {
-    try {
-      await _dio.delete(
-        '/diagnosis/$diagnosisId',
-        queryParameters: {'vehicle_id': vehicleId},
-        options: _authOptions(token),
-      );
-    } on DioException catch (e) {
-      throw _mapError(e);
-    }
-  }
-
-  /// Aracin TUM teshis gecmisini siler.
-  Future<void> clearDiagnoses(String vehicleId, String token) async {
-    try {
-      await _dio.delete(
-        '/diagnosis',
-        queryParameters: {'vehicle_id': vehicleId},
-        options: _authOptions(token),
-      );
     } on DioException catch (e) {
       throw _mapError(e);
     }

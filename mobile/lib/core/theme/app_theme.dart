@@ -3,65 +3,61 @@ import 'package:google_fonts/google_fonts.dart';
 
 /// Otorika mobil tasarim dili.
 ///
-/// Kaynak: "Otorika Mobil" tasarim dosyasi (390x844 dp, Material 3).
-/// Tek KOYU tema uzerine kurulu -- acik tema bilincli olarak yok. Tasarimin
-/// acik tema karsiligi olmadigi icin turetilmis bir acik tema, tasarimla
-/// birebir olmayan bir yorum olurdu; iki farkli dilin bakimi yerine tek
-/// dogru dili tutuyoruz (bkz. main.dart, themeMode: dark).
+/// Web ile BIREBIR ayni palet (frontend/src/app/globals.css): sicak, yumusak
+/// koyu tema. Renkler web ana sayfasindaki "Waves" shader'inin ailesinden
+/// turetildi (kahve-komur zemin, krem metin, turuncu birincil, kiremit
+/// hata); yapi (6px kart, 8px buton/girdi, 1px cizgi) posthog.com
+/// olculerinden. Logo: krem harfler, kehribar isaretler (#E9A23B).
 ///
-/// Kimlik: cinko yuzeyler uzerinde neon zumrut vurgu. Sayilar ve basliklar
-/// Space Grotesk (dar, teknik), govde metni Manrope (yuksek okunurluk).
+/// Neden degisti: onceki dil (neon zumrut, parlama golgeleri, gradyanli
+/// butonlar, 20-26px yuvarlatma) "yapay zeka ile uretilmis uygulama"
+/// kalibiydi. Kurallar web ile ayni: gradyan ve parlama yok, ayrim 1px
+/// cizgi ve bosluk ile, golge yalnizca yuzen yuzeylerde.
+///
+/// Sinif ve alan adlari (accent, surfaceRaised...) eskisiyle ayni tutuldu
+/// ki ekranlar degismeden yeni paleti alsin; "accent" artik birincil
+/// eylem rengidir (turuncu).
 class AppColors {
   AppColors._();
 
   // --- Zemin ve yuzeyler ---
-  /// Ekran zemini.
-  static const background = Color(0xFF0B0F14);
+  static const background = Color(0xFF17120F);
+  static const surface = Color(0xFF1F1915);
+  static const surfaceRaised = Color(0xFF261F1A);
+  static const surfaceSunken = Color(0xFF120E0C);
+  static const surfaceEdge = Color(0xFF1C1613);
 
-  /// Kartlar, liste ogeleri.
-  static const surface = Color(0xFF111820);
+  // --- Birincil eylem (web: --primary) ---
+  static const accent = Color(0xFFE09543);
+  static const accentBright = Color(0xFFEBA65A);
+  static const accentDeep = Color(0xFFB8722A);
 
-  /// Yukseltilmis yuzey: girdi alanlari, cipler, secim hapleri.
-  static const surfaceRaised = Color(0xFF141C23);
+  /// Turuncu uzerine gelen metin/ikon rengi: koyu, beyaz degil.
+  static const onAccent = Color(0xFF1A120D);
 
-  /// Ikon kutucuklari ve iskelet (skeleton) taban rengi.
-  static const surfaceSunken = Color(0xFF171F27);
+  /// Metin icindeki vurgu/baglanti (web: --brand). Turuncu dolgu rengi
+  /// kucuk metinde ayni ailenin daha acik tonu kadar okunakli degil.
+  static const link = Color(0xFFF0B878);
 
-  /// Ust/alt cubuk gibi kenar yuzeyleri.
-  static const surfaceEdge = Color(0xFF0D1318);
-
-  // --- Vurgu ---
-  /// Marka vurgusu: neon zumrut.
-  static const accent = Color(0xFF00E3A0);
-  static const accentBright = Color(0xFF5CFFD0);
-  static const accentDeep = Color(0xFF00C2C7);
-
-  /// Vurgu uzerine gelen metin/ikon rengi. Beyaz DEGIL: neon zumrut
-  /// uzerinde beyaz metin okunmuyor, tasarimda koyu yesil-siyah kullanilmis.
-  static const onAccent = Color(0xFF04120D);
+  /// Logonun isaret rengi (O'daki cizgi, A'daki ucgen): kehribar.
+  static const logoMark = Color(0xFFE9A23B);
 
   // --- Semantik ---
-  static const info = Color(0xFF3DA5FF);
-  static const warning = Color(0xFFFFB020);
-  static const danger = Color(0xFFFF5C5C);
-
-  /// success ayri bir renk degil: tasarimda "iyi" durum da marka vurgusuyla
-  /// gosteriliyor. Ayri bir yesil eklemek iki farkli yesil demek olurdu.
-  static const success = accent;
+  static const info = Color(0xFF9FB4D4);
+  static const warning = Color(0xFFE9B35F);
+  static const danger = Color(0xFFE2735E);
+  static const success = Color(0xFFA9C48A);
 
   // --- Metin ---
-  static const foreground = Color(0xFFE8EEF2);
-  static const foregroundSecondary = Color(0xFFA9B7C2);
-  static const foregroundMuted = Color(0xFF8A99A6);
-  static const foregroundDim = Color(0xFF6E7D89);
-  static const foregroundFaint = Color(0xFF5E6C78);
+  static const foreground = Color(0xFFECE2D3);
+  static const foregroundSecondary = Color(0xFFD2C5B3);
+  static const foregroundMuted = Color(0xFFAB9F8F);
+  static const foregroundDim = Color(0xFF978B7C);
+  static const foregroundFaint = Color(0xFF665D53);
 
   // --- Cizgiler ---
-  /// Tasarimda kenarliklar beyazin dusuk opaklikli hali; duz gri bir cizgi
-  /// degil. Bu, yuzey rengi degistiginde kenarligin da uyum saglamasini
-  /// sagliyor.
-  static const border = Color(0x0FFFFFFF); // rgba(255,255,255,.06)
-  static const borderStrong = Color(0x14FFFFFF); // rgba(255,255,255,.08)
+  static const border = Color(0xFF322A24);
+  static const borderStrong = Color(0xFF43392F);
 }
 
 /// Tasarimdaki kose yaricaplari. Rastgele degerler yerine tek yerden
@@ -73,81 +69,41 @@ class AppRadius {
   static const pill = 999.0;
 
   /// One cikan kart (saglik puani gibi).
-  static const hero = 26.0;
+  static const hero = 8.0;
 
   /// Standart kart.
-  static const card = 20.0;
+  static const card = 6.0;
 
   /// Girdi alani, arama cubugu, liste ogesi.
-  static const field = 16.0;
+  static const field = 8.0;
 
   /// Ikon kutucugu.
-  static const tile = 12.0;
+  static const tile = 6.0;
 
   /// Kucuk rozet.
-  static const badge = 8.0;
+  static const badge = 4.0;
 }
 
-/// Golge/parlama olcegi -- web'deki globals.css'te ayni isimlerle
-/// (--elevation-sm/md/lg, --glow-brand/--glow-brand-lg) tanimli tokenlarin
-/// birebir karsiligi. Duz #000 golgesi koyu yuzeyde ya gorunmuyor ya da
-/// lekeli duruyordu; her kademe bir oncekinden daha yayilmis ve daha
-/// soluk (bkz. web tarafinin ayni gerekcesi).
+/// Golge olcegi. Web ile ayni kural: golge yalnizca "yuzen" yuzeylerde
+/// (alt sayfa, menu). Parlama (glow) ve kart golgeleri KALDIRILDI; eski
+/// cagri yerleri derlenmeye devam etsin diye getter'lar bos liste doner.
 class AppShadows {
   AppShadows._();
 
-  static List<BoxShadow> get sm => [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.4),
-          blurRadius: 2,
-          offset: const Offset(0, 1),
-        ),
-      ];
+  static List<BoxShadow> get sm => const [];
+  static List<BoxShadow> get md => const [];
 
-  static List<BoxShadow> get md => [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.45),
-          blurRadius: 16,
-          offset: const Offset(0, 6),
-          spreadRadius: -4,
-        ),
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.35),
-          blurRadius: 6,
-          offset: const Offset(0, 2),
-          spreadRadius: -2,
-        ),
-      ];
-
+  /// Yuzen yuzey (web: --shadow-float).
   static List<BoxShadow> get lg => [
         BoxShadow(
-          color: Colors.black.withValues(alpha: 0.55),
-          blurRadius: 40,
-          offset: const Offset(0, 20),
+          color: Colors.black.withValues(alpha: 0.65),
+          blurRadius: 32,
+          offset: const Offset(0, 12),
           spreadRadius: -12,
-        ),
-        BoxShadow(
-          color: Colors.black.withValues(alpha: 0.4),
-          blurRadius: 16,
-          offset: const Offset(0, 8),
-          spreadRadius: -8,
         ),
       ];
 
-  /// Marka rengiyle parlama: birincil eylemler ve aktif durumlar icin.
-  static List<BoxShadow> get glow => [
-        BoxShadow(
-          color: AppColors.accent.withValues(alpha: 0.35),
-          blurRadius: 24,
-          offset: const Offset(0, 8),
-          spreadRadius: -6,
-        ),
-        BoxShadow(
-          color: AppColors.accent.withValues(alpha: 0.18),
-          blurRadius: 0,
-          spreadRadius: 0.5,
-        ),
-      ];
+  static List<BoxShadow> get glow => const [];
 }
 
 class AppTheme {
@@ -156,12 +112,12 @@ class AppTheme {
   /// Basliklar ve sayilar. Dar, teknik karakterli.
   static TextStyle display(
     double size, {
-    FontWeight weight = FontWeight.w600,
+    FontWeight weight = FontWeight.w700,
     Color? color,
     double letterSpacing = -0.3,
     double? height,
   }) {
-    return GoogleFonts.spaceGrotesk(
+    return GoogleFonts.nunito(
       fontSize: size,
       fontWeight: weight,
       color: color ?? AppColors.foreground,
@@ -173,10 +129,10 @@ class AppTheme {
   /// Bolum ustu kucuk etiket: "SAĞLIK PUANI" gibi. Buyuk harf + genis
   /// harf araligi, tasarimin tekrar eden bir kalibi.
   static TextStyle overline({Color? color}) {
-    return GoogleFonts.manrope(
+    return GoogleFonts.nunito(
       fontSize: 11,
       fontWeight: FontWeight.w600,
-      letterSpacing: 1.6,
+      letterSpacing: 1.0,
       color: color ?? AppColors.foregroundDim,
     );
   }
@@ -193,7 +149,7 @@ class AppTheme {
       onSurface: AppColors.foreground,
     );
 
-    final base = GoogleFonts.manropeTextTheme(ThemeData.dark().textTheme);
+    final base = GoogleFonts.nunitoTextTheme(ThemeData.dark().textTheme);
 
     return ThemeData(
       useMaterial3: true,
@@ -224,22 +180,22 @@ class AppTheme {
         titleLarge: display(22),
         titleMedium: display(17),
         titleSmall: display(15),
-        bodyLarge: GoogleFonts.manrope(
+        bodyLarge: GoogleFonts.nunito(
           fontSize: 15,
           color: AppColors.foreground,
           height: 1.5,
         ),
-        bodyMedium: GoogleFonts.manrope(
+        bodyMedium: GoogleFonts.nunito(
           fontSize: 13.5,
           color: AppColors.foreground,
           height: 1.5,
         ),
-        bodySmall: GoogleFonts.manrope(
+        bodySmall: GoogleFonts.nunito(
           fontSize: 12.5,
           color: AppColors.foregroundMuted,
           height: 1.5,
         ),
-        labelLarge: GoogleFonts.manrope(
+        labelLarge: GoogleFonts.nunito(
           fontSize: 14,
           fontWeight: FontWeight.w600,
           color: AppColors.foreground,
@@ -255,17 +211,17 @@ class AppTheme {
         focusedBorder: _fieldBorder(AppColors.accent, width: 1.4),
         errorBorder: _fieldBorder(AppColors.danger),
         focusedErrorBorder: _fieldBorder(AppColors.danger, width: 1.4),
-        hintStyle: GoogleFonts.manrope(
+        hintStyle: GoogleFonts.nunito(
           fontSize: 14,
           color: AppColors.foregroundFaint,
         ),
-        labelStyle: GoogleFonts.manrope(
+        labelStyle: GoogleFonts.nunito(
           fontSize: 13,
           color: AppColors.foregroundDim,
         ),
-        floatingLabelStyle: GoogleFonts.manrope(
+        floatingLabelStyle: GoogleFonts.nunito(
           fontSize: 13,
-          color: AppColors.accent,
+          color: AppColors.link,
         ),
       ),
 
@@ -280,7 +236,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(AppRadius.field),
           ),
           elevation: 0,
-          textStyle: GoogleFonts.manrope(
+          textStyle: GoogleFonts.nunito(
             fontWeight: FontWeight.w700,
             fontSize: 14.5,
           ),
@@ -295,7 +251,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.field),
           ),
-          textStyle: GoogleFonts.manrope(
+          textStyle: GoogleFonts.nunito(
             fontWeight: FontWeight.w700,
             fontSize: 14.5,
           ),
@@ -315,8 +271,8 @@ class AppTheme {
 
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.accent,
-          textStyle: GoogleFonts.manrope(fontWeight: FontWeight.w600, fontSize: 13.5),
+          foregroundColor: AppColors.link,
+          textStyle: GoogleFonts.nunito(fontWeight: FontWeight.w700, fontSize: 13.5),
         ),
       ),
 
@@ -333,16 +289,18 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surfaceRaised,
         side: const BorderSide(color: AppColors.borderStrong),
-        labelStyle: GoogleFonts.manrope(
+        labelStyle: GoogleFonts.nunito(
           fontSize: 12.5,
           color: AppColors.foregroundSecondary,
         ),
-        shape: const StadiumBorder(),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.badge),
+        ),
       ),
 
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.surfaceRaised,
-        contentTextStyle: GoogleFonts.manrope(
+        contentTextStyle: GoogleFonts.nunito(
           fontSize: 13.5,
           color: AppColors.foreground,
         ),

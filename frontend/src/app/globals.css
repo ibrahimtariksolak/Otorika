@@ -8,7 +8,7 @@
   1px çizgiler, çerçeveli dolgu buton. Renkler ise ana sayfa shader'ının
   sıcak ailesinden (aşağıda). Logo, ad ve
   metin alınmadı -- yalnızca renk, tip ölçüsü, buton, köşe ve boşluk.
-  Logonun yeşili (#2EE59D) yalnızca logoda yaşar (components/Logo.tsx).
+  Logo: krem harfler, kehribar işaretler (components/Logo.tsx).
   Mobil palet BİREBİR aynı (mobile/lib/core/theme/app_theme.dart).
 
   Neden önceki tema gitti: neon zümrüt, parlama gölgeleri, radyal
@@ -29,8 +29,8 @@
      sayfadaki "Waves" shader'ının ailesinden türetildi (#160B0B kahve-siyah,
      #C2402A kiremit, #F49D37 turuncu, #FFE8C2 krem): zemin, metin, buton ve
      hareketli bant tek bir renk ailesinde buluşsun diye. Önceki adaçayı
-     tonlu nötrler turuncu bantla çatışıyordu. Logonun yeşili bilinçli
-     olarak bu ailenin dışında kalan tek renk (marka kimliği).
+     tonlu nötrler turuncu bantla çatışıyordu. Logonun işaretleri de aynı
+     aileden (kehribar #E9A23B).
      Tüm metin renkleri --surface üzerinde AA (>=4.5:1). */
 
   /* Zemin ve yüzeyler: kahve tonlu kömür */

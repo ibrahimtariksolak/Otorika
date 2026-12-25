@@ -4,7 +4,7 @@
  * Kaynak dosyalar docs/brand/ ve public/brand/ altında. Burada satır içi
  * çünkü mürekkep kısmı `currentColor`: aynı bileşen açık zeminde siyah,
  * koyu zeminde (ör. yazdırma dışı bir koyu bant) beyaz çizilebilir.
- * Yeşil (#2EE59D) sabittir -- logonun kimliği o iki işarette.
+ * Kehribar (#E9A23B) sabittir -- logonun kimliği o iki işarette.
  */
 export function Wordmark({
   className,
@@ -41,8 +41,8 @@ export function Wordmark({
           <path d="M722 104L764 11H800L842 104" strokeLinejoin="round" />
         </g>
       </g>
-      <rect x="0" y="45.5" width="122" height="9" fill="#2EE59D" />
-      <path d="M747 64L768 100H726Z" fill="#2EE59D" />
+      <rect x="0" y="47" width="122" height="6" fill="#E9A23B" />
+      <path d="M747 64L768 100H726Z" fill="#E9A23B" />
     </svg>
   );
 }

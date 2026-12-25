@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exception.dart';
@@ -90,7 +89,7 @@ class _ChronicIssuesScreenState extends ConsumerState<ChronicIssuesScreen> {
               'Marka, model ve motor seç; o araçta kayıtlı bilinen kronik '
               'arızaları gör. Her kaydın kaynağı görünür.',
               style: Theme.of(context).textTheme.bodySmall,
-            ).animate().fadeIn(duration: 250.ms),
+            ),
             const SizedBox(height: 18),
             AutocompleteField(
                 label: 'Marka',
