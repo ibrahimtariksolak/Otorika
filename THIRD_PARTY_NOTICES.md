@@ -57,7 +57,7 @@ intl, google_fonts, flutter_secure_storage (BSD-3-Clause); Flutter SDK
 | Otorika logosu ve monogramı (`docs/brand/`, uygulama ikonları) | Proje sahibine aittir. Kod MIT olsa da **logo ve "Otorika" adı marka olarak kullanılamaz**; çatallar (fork) kendi adlarını ve logolarını kullanmalıdır. |
 | Web ana sayfa arka plan shader'ı (`frontend/src/components/ShaderBackground.tsx`) | Otorika için sıfırdan yazıldı (MIT). |
 | Ekran görüntüleri (`docs/screenshots/`) | Otorika (MIT) |
-| Tanıtım animasyonu (`docs/tanitim.gif`) | Otorika (MIT). Yazılar Archivo fontuyla (SIL OFL 1.1) çizildi; font dosyası depoda yok. Araç markaları yalnızca **adla** geçer: üretici logoları tescilli ve MIT ile dağıtılamaz. Adlar sahiplerine aittir, iş ortaklığı anlamına gelmez. |
+| Tanıtım animasyonu (`docs/tanitim.gif`) | Otorika (MIT). Yazılar Archivo fontuyla (SIL OFL 1.1) çizildi; font dosyası depoda yok. **İstisna: araç markası logoları MIT kapsamında değildir.** Animasyondaki logolar (stilize edilmiş çizimler) ve marka adları sahiplerinin tescilli markalarıdır; yalnızca veri tabanının kapsadığı markaları göstermek için kullanılır, iş ortaklığı ya da onay anlamına gelmez. |
 
 ## Bilinçli olarak kullanılmayanlar
 
