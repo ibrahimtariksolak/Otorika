@@ -331,8 +331,6 @@ export const api = {
       engine_code?: string;
       year_from?: number;
       year_to?: number;
-      estimated_cost_min_try?: number;
-      estimated_cost_max_try?: number;
       confidence: "low" | "medium" | "high";
       moderator_note?: string;
     },

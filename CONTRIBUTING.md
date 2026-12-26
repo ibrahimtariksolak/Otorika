@@ -24,8 +24,11 @@ başlığında anlatılıyor. Özetle:
   açısından aklamaz ve uydurma olgu riski taşır.
 - **Güven seviyesi kanıtla tutarlı olmalı.** İki forum gönderisi `high`
   olamaz; doğrulayıcı bunu yükleme engeli olarak uygular.
-- **Bilmediğiniz alanı boş bırakın.** Maliyet bilinmiyorsa `null`; rapor
-  bunu "bilinmiyor" diye doğru gösterir. Tahmini sayı uydurmayın.
+- **Maliyet girmeyin.** Otorika onarım masrafı göstermez; iddiası kronik
+  arıza bilgisidir. TL fiyatları birkaç ayda eskir ve kaynaklı bir aralık
+  bulmak neredeyse imkânsızdır. `estimated_cost_*` alanlarını `null`
+  bırakın; API bu alanları zaten vermiyor.
+- **Bilmediğiniz alanı boş bırakın.** Tahmini bilgi uydurmayın.
 
 Hangi araçtan başlayacağınızı ölçülmüş öncelik listesi söyler:
 

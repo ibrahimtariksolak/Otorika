@@ -44,7 +44,7 @@
       }
     ],
 
-    "notes": "Maliyet bilerek boş: rapor bunu 'bilinmiyor' olarak doğru işler. Bir sitenin tahminini kopyalamak yerine yetkili servisten teyit alın."
+    "notes": "Maliyet bilerek boş: Otorika onarım masrafı göstermez, API bu alanı vermez. Bir sitenin tahminini kopyalamak yerine yetkili servisten teyit alın."
   },
 
   {

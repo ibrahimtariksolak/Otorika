@@ -140,8 +140,6 @@ function ReportCard({
     engine_code: report.engine_code ?? "",
     year_from: report.year?.toString() ?? "",
     year_to: report.year?.toString() ?? "",
-    estimated_cost_min_try: "",
-    estimated_cost_max_try: "",
     confidence: "low" as "low" | "medium" | "high",
     moderator_note: "",
   });
@@ -173,12 +171,6 @@ function ReportCard({
           engine_code: form.engine_code.trim() || undefined,
           year_from: form.year_from ? Number(form.year_from) : undefined,
           year_to: form.year_to ? Number(form.year_to) : undefined,
-          estimated_cost_min_try: form.estimated_cost_min_try
-            ? Number(form.estimated_cost_min_try)
-            : undefined,
-          estimated_cost_max_try: form.estimated_cost_max_try
-            ? Number(form.estimated_cost_max_try)
-            : undefined,
           confidence: form.confidence,
           moderator_note: form.moderator_note.trim() || undefined,
         },
@@ -291,23 +283,9 @@ function ReportCard({
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Input
-                label="Maliyet alt (TL)"
-                type="number"
-                value={form.estimated_cost_min_try}
-                onChange={(e) =>
-                  setForm({ ...form, estimated_cost_min_try: e.target.value })
-                }
-              />
-              <Input
-                label="Maliyet üst (TL)"
-                type="number"
-                value={form.estimated_cost_max_try}
-                onChange={(e) =>
-                  setForm({ ...form, estimated_cost_max_try: e.target.value })
-                }
-              />
+            {/* Maliyet alanı bilinçli olarak yok: rapor maliyet göstermiyor
+                (bkz. app/schemas/chronic_issue.py). */}
+            <div className="grid gap-4 sm:max-w-xs">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor={`conf-${report.id}`} className="text-sm font-medium">
                   Güven

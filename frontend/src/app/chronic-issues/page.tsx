@@ -68,12 +68,6 @@ function IssueCard({ issue }: { issue: ChronicIssue }) {
         <span className="font-medium text-foreground">Olası neden: </span>
         {issue.probable_cause}
       </p>
-      {(issue.estimated_cost_min_try || issue.estimated_cost_max_try) && (
-        <p className="mt-2 text-sm font-medium">
-          {issue.estimated_cost_min_try?.toLocaleString("tr-TR")} —{" "}
-          {issue.estimated_cost_max_try?.toLocaleString("tr-TR")} TL
-        </p>
-      )}
       {/* Topluluk katmanının giriş noktası: tek tıkla oy. */}
       <ConfirmationBar
         issueId={issue.id}

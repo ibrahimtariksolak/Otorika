@@ -47,8 +47,7 @@ class ApproveReportRequest(BaseModel):
     engine_code: str | None = Field(None, max_length=50)
     year_from: int | None = Field(None, ge=1950, le=2100)
     year_to: int | None = Field(None, ge=1950, le=2100)
-    estimated_cost_min_try: float | None = Field(None, ge=0)
-    estimated_cost_max_try: float | None = Field(None, ge=0)
+    # Maliyet alani yok: rapor maliyet gostermiyor (bkz. ChronicIssueRead).
     confidence: ChronicIssueConfidence = ChronicIssueConfidence.LOW
     moderator_note: str | None = Field(None, max_length=1000)
 

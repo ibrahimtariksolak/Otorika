@@ -8,8 +8,6 @@ class ChronicIssue {
   final String title;
   final String symptom;
   final String probableCause;
-  final double? estimatedCostMinTry;
-  final double? estimatedCostMaxTry;
   final String sourceType;
   final String confidence;
 
@@ -28,8 +26,6 @@ class ChronicIssue {
     required this.title,
     required this.symptom,
     required this.probableCause,
-    required this.estimatedCostMinTry,
-    required this.estimatedCostMaxTry,
     required this.sourceType,
     required this.confidence,
     this.verificationCount = 0,
@@ -46,8 +42,6 @@ class ChronicIssue {
       title: json['title'] as String,
       symptom: json['symptom'] as String,
       probableCause: json['probable_cause'] as String,
-      estimatedCostMinTry: (json['estimated_cost_min_try'] as num?)?.toDouble(),
-      estimatedCostMaxTry: (json['estimated_cost_max_try'] as num?)?.toDouble(),
       sourceType: json['source_type'] as String,
       confidence: json['confidence'] as String,
       verificationCount: (json['verification_count'] as int?) ?? 0,

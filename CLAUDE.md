@@ -72,6 +72,11 @@ görürsen itiraz et.
     kadar arayüze dönmemeli.
 - **Ölçülmemiş şey ölçülmüş gibi sunulmaz.** MOT motora ve şanzımana bakmaz;
   `MOT_UNCOVERED_CATEGORIES` bunu tanımlar ve rapor açıkça söyler.
+- **Onarım maliyeti gösterilmez** (2026-12-26). Ürünün iddiası masraf değil,
+  kronik arıza bilgisi. Ölçüldü: NHTSA kayıtlarında maliyet hiç yok;
+  editoryal kayıtlardaki TL aralıkları tarihsiz ve kaynaksızdı. Kolonlar
+  DB'de duruyor ama `ChronicIssueRead` vermiyor; web, mobil ve yönetici
+  formunda alan yok. Test: `test_report_never_exposes_repair_cost`.
 - **Baseline'sız oran yayınlanmaz.** "%18 fren arızası" tek başına anlamsız.
 - **"Veri yok" ≠ "sorun yok".** Tek nokta: `NoDataNotice`.
 - **Sessiz başarısızlık, gürültülü hatadan beterdir.** Boş çıktı üretip

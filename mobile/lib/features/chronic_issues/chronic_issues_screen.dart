@@ -210,7 +210,6 @@ class _IssueCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final confText = _confidenceText[issue.confidence] ?? issue.confidence;
-    final hasCost = issue.estimatedCostMinTry != null || issue.estimatedCostMaxTry != null;
     // Güven seviyesi de urgency rozetleriyle aynı mantıkla renklendirilir --
     // düşük güven "dikkat", yüksek güven "doğrulanmış" hissi versin.
     final confColor = switch (issue.confidence) {
@@ -294,16 +293,6 @@ class _IssueCard extends StatelessWidget {
                   ],
                 ),
               ),
-              if (hasCost) ...[
-                const SizedBox(height: 10),
-                // Para tutarlari Space Grotesk ile: tasarimda tum sayisal
-                // degerler bu fontta ve negatif harf araligiyla yazilmis.
-                Text(
-                  '₺${issue.estimatedCostMinTry?.toStringAsFixed(0)} — '
-                  '₺${issue.estimatedCostMaxTry?.toStringAsFixed(0)}',
-                  style: AppTheme.display(16, letterSpacing: -0.5),
-                ),
-              ],
               // Topluluk katmaninin giris noktasi: tek dokunusla oy.
               ConfirmationBar(
                 issueId: issue.id,

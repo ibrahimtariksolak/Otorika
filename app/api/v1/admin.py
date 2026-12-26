@@ -114,8 +114,6 @@ def approve_issue_report(
         title=payload.title.strip(),
         symptom=payload.symptom.strip(),
         probable_cause=payload.probable_cause.strip(),
-        estimated_cost_min_try=payload.estimated_cost_min_try,
-        estimated_cost_max_try=payload.estimated_cost_max_try,
         # Kullanıcıdan gelen kayıt topluluk kaynaklıdır; editoryel ya da
         # NHTSA kaydıyla aynı kovaya konmaz.
         source_type=ChronicIssueSourceType.COMMUNITY,

@@ -27,8 +27,6 @@ export interface ChronicIssue {
   title: string;
   symptom: string;
   probable_cause: string;
-  estimated_cost_min_try: number | null;
-  estimated_cost_max_try: number | null;
   source_type: string;
   confidence: string;
   /**

@@ -31,7 +31,7 @@ sonucu verir.
 
 | Özellik | Açıklama |
 |---|---|
-| **Satın alma öncesi rapor** | Kronik arıza kayıtları, kayıtta varsa tahmini onarım aralığı, satıcıya sorulacaklar ve yazdırılabilir kontrol listesi. Hesap gerekmez. |
+| **Satın alma öncesi rapor** | Kronik arıza kayıtları, satıcıya sorulacaklar ve yazdırılabilir kontrol listesi. Hesap gerekmez. |
 | **Muayene istatistikleri** | Modelin, aynı yaştaki araçların ortalamasını aştığı sistemler. |
 | **Arıza kodu sözlüğü** | 249 jenerik OBD kodunun Türkçe anlamı, aciliyeti ve olası nedenleri. |
 | **Karşılaştırma** | İki veya üç modelin sistem bazında yan yana incelenmesi. |

@@ -443,7 +443,11 @@ içindeki `COMPONENT_CAUSE_TR` sözlüğü) üretilir; belirti cümlesi şikayet
 sayısı ve kaza/yangın/yaralanma bayraklarından deterministik yazılır. Maliyet
 tahmini alanları (bilinmeyen bir rakamı uydurmamak için) boş bırakılır.
 
-İsterseniz daha akıcı Türkçe metin ve gerçek maliyet tahmini için opsiyonel
+> Not (2026-12-26): Otorika onarım maliyeti **göstermez**; `estimated_cost_*`
+> kolonları veritabanında durur ama API (`ChronicIssueRead`) bunları vermez.
+> Aşağıdaki LLM modunun ürettiği maliyet tahmini de bu yüzden arayüze çıkmaz.
+
+İsterseniz daha akıcı Türkçe metin için opsiyonel
 `--mode llm` de var — bu, her grup için Claude'a bir istek atar ve **Anthropic
 API kredisi harcar**:
 

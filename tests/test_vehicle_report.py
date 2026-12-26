@@ -6,6 +6,7 @@ yani "aynı girdi hep aynı çıktıyı verir" iddiası test edilebilir bir
 iddiadır ve regresyonu testle yakalanabilir. LLM'e bağlansaydı bu
 mümkün olmayacaktı.
 """
+import json
 import uuid
 
 import pytest
@@ -516,3 +517,21 @@ def test_category_summary_carries_most_verified_issues(db_session):
     assert engine.issue_count == 4
     assert [i.verification_count for i in engine.top_issues] == [40, 12, 7]
     assert len(engine.top_issues) == TOP_ISSUES_PER_CATEGORY
+
+
+def test_report_never_exposes_repair_cost(client, db_session):
+    """
+    Rapor maliyet gostermez (2026-12-26): kayitlardaki TL araliklari tarihsiz
+    ve kaynaksizdi; urunun iddiasi masraf degil, kronik ariza bilgisi.
+    Kayitta maliyet DOLU olsa bile API'den cikmamali -- bos kayitla yesil
+    kalan test hicbir sey kanitlamazdi, bu yuzden fixture maliyetle kuruluyor.
+    """
+    _add_issue(db_session, cost=(8000, 25000))
+    db_session.commit()
+
+    body = client.get(
+        "/api/v1/vehicle-report", params={"brand": "Peugeot", "model": "308"}
+    ).json()
+
+    assert body["known_issues"], "rapor bos dondu; test hicbir sey sinamiyor"
+    assert "estimated_cost" not in json.dumps(body)

@@ -596,7 +596,6 @@ class _RiskTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final hasCost = issue.estimatedCostMinTry != null && issue.estimatedCostMaxTry != null;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -612,17 +611,6 @@ class _RiskTile extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: [
-              if (hasCost)
-                Text(
-                  '${issue.estimatedCostMinTry!.toStringAsFixed(0)}–'
-                  '${issue.estimatedCostMaxTry!.toStringAsFixed(0)} TL',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: colors.foregroundMuted,
-                  ),
-                ),
-              if (hasCost) const SizedBox(width: 10),
               Icon(Icons.verified_outlined, size: 12, color: colors.foregroundMuted),
               const SizedBox(width: 4),
               Text(

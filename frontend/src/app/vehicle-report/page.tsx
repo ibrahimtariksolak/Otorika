@@ -299,13 +299,6 @@ function VehicleReportContent() {
                         {issue.symptom}
                       </p>
                       <div className="mt-1.5 flex items-center gap-3 text-xs text-foreground-muted">
-                        {issue.estimated_cost_min_try != null &&
-                          issue.estimated_cost_max_try != null && (
-                            <span className="font-semibold">
-                              {issue.estimated_cost_min_try.toLocaleString("tr-TR")}–
-                              {issue.estimated_cost_max_try.toLocaleString("tr-TR")} TL
-                            </span>
-                          )}
                         {/* Editoryal kayıtların sayacı 0'dan başlar; "0
                             doğrulama" kaydı değersiz gösterirdi. */}
                         {issue.verification_count > 0 && (
